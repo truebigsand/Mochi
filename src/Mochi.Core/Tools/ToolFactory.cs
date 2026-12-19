@@ -15,7 +15,9 @@ public static class ToolFactory
         if (context.Mode == AgentMode.Work)
         {
             functions.AddRange(new GitToolSet(context).CreateFunctions());
+            functions.AddRange(new WebSearchToolSet(context).CreateFunctions());
         }
+
 
         functions.Add(AIFunctionFactory.Create((Func<string>)(() => DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")), "get_current_time", "获取当前本地日期、时间和时区"));
 
@@ -23,6 +25,21 @@ public static class ToolFactory
         foreach (var function in functions)
         {
             Add(tools, context, function);
+        }
+
+        if (context.Mode == AgentMode.Work)
+        {
+            foreach (var tool in context.McpTools)
+            {
+                var policy = context.ToolPolicies.GetEffective(tool.Name);
+                if (policy == ToolPolicyKind.Deny)
+                {
+                    continue;
+                }
+
+                var autoAllowed = context.McpAutoAllowTools?.Contains(tool.Name) == true;
+                tools.Add(policy == ToolPolicyKind.Allow || autoAllowed ? tool : new ApprovalRequiredAIFunction(tool));
+            }
         }
 
         return tools;

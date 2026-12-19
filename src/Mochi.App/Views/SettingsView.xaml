@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<UserControl
-    x:Class="Mochi.App.Views.SettingsView"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="32,24,32,24" RowSpacing="16">
+<UserControl x:Class="Mochi.App.Views.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="24,20,24,20" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -12,45 +9,13 @@
             <Button Content="返回" Click="Back_Click" />
             <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnSpacing="24">
+        <Grid Grid.Row="1" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="180" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0" RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="模型配置" FontWeight="SemiBold" />
-                <ListView Grid.Row="1" x:Name="ProviderList" SelectionChanged="ProviderList_SelectionChanged" SelectionMode="Single" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-                    <Button Content="新建" Click="New_Click" />
-                    <Button Content="设为默认" Click="SetDefault_Click" />
-                    <Button Content="删除" Click="Delete_Click" />
-                </StackPanel>
-            </Grid>
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="8" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock x:Name="FormTitle" Text="新建模型配置" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="类型" FontSize="12" Opacity="0.65" />
-                    <ComboBox x:Name="KindBox" HorizontalAlignment="Stretch" />
-                    <TextBlock Text="名称" FontSize="12" Opacity="0.65" />
-                    <TextBox x:Name="NameBox" PlaceholderText="例如 DeepSeek" />
-                    <TextBlock Text="Base URL" FontSize="12" Opacity="0.65" />
-                    <TextBox x:Name="BaseUrlBox" PlaceholderText="https://api.deepseek.com/v1" />
-                    <TextBlock Text="模型" FontSize="12" Opacity="0.65" />
-                    <TextBox x:Name="ModelBox" PlaceholderText="deepseek-chat" />
-                    <TextBlock Text="API Key（使用 Windows DPAPI 加密保存在本机）" FontSize="12" Opacity="0.65" />
-                    <PasswordBox x:Name="ApiKeyBox" PlaceholderText="新建时填写；编辑时留空表示不修改" />
-                    <InfoBar x:Name="FormBar" IsOpen="False" IsClosable="True" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="保存" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" />
-                        <Button Content="取消" Click="Cancel_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+            <ListView Grid.Column="0" x:Name="SectionList" SelectionMode="Single" />
+            <ContentControl Grid.Column="1" x:Name="SectionHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </Grid>
     </Grid>
 </UserControl>

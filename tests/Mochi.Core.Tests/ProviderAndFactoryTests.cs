@@ -34,11 +34,24 @@ public class ProviderAndFactoryTests
     }
 
     [Fact]
-    public void ProviderFactoryRejectsUnsupportedKindsForNow()
+    public void ProviderFactoryCreatesAllProviderKinds()
     {
         using var host = new AgentTestHost();
-        var profile = host.Providers.Add("Azure", ProviderKind.AzureOpenAI, "https://example.invalid", "deployment", "sk-test");
-        Assert.Throws<NotSupportedException>(() => ProviderFactory.CreateChatClient(profile, "sk-test"));
+        var profiles = new[]
+        {
+            host.Providers.Add("Azure", ProviderKind.AzureOpenAI, "https://example.openai.azure.com", "deployment", "sk-test"),
+            host.Providers.Add("Anthropic", ProviderKind.Anthropic, "https://api.anthropic.com", "claude-sonnet-4-5", "sk-ant-test"),
+            host.Providers.Add("Gemini", ProviderKind.Gemini, "", "gemini-2.5-flash", "gemini-test"),
+            host.Providers.Add("Ollama", ProviderKind.Ollama, "http://localhost:11434", "llama3.2", ""),
+        };
+        foreach (var profile in profiles)
+        {
+            using var client = ProviderFactory.CreateChatClient(profile, profile.Kind == ProviderKind.Ollama ? "" : (profile.Kind == ProviderKind.Anthropic ? "sk-ant-test" : (profile.Kind == ProviderKind.Gemini ? "gemini-test" : "sk-test")));
+            Assert.IsAssignableFrom<IChatClient>(client);
+        }
+
+        var invalid = host.Providers.Add("裸配置", ProviderKind.OpenAICompatible, "", "m", "");
+        Assert.Throws<InvalidOperationException>(() => ProviderFactory.CreateChatClient(invalid, ""));
     }
 
     [Fact]

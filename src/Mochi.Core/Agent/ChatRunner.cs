@@ -19,7 +19,9 @@ public sealed class ChatRunner(
     ClipboardService clipboard,
     ToolPolicyService toolPolicies,
     Func<AgentBuildContext, AIAgent> agentBuilder,
-    SessionEventBus events)
+    SessionEventBus events,
+    McpManager? mcp = null,
+    AgentTemplateStore? templates = null)
 {
     private const string DefaultTitle = "新对话";
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
@@ -279,6 +281,35 @@ public sealed class ChatRunner(
     {
         var workspace = session.WorkspaceId is null ? null : workspaces.Get(session.WorkspaceId);
         var workingRoot = workspace?.RootPath ?? settings.GetDefaultWorkingDirectory();
+        var searchConfig = settings.GetSearchConfig();
+        var webSearch = mode == AgentMode.Work && searchConfig.Enabled ? new WebSearchService(searchConfig) : null;
+        var skillDirectories = new List<string>();
+        var appSkills = MochiPaths.SkillsDirectory(settings.DataRoot);
+        if (Directory.Exists(appSkills))
+        {
+            skillDirectories.Add(appSkills);
+        }
+
+        foreach (var extra in settings.Get("extraSkillDirectories", new List<string>()))
+        {
+            if (!string.IsNullOrWhiteSpace(extra) && Directory.Exists(extra))
+            {
+                skillDirectories.Add(extra);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(workspace?.RootPath))
+        {
+            foreach (var relative in new[] { ".agents/skills", "skills" })
+            {
+                var directory = Path.Combine(workspace.RootPath, relative);
+                if (Directory.Exists(directory))
+                {
+                    skillDirectories.Add(directory);
+                }
+            }
+        }
+
         var context = new AgentBuildContext
         {
             SessionId = session.Id,
@@ -294,6 +325,11 @@ public sealed class ChatRunner(
             PathPolicy = new PathPolicy(workingRoot, settings.GetWhitelistDirectories()),
             TodoProvider = _todoProvider,
             ModeProvider = _modeProvider,
+            WebSearch = webSearch,
+            McpTools = mode == AgentMode.Work ? (mcp?.Tools ?? []) : [],
+            McpAutoAllowTools = mode == AgentMode.Work ? mcp?.AutoAllowTools : null,
+            Templates = mode == AgentMode.Work ? (templates?.List() ?? []) : [],
+            SkillDirectories = skillDirectories,
         };
         var agent = agentBuilder(context);
         var snapshot = sessions.GetSnapshot(session.Id);

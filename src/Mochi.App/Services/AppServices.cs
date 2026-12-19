@@ -1,3 +1,4 @@
+using Mochi.Core;
 using Mochi.Core.Agent;
 using Mochi.Core.Data;
 using Mochi.Core.Tools;
@@ -20,13 +21,20 @@ public sealed class AppServices
         Data = new MochiDataStore(Db);
         SlashCommands = new SlashCommandStore(Db);
         SlashCommands.EnsureBuiltins();
+        Templates = new AgentTemplateStore(Db);
+        Templates.EnsureDefaults();
+        McpServers = new McpServerStore(Db);
+        Mcp = new McpManager();
+        Directory.CreateDirectory(MochiPaths.SkillsDirectory(DataRoot));
         Attachments = new AttachmentStore(DataRoot);
         Clipboard = new ClipboardService();
         PolicyStore = new ToolPolicyStore(Db);
         ToolPolicies = new ToolPolicyService(PolicyStore);
         Events = new SessionEventBus();
         Sessions.RecoverStreamingMessages();
-        Runner = new ChatRunner(Sessions, Approvals, Settings, Providers, Workspaces, Data, Clipboard, ToolPolicies, AgentFactory.Create, Events);
+        Telemetry = TelemetryService.TryStart(Settings);
+        Runner = new ChatRunner(Sessions, Approvals, Settings, Providers, Workspaces, Data, Clipboard, ToolPolicies, AgentFactory.Create, Events, Mcp, Templates);
+        _ = RefreshMcpAsync();
     }
 
     public string DataRoot { get; }
@@ -38,10 +46,16 @@ public sealed class AppServices
     public WorkspaceStore Workspaces { get; }
     public MochiDataStore Data { get; }
     public SlashCommandStore SlashCommands { get; }
+    public AgentTemplateStore Templates { get; }
+    public McpServerStore McpServers { get; }
+    public McpManager Mcp { get; }
+    public OpenTelemetry.Trace.TracerProvider? Telemetry { get; }
     public AttachmentStore Attachments { get; }
     public ClipboardService Clipboard { get; }
     public ToolPolicyStore PolicyStore { get; }
     public ToolPolicyService ToolPolicies { get; }
     public SessionEventBus Events { get; }
     public ChatRunner Runner { get; }
+
+    public Task RefreshMcpAsync() => Mcp.RefreshAsync(McpServers);
 }

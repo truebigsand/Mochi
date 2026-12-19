@@ -90,6 +90,13 @@ public static class TodoStatuses
     public const string Done = "done";
 }
 
+public sealed class SearchConfig
+{
+    public string Provider { get; set; } = "tavily";
+    public string ApiKeyProtected { get; set; } = "";
+    public bool Enabled { get; set; }
+}
+
 public static class JsonDefaults
 {
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)

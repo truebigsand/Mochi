@@ -36,6 +36,7 @@ public static class ToolCatalog
         new("move_path", "移动或重命名文件或目录", true, true, ToolPolicyKind.Ask, false, true),
         new("run_shell", "在根目录执行 PowerShell 命令", true, true, ToolPolicyKind.Ask, false),
         new("web_fetch", "抓取网页或文本 URL", true, true, ToolPolicyKind.Allow, true),
+        new("web_search", "使用配置的搜索服务联网搜索", false, true, ToolPolicyKind.Allow, true),
         new("git_status", "查看 Git 状态", false, true, ToolPolicyKind.Allow, true),
         new("git_diff", "查看 Git 差异", false, true, ToolPolicyKind.Allow, true),
         new("git_log", "查看 Git 提交记录", false, true, ToolPolicyKind.Allow, true),

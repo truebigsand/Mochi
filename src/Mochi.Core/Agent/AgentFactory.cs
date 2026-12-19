@@ -17,8 +17,16 @@ public static class AgentFactory
         {
             providers.Add(context.TodoProvider ?? new TodoProvider());
             providers.Add(context.ModeProvider ?? new AgentModeProvider(new AgentModeProviderOptions()));
+            if (context.Templates.Count > 0)
+            {
+                var subAgents = context.Templates
+                    .Select(template => chatClient.AsAIAgent(instructions: template.Instructions, name: template.Name, description: template.Description))
+                    .ToList();
+                providers.Add(new BackgroundAgentsProvider(subAgents, new BackgroundAgentsProviderOptions()));
+            }
         }
 
+        var skillsEnabled = context.Mode == AgentMode.Work && context.SkillDirectories.Count > 0;
         var options = new HarnessAgentOptions
         {
             Name = "Mochi",
@@ -31,10 +39,13 @@ public static class AgentFactory
             AIContextProviders = providers.Count == 0 ? null : providers,
             MaximumIterationsPerRequest = 24,
             DisableFileMemory = true,
-            DisableWebSearch = true,
+            DisableWebSearch = !(context.Mode == AgentMode.Work && context.Profile.HostedSearch),
             DisableTodoProvider = true,
             DisableAgentModeProvider = true,
-            DisableAgentSkillsProvider = true,
+            DisableAgentSkillsProvider = !skillsEnabled,
+            AgentSkillsSource = skillsEnabled ? new AgentFileSkillsSource(context.SkillDirectories) : null,
+            DisableOpenTelemetry = context.Mode != AgentMode.Work,
+            OpenTelemetrySourceName = "Mochi",
             ToolApprovalAgentOptions = new ToolApprovalAgentOptions
             {
                 AutoApprovalRules =
@@ -67,5 +78,5 @@ public static class AgentFactory
 
     private const string DailyInstructions = "当前是日常模式：帮助用户管理记录、笔记和待办，也可以读写文件和执行命令。查询、整理、总结优先使用应用内工具；创建或修改数据前说明要做什么。涉及工作区代码、Git、MCP 或子代理的任务，建议用户切到工作模式。";
 
-    private const string WorkInstructions = "当前是工作模式：围绕工作区完成代码与文件任务，可以使用文件、Shell、Git、联网、MCP、技能和子代理。修改前先阅读相关代码，命令与改动保持最小且可验证，完成后报告实际执行的命令和结果。可以先制定待办计划，按需要切换计划/执行模式。";
+    private const string WorkInstructions = "当前是工作模式：围绕工作区完成代码与文件任务，可以使用文件、Shell、Git、联网、MCP、技能（load_skill）和子代理（background_agents_start_task 等）。修改前先阅读相关代码，命令与改动保持最小且可验证，完成后报告实际执行的命令和结果。可以先制定待办计划，按需要切换计划/执行模式。";
 }

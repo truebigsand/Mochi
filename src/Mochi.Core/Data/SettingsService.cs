@@ -69,6 +69,10 @@ public sealed class SettingsService(MochiDb db, string dataRoot)
 
     public void SetDefaultWorkingDirectory(string path) => Set("defaultWorkingDirectory", path);
 
+    public SearchConfig GetSearchConfig() => Get("searchConfig", new SearchConfig());
+
+    public void SetSearchConfig(SearchConfig config) => Set("searchConfig", config);
+
     public List<string> GetWhitelistDirectories() => Get<List<string>>("whitelistDirectories", []);
 
     public void SetWhitelistDirectories(IEnumerable<string> directories)
