@@ -860,6 +860,7 @@ public sealed partial class DailyView : UserControl
         }
 
         var box = new TextBox { Text = session.Title, PlaceholderText = "会话标题" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "会话标题");
         var dialog = new ContentDialog
         {
             Title = "重命名会话",
@@ -869,6 +870,8 @@ public sealed partial class DailyView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
+        box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
         DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
