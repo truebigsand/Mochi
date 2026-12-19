@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Media;
 using Mochi.App.Services;
 using Mochi.App.Views;
 using Windows.Graphics;
-using WinRT.Interop;
 
 namespace Mochi.App;
 
@@ -23,10 +22,15 @@ public sealed partial class MainWindow : Window
     private Action? _returnAction;
     private string _activePage = "home";
     private string _mode = "daily";
-    private readonly IntPtr _hwnd;
-    private long _lastAppBarClickTick;
-    private double _lastAppBarClickX;
-    private double _lastAppBarClickY;
+    private bool _appBarDragArmed;
+    private bool _appBarDragging;
+    private uint _appBarDragPointerId;
+    private double _appBarDragStartX;
+    private double _appBarDragStartY;
+    private int _appBarDragCursorX;
+    private int _appBarDragCursorY;
+    private int _appBarDragWindowX;
+    private int _appBarDragWindowY;
     private int _normalX;
     private int _normalY;
     private int _normalWidth;
@@ -39,7 +43,6 @@ public sealed partial class MainWindow : Window
         _services = services;
         InitializeComponent();
         AppWindow.Title = "Mochi";
-        _hwnd = WindowNative.GetWindowHandle(this);
         try
         {
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
@@ -102,31 +105,98 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // The system caption buttons sit above the AppBar at the top right. Do not
-        // turn their clicks into a window move; let Windows handle minimize/maximize/close.
-        if (point.Position.X >= AppBar.ActualWidth - 146)
-        {
-            return;
-        }
-
-        var now = Environment.TickCount64;
+        // The system caption buttons sit above the AppBar at the top right. Leave their
+        // input to Windows so minimize/maximize/close keep their native behavior.
         var position = point.Position;
-        var isDoubleClick = now - _lastAppBarClickTick <= 450
-            && Math.Abs(position.X - _lastAppBarClickX) < 6
-            && Math.Abs(position.Y - _lastAppBarClickY) < 6;
-        _lastAppBarClickTick = now;
-        _lastAppBarClickX = position.X;
-        _lastAppBarClickY = position.Y;
-        e.Handled = true;
-        if (isDoubleClick)
+        if (position.X >= AppBar.ActualWidth - 146)
         {
-            _lastAppBarClickTick = 0;
-            ToggleMaximize();
             return;
         }
 
-        ReleaseCapture();
-        SendMessage(_hwnd, 0x00A1, new IntPtr(2), IntPtr.Zero);
+        if (!GetCursorPos(out var cursor))
+        {
+            return;
+        }
+
+        var windowPosition = AppWindow.Position;
+        _appBarDragArmed = true;
+        _appBarDragging = false;
+        _appBarDragPointerId = e.Pointer.PointerId;
+        _appBarDragStartX = position.X;
+        _appBarDragStartY = position.Y;
+        _appBarDragCursorX = cursor.X;
+        _appBarDragCursorY = cursor.Y;
+        _appBarDragWindowX = windowPosition.X;
+        _appBarDragWindowY = windowPosition.Y;
+        AppBar.CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void AppBar_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_appBarDragArmed || e.Pointer.PointerId != _appBarDragPointerId)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(AppBar);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            EndAppBarDrag();
+            return;
+        }
+
+        if (!_appBarDragging && Math.Abs(point.Position.X - _appBarDragStartX) < 4 && Math.Abs(point.Position.Y - _appBarDragStartY) < 4)
+        {
+            return;
+        }
+
+        _appBarDragging = true;
+        if (GetCursorPos(out var cursor))
+        {
+            AppWindow.Move(new PointInt32(
+                _appBarDragWindowX + cursor.X - _appBarDragCursorX,
+                _appBarDragWindowY + cursor.Y - _appBarDragCursorY));
+        }
+
+        e.Handled = true;
+    }
+
+    private void AppBar_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_appBarDragArmed && e.Pointer.PointerId == _appBarDragPointerId)
+        {
+            EndAppBarDrag();
+            e.Handled = true;
+        }
+    }
+
+    private void AppBar_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        _appBarDragArmed = false;
+        _appBarDragging = false;
+    }
+
+    private void AppBar_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        var position = e.GetPosition(AppBar);
+        if (IsInteractiveSource(e.OriginalSource) || position.X >= AppBar.ActualWidth - 146)
+        {
+            return;
+        }
+
+        _appBarDragArmed = false;
+        _appBarDragging = false;
+        AppBar.ReleasePointerCaptures();
+        ToggleMaximize();
+        e.Handled = true;
+    }
+
+    private void EndAppBarDrag()
+    {
+        _appBarDragArmed = false;
+        _appBarDragging = false;
+        AppBar.ReleasePointerCaptures();
     }
 
     private void ToggleMaximize()
@@ -362,8 +432,12 @@ public sealed partial class MainWindow : Window
     }
 
     [DllImport("user32.dll")]
-    private static extern bool ReleaseCapture();
+    private static extern bool GetCursorPos(out POINT point);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 }

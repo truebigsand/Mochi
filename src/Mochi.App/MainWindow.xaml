@@ -13,7 +13,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Button x:Name="InitialFocusSink" Grid.Row="0" Grid.RowSpan="2" Width="0" Height="0" MinWidth="0" MinHeight="0" Padding="0" Opacity="0" IsHitTestVisible="False" IsTabStop="True" HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
-        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0" PointerPressed="AppBar_PointerPressed">
+        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0" PointerPressed="AppBar_PointerPressed" PointerMoved="AppBar_PointerMoved" PointerReleased="AppBar_PointerReleased" PointerCaptureLost="AppBar_PointerCaptureLost" DoubleTapped="AppBar_DoubleTapped">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
