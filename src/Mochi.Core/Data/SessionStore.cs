@@ -248,6 +248,29 @@ public sealed class SessionStore(MochiDb db)
         command.ExecuteNonQuery();
     }
 
+    public List<SessionRecord> SearchSessions(string query)
+    {
+        var term = query.Trim();
+        if (term.Length == 0)
+        {
+            return ListSessions();
+        }
+
+        var pattern = "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Id, Title, Origin, WorkspaceId, CreatedAt, UpdatedAt, LastModelProfileId, Pinned FROM sessions WHERE Title LIKE $q ESCAPE '\\' OR EXISTS (SELECT 1 FROM messages m WHERE m.SessionId = sessions.Id AND m.BlocksJson LIKE $q ESCAPE '\\') ORDER BY Pinned DESC, UpdatedAt DESC";
+        command.Parameters.AddWithValue("$q", pattern);
+        using var reader = command.ExecuteReader();
+        var list = new List<SessionRecord>();
+        while (reader.Read())
+        {
+            list.Add(MapSession(reader));
+        }
+
+        return list;
+    }
+
     private static SessionRecord MapSession(SqliteDataReader reader) => new()
     {
         Id = reader.GetString(0),

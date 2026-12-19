@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Mochi.App.Views.DailyView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+            <Grid Margin="14,18,14,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,10">
+                    <Border Width="28" Height="28" CornerRadius="14" Background="#F2A9BB">
+                        <TextBlock Text="麻" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5C3340" />
+                    </Border>
+                    <TextBlock Text="Mochi · 日常" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Row="1" HorizontalAlignment="Stretch" Content="＋ 新对话" Click="NewSession_Click" Margin="0,0,0,8" />
+                <TextBox Grid.Row="2" x:Name="SearchBox" PlaceholderText="搜索会话" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
+                <ListView Grid.Row="3" x:Name="SessionList" SelectionChanged="SessionList_SelectionChanged" SelectionMode="Single" />
+                <StackPanel Grid.Row="4" Spacing="6" Margin="0,10,0,0">
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" HorizontalAlignment="Stretch" Content="首页" Click="Home_Click" />
+                        <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="工作模式" Click="Work_Click" />
+                    </Grid>
+                    <Button HorizontalAlignment="Stretch" Content="设置" Click="Settings_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="24,14,24,10" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TitleText" Grid.Column="0" Text="新对话" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <ComboBox x:Name="ModelPicker" Grid.Column="1" MinWidth="200" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" />
+                <Button Grid.Column="2" Content="重命名" Click="Rename_Click" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="删除" Click="Delete_Click" VerticalAlignment="Center" />
+            </Grid>
+            <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="MessagesPanel" Spacing="16" Margin="24,4,24,16" />
+            </ScrollViewer>
+            <Border Grid.Row="2" Margin="24,0,24,18" Padding="12" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="问点什么…（Enter 发送，Shift+Enter 换行）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="44" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent" />
+                        <Button Grid.Column="1" x:Name="SendButton" Content="发送" Click="Send_Click" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" />
+                        <Button Grid.Column="2" x:Name="StopButton" Content="停止" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" />
+                    </Grid>
+                    <InfoBar Grid.Row="1" x:Name="NoticeBar" IsOpen="False" IsClosable="True" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

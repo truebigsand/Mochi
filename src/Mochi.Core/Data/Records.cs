@@ -79,6 +79,8 @@ public sealed class ProviderProfile
     public bool HostedSearch { get; set; }
     public long CreatedAt { get; set; }
     public long UpdatedAt { get; set; }
+
+    public override string ToString() => string.IsNullOrEmpty(Model) ? Name : $"{Name} · {Model}";
 }
 
 public sealed record FragmentRecord(string Id, FragmentSource Source, string Text, string? FileRef, string? Tags, long CreatedAt, long UpdatedAt);

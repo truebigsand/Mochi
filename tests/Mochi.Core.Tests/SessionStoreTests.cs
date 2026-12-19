@@ -75,6 +75,31 @@ public class SessionStoreTests
     }
 
     [Fact]
+    public void SearchSessionsMatchesTitleAndMessageContent()
+    {
+        using var temp = new TempDb();
+        var store = new SessionStore(temp.Db);
+        var first = store.CreateSession("alpha 计划", SessionOrigin.Daily);
+        var second = store.CreateSession("另一个会话", SessionOrigin.Pet);
+        store.InsertMessage(new MessageRecord
+        {
+            Id = "m-search",
+            SessionId = second.Id,
+            Seq = 1,
+            Role = MessageRole.User,
+            Blocks = [new MessageBlock { Kind = BlockKind.Text, Text = "包含 needle 的消息" }],
+            Status = MessageStatus.Complete,
+            CreatedAt = SessionStore.NowMs(),
+        });
+
+        Assert.Equal(first.Id, store.SearchSessions("alpha").Single().Id);
+        Assert.Equal(second.Id, store.SearchSessions("needle").Single().Id);
+        Assert.Empty(store.SearchSessions("不存在的内容"));
+        Assert.Equal(2, store.SearchSessions("  ").Count);
+        Assert.Empty(store.SearchSessions("%"));
+    }
+
+    [Fact]
     public void RecoverStreamingMessagesMarksThemInterrupted()
     {
         using var temp = new TempDb();
