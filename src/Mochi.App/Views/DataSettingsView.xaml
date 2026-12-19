@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="Mochi.App.Views.DataSettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Text="数据" FontSize="18" FontWeight="SemiBold" />
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+            <TextBlock Text="数据目录" FontWeight="SemiBold" Margin="0,6,0,0" />
+            <TextBlock x:Name="DataRootText" FontSize="12" Opacity="0.75" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="打开数据目录" Click="OpenDataDir_Click" />
+                <Button x:Name="BackupButton" Content="备份数据库" Click="Backup_Click" />
+            </StackPanel>
+            <TextBlock x:Name="StatsText" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock Text="备份会把当前的 SQLite 数据库导出到一个单独的 .db 文件；会话、笔记、待办、碎片、模板与设置都会包含在内，API Key 仍为本机 DPAPI 加密值。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

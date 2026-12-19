@@ -64,11 +64,13 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="TitleText" Grid.Column="0" Text="新对话" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <ComboBox x:Name="ModelPicker" Grid.Column="1" MinWidth="200" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" />
+                <ComboBox x:Name="ModelPicker" Grid.Column="1" MinWidth="190" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" />
                 <Button Grid.Column="2" Content="重命名" Click="Rename_Click" VerticalAlignment="Center" />
-                <Button Grid.Column="3" Content="删除" Click="Delete_Click" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="导出" Click="Export_Click" VerticalAlignment="Center" />
+                <Button Grid.Column="4" Content="删除" Click="Delete_Click" VerticalAlignment="Center" />
             </Grid>
             <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="MessagesPanel" Spacing="16" Margin="24,4,24,16" />

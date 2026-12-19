@@ -35,12 +35,16 @@ public sealed class TrayHost : IDisposable
     private readonly string _className = "MochiTrayHostWindow";
     private IntPtr _hwnd;
     private bool _disposed;
+    private uint _hotkeyModifiers;
+    private uint _hotkeyVirtualKey;
 
-    public TrayHost(Action onLeftClick, Action onHotkey, Action<string> onMenu)
+    public TrayHost(Action onLeftClick, Action onHotkey, Action<string> onMenu, uint hotkeyModifiers = ModControl | ModAlt, uint hotkeyVirtualKey = 0x4D)
     {
         _onLeftClick = onLeftClick;
         _onHotkey = onHotkey;
         _onMenu = onMenu;
+        _hotkeyModifiers = hotkeyModifiers;
+        _hotkeyVirtualKey = hotkeyVirtualKey;
         _wndProc = WindowProc;
         var instance = GetModuleHandleW(null);
         var windowClass = new WNDCLASSEXW
@@ -70,7 +74,31 @@ public sealed class TrayHost : IDisposable
             szInfoTitle = "",
         };
         Shell_NotifyIconW(NimAdd, ref data);
-        RegisterHotKey(_hwnd, HotKeyId, ModControl | ModAlt | ModNoRepeat, 0x4D);
+        HotkeyRegistered = RegisterHotKey(_hwnd, HotKeyId, _hotkeyModifiers | ModNoRepeat, _hotkeyVirtualKey);
+    }
+
+    public bool HotkeyRegistered { get; private set; }
+
+    public bool UpdateHotkey(uint modifiers, uint virtualKey)
+    {
+        if (_hwnd == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        var oldModifiers = _hotkeyModifiers;
+        var oldKey = _hotkeyVirtualKey;
+        UnregisterHotKey(_hwnd, HotKeyId);
+        if (RegisterHotKey(_hwnd, HotKeyId, modifiers | ModNoRepeat, virtualKey))
+        {
+            _hotkeyModifiers = modifiers;
+            _hotkeyVirtualKey = virtualKey;
+            HotkeyRegistered = true;
+            return true;
+        }
+
+        HotkeyRegistered = RegisterHotKey(_hwnd, HotKeyId, oldModifiers | ModNoRepeat, oldKey);
+        return false;
     }
 
     private IntPtr WindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)

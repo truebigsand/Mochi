@@ -35,6 +35,8 @@ public sealed partial class SettingsView : UserControl
             ("斜杠命令", "slash"),
             ("文件、技能与遥测", "general"),
             ("工具权限", "tools"),
+            ("桌宠、快捷键与启动", "petstartup"),
+            ("数据", "data"),
         })
         {
             SectionList.Items.Add(new ListViewItem { Tag = key, Content = new TextBlock { Text = title } });
@@ -60,6 +62,8 @@ public sealed partial class SettingsView : UserControl
             "slash" => new SlashSettingsView(_services),
             "general" => new GeneralSettingsView(_services),
             "tools" => new ToolPoliciesSettingsView(_services),
+            "petstartup" => new PetStartupSettingsView(_services),
+            "data" => new DataSettingsView(_services),
             _ => null,
         };
     }

@@ -229,7 +229,7 @@ public sealed partial class DailyView : UserControl
 
     private void AddMessageView(MessageRecord message)
     {
-        var view = new MessageView(message, collapseTools: true, HandleApprovalAsync);
+        var view = new MessageView(message, collapseTools: true, HandleApprovalAsync, onCardAnswer: HandleCardAnswerAsync, actions: new MessageViewActions(UndoMessageAsync, ForkMessageAsync, RegenerateMessageAsync));
         _messageViews[message.Id] = view;
         if (_welcome is not null)
         {
@@ -301,7 +301,15 @@ public sealed partial class DailyView : UserControl
                 }
 
                 break;
-        }
+            case SessionResetEvent reset:
+                if (reset.SessionId == _currentSessionId)
+                {
+                    _busy = false;
+                    _errorText = null;
+                    LoadChat(_currentSessionId);
+                }
+
+                break;        }
     }
 
     private void EnsureValidSelection()
@@ -446,6 +454,199 @@ public sealed partial class DailyView : UserControl
         }
     }
 
+    private async Task HandleCardAnswerAsync(MessageRecord record, MessageBlock block, string answerJson)
+    {
+        if (string.IsNullOrEmpty(block.RequestId) || _currentSessionId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private bool CanEditConversation()
+    {
+        if (_currentSessionId is null)
+        {
+            return false;
+        }
+
+        if (_busy)
+        {
+            ShowError("当前回合仍在运行，请先停止。");
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task UndoMessageAsync(MessageRecord message)
+    {
+        if (message.Role != MessageRole.User || !CanEditConversation() || _currentSessionId is null)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "回到这里",
+            Content = "这条消息及之后的消息和快照会被删除，这条消息的文本会放回输入框。",
+            PrimaryButtonText = "撤销",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await _services.Runner.UndoToBeforeUserMessageAsync(_currentSessionId, message.Seq);
+            InputBox.Text = text;
+            InputBox.SelectionStart = text.Length;
+            InputBox.Focus(FocusState.Programmatic);
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task ForkMessageAsync(MessageRecord message)
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        if (_busy)
+        {
+            ShowError("当前回合仍在运行，请先停止。");
+            return;
+        }
+
+        var scopeText = message.Role == MessageRole.Assistant ? "会复制到这条回复为止的对话。" : "会复制这条消息之前的对话。";
+        var dialog = new ContentDialog
+        {
+            Title = "从这里分叉",
+            Content = $"将新建一个会话：{scopeText}原会话不受影响。",
+            PrimaryButtonText = "分叉",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        try
+        {
+            var fork = await _services.Runner.ForkFromMessageAsync(_currentSessionId, message.Seq);
+            RefreshSessionList();
+            SelectSession(fork.Id);
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task RegenerateMessageAsync(MessageRecord message)
+    {
+        if (!CanEditConversation() || _currentSessionId is null)
+        {
+            return;
+        }
+
+        var userMessage = message;
+        if (message.Role != MessageRole.User)
+        {
+            userMessage = _services.Sessions.GetMessages(_currentSessionId)
+                .LastOrDefault(item => item.Role == MessageRole.User && item.Seq < message.Seq)!;
+            if (userMessage is null)
+            {
+                ShowError("找不到要重新生成的用户消息。");
+                return;
+            }
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "重新生成这一轮",
+            Content = "这一轮及之后的对话会被删除，然后按原来的输入重新生成。",
+            PrimaryButtonText = "重新生成",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        try
+        {
+            var profileId = (ModelPicker.SelectedItem as ModelChoice)?.Id;
+            await _services.Runner.RegenerateFromUserMessageAsync(_currentSessionId, userMessage.Seq, AgentMode.Daily, profileId);
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        var session = _services.Sessions.GetSession(_currentSessionId);
+        if (session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var picker = new FileSavePicker
+            {
+                SuggestedFileName = string.IsNullOrWhiteSpace(session.Title) ? "会话" : session.Title.Trim(),
+            };
+            picker.FileTypeChoices.Add("Markdown 文档", new List<string> { ".md" });
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null)
+            {
+                return;
+            }
+
+            var markdown = SessionExporter.ToMarkdown(session, _services.Sessions.GetMessages(session.Id));
+            await FileIO.WriteTextAsync(file, markdown, UnicodeEncoding.Utf8);
+            _errorText = null;
+            UpdateUi();
+            NoticeBar.Severity = InfoBarSeverity.Success;
+            NoticeBar.Title = "";
+            NoticeBar.Message = "已导出到 " + file.Path;
+            NoticeBar.IsOpen = true;
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendAsync();
 
     private async void Stop_Click(object sender, RoutedEventArgs e)
@@ -474,7 +675,15 @@ public sealed partial class DailyView : UserControl
 
         var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        if (shift || control)
+        var ctrlEnterSends = _services.Settings.Get("sendKeyMode", "enter") == "ctrlenter";
+        if (ctrlEnterSends)
+        {
+            if (shift || !control)
+            {
+                return;
+            }
+        }
+        else if (shift || control)
         {
             return;
         }

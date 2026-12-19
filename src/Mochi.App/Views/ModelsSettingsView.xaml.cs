@@ -15,6 +15,7 @@ public sealed partial class ModelsSettingsView : UserControl
     private string? _editingId;
     private bool _suppressSelection;
     private bool _suppressKind;
+    private bool _suppressPreset;
 
     public ModelsSettingsView(AppServices services)
     {
@@ -28,6 +29,9 @@ public sealed partial class ModelsSettingsView : UserControl
 
         KindBox.SelectedIndex = 0;
         _suppressKind = false;
+        _suppressPreset = true;
+        PresetBox.SelectedIndex = 0;
+        _suppressPreset = false;
         Loaded += (_, _) =>
         {
             RefreshList();
@@ -71,6 +75,9 @@ public sealed partial class ModelsSettingsView : UserControl
         ApiKeyBox.Password = "";
         HostedSearchBox.IsChecked = false;
         FormBar.IsOpen = false;
+        _suppressPreset = true;
+        PresetBox.SelectedIndex = 0;
+        _suppressPreset = false;
         _suppressSelection = true;
         ProviderList.SelectedItem = null;
         _suppressSelection = false;
@@ -126,6 +133,52 @@ public sealed partial class ModelsSettingsView : UserControl
         }
     }
 
+    private void PresetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressPreset)
+        {
+            return;
+        }
+
+        switch (PresetBox.SelectedIndex)
+        {
+            case 1:
+                KindBox.SelectedIndex = 0;
+                BaseUrlBox.Text = "https://api.deepseek.com/v1";
+                ModelBox.Text = "deepseek-chat";
+                break;
+            case 2:
+                KindBox.SelectedIndex = 0;
+                BaseUrlBox.Text = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+                ModelBox.Text = "qwen-plus";
+                break;
+            case 3:
+                KindBox.SelectedIndex = 0;
+                BaseUrlBox.Text = "https://api.moonshot.cn/v1";
+                ModelBox.Text = "moonshot-v1-8k";
+                break;
+            case 4:
+                KindBox.SelectedIndex = 0;
+                BaseUrlBox.Text = "https://open.bigmodel.cn/api/paas/v4";
+                ModelBox.Text = "glm-4-plus";
+                break;
+            case 5:
+                KindBox.SelectedIndex = 0;
+                BaseUrlBox.Text = "https://openrouter.ai/api/v1";
+                ModelBox.Text = "openai/gpt-4o-mini";
+                break;
+            case 6:
+                KindBox.SelectedIndex = 4;
+                BaseUrlBox.Text = "http://localhost:11434";
+                ModelBox.Text = "llama3.2";
+                break;
+            default:
+                return;
+        }
+
+        UpdateHints();
+    }
+
     private void ProviderList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSelection || ProviderList.SelectedItem is not ListViewItem { Tag: string id })
@@ -150,6 +203,9 @@ public sealed partial class ModelsSettingsView : UserControl
         ApiKeyBox.Password = "";
         HostedSearchBox.IsChecked = profile.HostedSearch;
         FormBar.IsOpen = false;
+        _suppressPreset = true;
+        PresetBox.SelectedIndex = 0;
+        _suppressPreset = false;
         UpdateHints();
     }
 

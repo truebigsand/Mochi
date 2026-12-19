@@ -72,12 +72,14 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="TitleText" Grid.Column="0" Text="工作台" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <ComboBox x:Name="ModelPicker" Grid.Column="1" MinWidth="190" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" />
+                <ComboBox x:Name="ModelPicker" Grid.Column="1" MinWidth="170" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" />
                 <Button Grid.Column="2" x:Name="BindWorkspaceButton" Content="绑定当前工作区" Click="BindWorkspace_Click" Visibility="Collapsed" VerticalAlignment="Center" />
                 <Button Grid.Column="3" Content="重命名" Click="Rename_Click" VerticalAlignment="Center" />
-                <Button Grid.Column="4" Content="删除" Click="Delete_Click" VerticalAlignment="Center" />
+                <Button Grid.Column="4" Content="导出" Click="Export_Click" VerticalAlignment="Center" />
+                <Button Grid.Column="5" Content="删除" Click="Delete_Click" VerticalAlignment="Center" />
             </Grid>
             <Border Grid.Row="1" x:Name="HarnessBar" Margin="20,0,20,8" Padding="10,8" CornerRadius="10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="4">

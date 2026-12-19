@@ -176,6 +176,12 @@ public sealed partial class PetWindow : Window
         SetWindowPos(_hwnd, value ? new IntPtr(-1) : new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
     }
 
+    public void SetTopmost(bool value)
+    {
+        Topmost(value);
+        _services.Settings.Set("petTopmost", value);
+    }
+
     public void ShowPet(bool persist = true)
     {
         try
@@ -320,7 +326,7 @@ public sealed partial class PetWindow : Window
         var last = messages.Count > 0 ? messages[^1] : null;
         var lastAssistant = messages.LastOrDefault(message => message.Role == MessageRole.Assistant);
         _busy = last is not null && last.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
-        _pendingApproval = lastAssistant is { Status: MessageStatus.WaitingApproval } && lastAssistant.Blocks.Any(block => block.Kind == BlockKind.ApprovalRequest && block.Decision == "pending");
+        _pendingApproval = lastAssistant is not null && lastAssistant.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval && lastAssistant.Blocks.Any(block => block.Decision == "pending" && (block.Kind == BlockKind.ApprovalRequest || block.Kind == BlockKind.Card));
         _errorText = null;
         RefreshState();
         ScrollToBottom();
@@ -328,7 +334,7 @@ public sealed partial class PetWindow : Window
 
     private void AddMessageView(MessageRecord message)
     {
-        var view = new MessageView(message, collapseTools: true, HandleApprovalAsync, hideTools: true);
+        var view = new MessageView(message, collapseTools: true, HandleApprovalAsync, hideTools: true, onCardAnswer: HandleCardAnswerAsync);
         _messageViews[message.Id] = view;
         MessagesPanel.Children.Add(view);
     }
@@ -373,6 +379,16 @@ public sealed partial class PetWindow : Window
                 }
 
                 break;
+            case SessionResetEvent reset:
+                if (reset.SessionId == _currentSessionId)
+                {
+                    _busy = false;
+                    _errorText = null;
+                    LoadPetChat(_currentSessionId);
+                    UpdateUi();
+                }
+
+                break;
         }
     }
 
@@ -395,7 +411,7 @@ public sealed partial class PetWindow : Window
 
         if (message.Role == MessageRole.Assistant)
         {
-            _pendingApproval = message.Status == MessageStatus.WaitingApproval && message.Blocks.Any(block => block.Kind == BlockKind.ApprovalRequest && block.Decision == "pending");
+            _pendingApproval = message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval && message.Blocks.Any(block => block.Decision == "pending" && (block.Kind == BlockKind.ApprovalRequest || block.Kind == BlockKind.Card));
         }
 
         _busy = message.Role == MessageRole.User || message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
@@ -447,7 +463,7 @@ public sealed partial class PetWindow : Window
         StatusText.Text = state switch
         {
             PetVisualState.Thinking => "思考中…",
-            PetVisualState.WaitingApproval => "等待你的授权",
+            PetVisualState.WaitingApproval => "等你处理",
             PetVisualState.Done => "完成",
             PetVisualState.Error => "出错了",
             _ => "待机中",
@@ -534,7 +550,15 @@ public sealed partial class PetWindow : Window
 
         var shift = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
         var control = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        if (shift || control)
+        var ctrlEnterSends = _services.Settings.Get("sendKeyMode", "enter") == "ctrlenter";
+        if (ctrlEnterSends)
+        {
+            if (shift || !control)
+            {
+                return;
+            }
+        }
+        else if (shift || control)
         {
             return;
         }
@@ -571,6 +595,24 @@ public sealed partial class PetWindow : Window
         finally
         {
             _resolving.Remove(requestId);
+        }
+    }
+
+    private async Task HandleCardAnswerAsync(MessageRecord record, MessageBlock block, string answerJson)
+    {
+        if (string.IsNullOrEmpty(block.RequestId) || _currentSessionId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
+        }
+        catch (Exception exception)
+        {
+            _errorText = exception.Message;
+            UpdateUi();
         }
     }
 

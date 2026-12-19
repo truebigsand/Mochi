@@ -24,6 +24,7 @@ public static class ToolCatalog
         new("fragments_delete", "删除碎片记录", true, true, ToolPolicyKind.Ask, false),
         new("sessions_list", "列出会话", true, true, ToolPolicyKind.Allow, true),
         new("sessions_read", "读取会话中的消息文本", true, true, ToolPolicyKind.Allow, true),
+        new("show_card", "向用户展示交互卡片并等待作答", true, true, ToolPolicyKind.Allow, true),
         new("clipboard_read", "读取剪贴板文本", true, true, ToolPolicyKind.Ask, false),
         new("clipboard_write", "写入剪贴板文本", true, true, ToolPolicyKind.Ask, false),
         new("list_dir", "列出目录内容", true, true, ToolPolicyKind.Allow, true, true),

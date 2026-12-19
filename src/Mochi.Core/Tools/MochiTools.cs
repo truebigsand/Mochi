@@ -34,6 +34,7 @@ public sealed class MochiToolSet(AgentBuildContext context)
         yield return Create(nameof(SessionsRead), "sessions_read", "读取指定会话最近若干条消息的文本");
         yield return Create(nameof(ClipboardRead), "clipboard_read", "读取剪贴板中的文本");
         yield return Create(nameof(ClipboardWrite), "clipboard_write", "把文本写入剪贴板");
+        yield return Create(nameof(ShowCard), "show_card", "向用户展示一张交互卡片并等待作答。questions 是问题数组：每个问题有 question、type（single 单选 / multi 多选 / confirm 确认）、options（每项 label 与可选 description）和 required。返回用户作答的 JSON，请据此继续。");
     }
 
     private AIFunction Create(string methodName, string toolName, string description)
@@ -373,5 +374,28 @@ public sealed class MochiToolSet(AgentBuildContext context)
         }
 
         return text.Length <= maxLength ? text : text[..maxLength] + "…";
+    }
+
+    public async Task<string> ShowCard(
+        [Description("卡片标题")] string title,
+        [Description("问题列表；每个问题包含 question、type（single/multi/confirm）、options（label 与 description）和 required")] List<CardQuestion> questions,
+        CancellationToken cancellationToken)
+    {
+        if (context.RequestCard is null)
+        {
+            return "错误：当前运行环境不支持卡片。";
+        }
+
+        CardSpec spec;
+        try
+        {
+            spec = CardSpecCodec.Normalize(title, questions);
+        }
+        catch (ArgumentException exception)
+        {
+            return "错误：" + exception.Message;
+        }
+
+        return await context.RequestCard(spec.Title, CardSpecCodec.Serialize(spec), cancellationToken);
     }
 }

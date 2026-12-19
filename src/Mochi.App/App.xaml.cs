@@ -57,7 +57,9 @@ public partial class App : Application
             _petWindow.ShowPet(persist: false);
         }
 
-        _trayHost = new TrayHost(OnTrayLeftClick, OnGlobalHotkey, OnTrayMenu);
+        var hotkeyModifiers = (uint)Services.Settings.Get("hotkeyModifiers", 0x0003);
+        var hotkeyKey = (uint)Services.Settings.Get("hotkeyVirtualKey", 0x4D);
+        _trayHost = new TrayHost(OnTrayLeftClick, OnGlobalHotkey, OnTrayMenu, hotkeyModifiers, hotkeyKey);
     }
 
     private void StartActivationListener()
@@ -89,6 +91,17 @@ public partial class App : Application
         if (_exiting)
         {
             return;
+        }
+
+        try
+        {
+            Services.Settings.Set("mainX", sender.Position.X);
+            Services.Settings.Set("mainY", sender.Position.Y);
+            Services.Settings.Set("mainW", sender.Size.Width);
+            Services.Settings.Set("mainH", sender.Size.Height);
+        }
+        catch (Exception)
+        {
         }
 
         args.Cancel = true;
@@ -134,6 +147,30 @@ public partial class App : Application
         ShowMainWindow();
         _mainWindow?.ShowSettings();
     }
+
+    public bool ApplyHotkey(uint modifiers, uint virtualKey) => _trayHost?.UpdateHotkey(modifiers, virtualKey) ?? false;
+
+    public bool IsHotkeyRegistered => _trayHost?.HotkeyRegistered ?? false;
+
+    public void ApplyPetVisibility(bool visible)
+    {
+        if (_petWindow is null)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            _petWindow.ShowPet();
+        }
+        else
+        {
+            _petWindow.HidePet();
+        }
+    }
+
+    public void ApplyPetTopmost(bool topmost) => _petWindow?.SetTopmost(topmost);
+
 
     private void OnTrayLeftClick() => TogglePetDialog();
 

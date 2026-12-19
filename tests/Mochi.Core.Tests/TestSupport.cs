@@ -128,6 +128,20 @@ public static class TestTools
     public static FunctionCallContent Call(string callId, string name, string text)
         => new(callId, name, new Dictionary<string, object?> { ["text"] = text });
 
+    public static AIFunction ShowCard(AgentBuildContext context)
+        => AIFunctionFactory.Create(
+            async (string title, string questions, CancellationToken cancellationToken) =>
+            {
+                if (context.RequestCard is null)
+                {
+                    return "错误：当前运行环境不支持卡片。";
+                }
+
+                return await context.RequestCard(title, questions, cancellationToken);
+            },
+            "show_card",
+            "显示卡片");
+
     public static AIAgent BuildAgent(AgentBuildContext context, IChatClient chat, IEnumerable<AITool> tools)
     {
         var options = new HarnessAgentOptions

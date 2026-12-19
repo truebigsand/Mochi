@@ -16,7 +16,39 @@ public sealed partial class MainWindow : Window
         _services = services;
         InitializeComponent();
         AppWindow.Title = "Mochi";
-        AppWindow.Resize(new SizeInt32(1180, 780));
+        RestorePlacement();
+    }
+
+    private void RestorePlacement()
+    {
+        try
+        {
+            var width = _services.Settings.Get("mainW", 0);
+            var height = _services.Settings.Get("mainH", 0);
+            if (width >= 720 && height >= 520)
+            {
+                var x = _services.Settings.Get<int?>("mainX", null);
+                var y = _services.Settings.Get<int?>("mainY", null);
+                if (x is not null && y is not null)
+                {
+                    var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+                    var work = display.WorkArea;
+                    x = Math.Clamp(x.Value, work.X, Math.Max(work.X, work.X + work.Width - width));
+                    y = Math.Clamp(y.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - height));
+                    AppWindow.MoveAndResize(new RectInt32(x.Value, y.Value, width, height));
+                    return;
+                }
+
+                AppWindow.Resize(new SizeInt32(width, height));
+                return;
+            }
+
+            AppWindow.Resize(new SizeInt32(1180, 780));
+        }
+        catch (Exception)
+        {
+            AppWindow.Resize(new SizeInt32(1180, 780));
+        }
     }
 
     public void ShowInitialPage()

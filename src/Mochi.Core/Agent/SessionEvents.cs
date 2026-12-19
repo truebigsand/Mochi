@@ -11,6 +11,8 @@ public sealed record MessageUpsertedEvent(MessageRecord Message) : SessionEvent(
 
 public sealed record SessionDeletedEvent(string SessionId) : SessionEvent(SessionId);
 
+public sealed record SessionResetEvent(string SessionId) : SessionEvent(SessionId);
+
 public sealed record HarnessStateChangedEvent(string SessionId, string Mode, IReadOnlyList<TodoItem> Todos) : SessionEvent(SessionId);
 
 public sealed class SessionEventBus

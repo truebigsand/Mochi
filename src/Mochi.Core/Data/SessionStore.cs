@@ -124,6 +124,26 @@ public sealed class SessionStore(MochiDb db)
         command.ExecuteNonQuery();
     }
 
+    public void DeleteMessagesFromSeq(string sessionId, int minSeq)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM messages WHERE SessionId = $id AND Seq >= $seq";
+        command.Parameters.AddWithValue("$id", sessionId);
+        command.Parameters.AddWithValue("$seq", minSeq);
+        command.ExecuteNonQuery();
+    }
+
+    public void DeleteTurnsFrom(string sessionId, int minUserSeq)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM turns WHERE SessionId = $id AND UserMessageSeq >= $seq";
+        command.Parameters.AddWithValue("$id", sessionId);
+        command.Parameters.AddWithValue("$seq", minUserSeq);
+        command.ExecuteNonQuery();
+    }
+
     public List<MessageRecord> GetMessages(string sessionId)
     {
         using var connection = db.Open();

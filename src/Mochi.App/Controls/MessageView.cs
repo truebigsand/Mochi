@@ -5,11 +5,17 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Mochi.Core;
+using Mochi.Core.Agent;
 using Mochi.Core.Data;
 using Windows.UI.Text;
 using FontWeights = Microsoft.UI.Text.FontWeights;
 
 namespace Mochi.App.Controls;
+
+public sealed record MessageViewActions(
+    Func<MessageRecord, Task> Undo,
+    Func<MessageRecord, Task> Fork,
+    Func<MessageRecord, Task> Regenerate);
 
 public sealed class MessageView : ContentControl
 {
@@ -22,6 +28,8 @@ public sealed class MessageView : ContentControl
     private readonly bool _collapseTools;
     private readonly bool _hideTools;
     private readonly Func<MessageRecord, MessageBlock, ApprovalDecision, ApprovalScope, Task> _onApproval;
+    private readonly Func<MessageRecord, MessageBlock, string, Task>? _onCardAnswer;
+    private readonly MessageViewActions? _actions;
     private readonly List<(int Index, TextBlock Block)> _plainTexts = [];
     private MessageRecord _record;
     private string _signature;
@@ -31,12 +39,16 @@ public sealed class MessageView : ContentControl
         MessageRecord record,
         bool collapseTools,
         Func<MessageRecord, MessageBlock, ApprovalDecision, ApprovalScope, Task> onApproval,
-        bool hideTools = false)
+        bool hideTools = false,
+        Func<MessageRecord, MessageBlock, string, Task>? onCardAnswer = null,
+        MessageViewActions? actions = null)
     {
         _record = record;
         _collapseTools = collapseTools;
         _hideTools = hideTools;
         _onApproval = onApproval;
+        _onCardAnswer = onCardAnswer;
+        _actions = actions;
         _signature = BuildSignature(record);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         IsTabStop = false;
@@ -101,7 +113,74 @@ public sealed class MessageView : ContentControl
     private void Rebuild()
     {
         _plainTexts.Clear();
-        Content = _record.Role == MessageRole.User ? BuildUser(_record, _dark) : BuildAssistant(_record, _dark);
+        FrameworkElement content = _record.Role == MessageRole.User ? BuildUser(_record, _dark) : BuildAssistant(_record, _dark);
+        Content = _actions is null ? content : WrapWithActions(_record, content);
+    }
+
+    private UIElement WrapWithActions(MessageRecord record, FrameworkElement content)
+    {
+        var menu = BuildActionMenu(record);
+        if (menu is null)
+        {
+            return content;
+        }
+
+        var button = new Button
+        {
+            Content = "⋯",
+            FontSize = 12,
+            Padding = new Thickness(7, 1, 7, 1),
+            MinWidth = 0,
+            MinHeight = 0,
+            BorderThickness = new Thickness(0),
+            Background = null,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Flyout = menu,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"消息操作 {record.Seq}");
+        var wrapper = new StackPanel { Spacing = 2 };
+        wrapper.Children.Add(content);
+        wrapper.Children.Add(button);
+        return wrapper;
+    }
+
+    private MenuFlyout? BuildActionMenu(MessageRecord record)
+    {
+        if (_actions is null)
+        {
+            return null;
+        }
+
+        var menu = new MenuFlyout();
+        void Add(string text, Func<MessageRecord, Task> handler)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += async (_, _) =>
+            {
+                try
+                {
+                    await handler(record);
+                }
+                catch (Exception)
+                {
+                }
+            };
+            menu.Items.Add(item);
+        }
+
+        if (record.Role == MessageRole.User)
+        {
+            Add("回到这里（撤销）", _actions.Undo);
+            Add("重新生成这一轮", _actions.Regenerate);
+            Add("从这里分叉", _actions.Fork);
+        }
+        else if (record.Role == MessageRole.Assistant && record.Status == MessageStatus.Complete)
+        {
+            Add("重新生成这一轮", _actions.Regenerate);
+            Add("从这里分叉", _actions.Fork);
+        }
+
+        return menu.Items.Count > 0 ? menu : null;
     }
 
     private static Border BuildUser(MessageRecord record, bool dark)
@@ -233,15 +312,7 @@ public sealed class MessageView : ContentControl
                     });
                     break;
                 case BlockKind.Card:
-                    root.Children.Add(new Border
-                    {
-                        Background = MochiPalette.Card(dark),
-                        BorderBrush = MochiPalette.CardStroke(dark),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(8),
-                        Padding = new Thickness(10),
-                        Child = new TextBlock { Text = block.Text ?? "卡片", TextWrapping = TextWrapping.Wrap },
-                    });
+                    root.Children.Add(BuildCard(block, record, dark));
                     break;
             }
         }
@@ -268,6 +339,180 @@ public sealed class MessageView : ContentControl
         }
 
         return root;
+    }
+
+    private static TextBlock OptionText(CardOption option) => new()
+    {
+        Text = string.IsNullOrWhiteSpace(option.Description) ? option.Label : $"{option.Label} — {option.Description}",
+        TextWrapping = TextWrapping.Wrap,
+        FontSize = 12,
+    };
+
+    private Border BuildCard(MessageBlock block, MessageRecord record, bool dark)
+    {
+        var spec = CardSpecCodec.TryParse(block.CardJson);
+        if (spec is null)
+        {
+            return new Border
+            {
+                Background = MochiPalette.Card(dark),
+                BorderBrush = MochiPalette.CardStroke(dark),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10),
+                Child = new TextBlock { Text = block.Text ?? "卡片内容无效", TextWrapping = TextWrapping.Wrap },
+            };
+        }
+
+        var compact = _hideTools;
+        var active = block.Decision == "pending" && record.Status == MessageStatus.Streaming && _onCardAnswer is not null;
+        var existing = CardSpecCodec.TryParseAnswers(block.Result)
+            .GroupBy(answer => answer.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key ?? "", group => group.First().Values ?? [], StringComparer.OrdinalIgnoreCase);
+        var panel = new StackPanel { Spacing = compact ? 6 : 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = spec.Title,
+            FontSize = compact ? 13 : 14,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (block.Decision == "answered")
+        {
+            panel.Children.Add(new TextBlock { Text = "已回答", FontSize = 11, Foreground = MochiPalette.SecondaryText(dark) });
+        }
+        else if (block.Decision == "expired" || (block.Decision == "pending" && record.Status != MessageStatus.Streaming))
+        {
+            panel.Children.Add(new TextBlock { Text = "已过期", FontSize = 11, Foreground = MochiPalette.SecondaryText(dark) });
+        }
+
+        var getters = new List<Func<List<string>>>();
+        var controls = new List<Control>();
+        var error = new TextBlock
+        {
+            Text = "请回答所有必答问题。",
+            FontSize = 11,
+            Foreground = MochiPalette.Error(dark),
+            Visibility = Visibility.Collapsed,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        foreach (var question in spec.Questions)
+        {
+            var selectedValues = existing.TryGetValue(question.Id ?? "", out var found) ? found : new List<string>();
+            var selectedSet = new HashSet<string>(selectedValues, StringComparer.OrdinalIgnoreCase);
+            var questionPanel = new StackPanel { Spacing = 3 };
+            questionPanel.Children.Add(new TextBlock
+            {
+                Text = question.Question + (question.Required ? "" : "（可选）"),
+                FontSize = compact ? 12 : 12.5,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            var options = question.Options ?? [];
+            if (question.Type == "multi")
+            {
+                var boxes = new List<(CardOption Option, CheckBox Box)>();
+                foreach (var option in options)
+                {
+                    var box = new CheckBox
+                    {
+                        Content = OptionText(option),
+                        IsEnabled = active,
+                        IsChecked = selectedSet.Contains(option.Label),
+                        MinWidth = 0,
+                    };
+                    boxes.Add((option, box));
+                    questionPanel.Children.Add(box);
+                    controls.Add(box);
+                }
+
+                getters.Add(() => boxes.Where(pair => pair.Box.IsChecked == true).Select(pair => pair.Option.Label).ToList());
+            }
+            else
+            {
+                var radios = new List<(CardOption Option, RadioButton Button)>();
+                var groupName = $"card_{record.Id}_{block.RequestId}_{question.Id}";
+                foreach (var option in options)
+                {
+                    var radio = new RadioButton
+                    {
+                        Content = OptionText(option),
+                        GroupName = groupName,
+                        IsEnabled = active,
+                        IsChecked = selectedSet.Contains(option.Label),
+                        MinWidth = 0,
+                    };
+                    radios.Add((option, radio));
+                    questionPanel.Children.Add(radio);
+                    controls.Add(radio);
+                }
+
+                getters.Add(() => radios.Where(pair => pair.Button.IsChecked == true).Select(pair => pair.Option.Label).ToList());
+            }
+
+            panel.Children.Add(questionPanel);
+        }
+
+        if (active)
+        {
+            var submit = new Button
+            {
+                Content = "提交",
+                FontSize = compact ? 11.5 : 12,
+                Padding = compact ? new Thickness(8, 3, 8, 3) : new Thickness(10, 4, 10, 4),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            submit.Click += async (_, _) =>
+            {
+                var answers = new List<CardAnswer>();
+                for (var index = 0; index < spec.Questions.Count; index++)
+                {
+                    var question = spec.Questions[index];
+                    var values = getters[index]();
+                    if (question.Required && values.Count == 0)
+                    {
+                        error.Visibility = Visibility.Visible;
+                        return;
+                    }
+
+                    answers.Add(new CardAnswer { Id = question.Id ?? "", Question = question.Question ?? "", Type = question.Type, Values = values });
+                }
+
+                error.Visibility = Visibility.Collapsed;
+                submit.IsEnabled = false;
+                foreach (var control in controls)
+                {
+                    control.IsEnabled = false;
+                }
+
+                try
+                {
+                    await _onCardAnswer!(record, block, CardSpecCodec.SerializeAnswers(answers));
+                }
+                catch (Exception exception)
+                {
+                    error.Text = "提交失败：" + exception.Message;
+                    error.Visibility = Visibility.Visible;
+                    submit.IsEnabled = true;
+                    foreach (var control in controls)
+                    {
+                        control.IsEnabled = true;
+                    }
+                }
+            };
+            panel.Children.Add(submit);
+        }
+
+        panel.Children.Add(error);
+        return new Border
+        {
+            Background = MochiPalette.Card(dark),
+            BorderBrush = MochiPalette.CardStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(compact ? 8 : 10),
+            Padding = compact ? new Thickness(9, 7, 9, 7) : new Thickness(12, 10, 12, 10),
+            Child = panel,
+        };
     }
 
     private Expander BuildToolTrace(List<(int Index, MessageBlock Block)> trace, MessageRecord record, bool dark)
