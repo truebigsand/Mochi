@@ -1,5 +1,7 @@
 # Mochi（麻薯）
 
+[![CI](https://github.com/truebigsand/Mochi/actions/workflows/ci.yml/badge.svg)](https://github.com/truebigsand/Mochi/actions/workflows/ci.yml)
+
 一个运行在 Windows 11 上的桌面 Harness：把随手记录、工作区协作和一只常驻桌面的桌宠放在同一个应用里，共用会话、模型、权限与数据。使用 C#、WinUI 3 与 Microsoft Agent Framework 构建。
 
 ![Mochi 首页](docs/images/home.png)

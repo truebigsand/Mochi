@@ -8,13 +8,13 @@
 
 | 项目 | 结果 | 证据 |
 | --- | --- | --- |
-| Core 测试 | 通过 49 / 49 | 本地以 `dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Debug` 运行；CI 工作流使用 Release 配置，结果由 GitHub Actions 记录 |
+| Core 测试 | 通过 49 / 49 | 本地以 `dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Debug` 运行；CI 工作流使用 Release 配置，首次 CI（run 50495829162）通过 |
 | App Debug 构建 | 成功，0 警告 0 错误 | `dotnet build src/Mochi.App/Mochi.App.csproj -c Debug -p:Platform=x64 -p:WindowsPackageType=None -p:EnableMsixTooling=false` |
 | App Release 无打包构建 | 成功，0 错误 | `scripts/package.ps1` 内部执行 |
 | 绿色版 | 产出并可运行 | `scripts/out/Mochi-win-x64.zip`；解压到 `_scratch\zip-test` 后启动，窗口 `Mochi` 与 `Mochi 麻薯` 出现 |
 | MSIX | 已产出并签名 | `scripts/out/Mochi.msix`，`signtool` 返回 Successfully signed；证书 `CN=truebigsand`，Thumbprint `316834B9832307D7D831A62A92BEBC44EA473A93` |
 | MSIX 安装 | 未完成 | `Add-AppxPackage` 返回 `0x80073CF0` / `0x800B0109`：根证书必须受信任；当前用户不是管理员，无法写入 `Cert:\LocalMachine\TrustedPeople/Root`（`LocalMachine` 存储 Open 报「拒绝访问」），CurrentUser 信任不被部署服务接受 |
-| GitHub Actions CI | 待首次运行确认 | 工作流已加入 `.github/workflows/ci.yml`；本次提交后由 GitHub 运行 |
+| GitHub Actions CI | 通过 | 工作流 `.github/workflows/ci.yml`；run [50495829162](https://github.com/truebigsand/Mochi/actions/runs/50495829162) 在 commit `0046846` 上 Restore、Core tests、Build App (unpackaged) 全部成功 |
 | GitHub Actions Release | 未运行 | 需要推送 `v*` tag；工作流已加入 `.github/workflows/release.yml`，无 Secrets 时产出未签名 MSIX |
 
 构建产物校验（本机打包）：
@@ -114,7 +114,7 @@
 - [x] `scripts/package.ps1` 产出 `Mochi-win-x64.zip` 与 `Mochi.msix`，支持证书/签名/未签名/校验文件；绿色版解压可运行。
 - [x] `scripts/release.ps1`、开发证书说明、`.github/workflows/ci.yml`、`.github/workflows/release.yml` 已编写。
 - [x] README（中文、安装、使用、权限边界、构建、打包、已知限制）、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、截图 `docs/images/*.png`。
-- [ ] GitHub Actions 实际运行结果（等待推送后确认；若无 WinUI 组件导致构建失败，将在 CI 日志与 README 中记录本地产物说明）。
+- [x] GitHub Actions CI 在 `windows-latest` 上 Restore、Release 配置 Core 测试与 App 无打包构建全部通过（run 50495829162）。
 - [ ] Release 工作流的 tag 构建与附件上传（未触发 tag）。
 - [ ] 新机器按 README 安装验证（仅在本机验证了绿色版；MSIX 安装受当前用户权限限制）。
 
