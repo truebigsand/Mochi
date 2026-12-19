@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,482,088 字节，`SHA256 350140247398969b7b420a7cc5c4311fbf2e6ff1e8d98521ae806735c9e14c2a`
-- `Mochi.msix`：108,004,085 字节，`SHA256 c6bcefd3b137b0cf942e837b88e7fd8b1285d7fbf2ed68006eefbdf3db75f22e`
+- `Mochi-win-x64.zip`：122,481,860 字节，`SHA256 7c5e98601f6fb6d5dc4152bd1919092ba513d5f23cc499750b37d1cf3ede786c`
+- `Mochi.msix`：108,003,950 字节，`SHA256 58980675ec7d679fc85de64f221073e689c2cae5db48ef88dba3cb1fc274a021`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -171,4 +171,5 @@
 - **内容对话框主题**：新增 `DialogSurfaceBrush`（深 #242730、浅 #FFFFFF）与隐式 `ContentDialog` 样式（1px 品牌描边、16px 圆角），22 处 `ContentDialog` 统一经 `DialogTheme.Apply` 在打开后套用按钮与焦点资源。实测笔记删除确认（`DefaultButton=Close`）的默认「取消」按钮、记录「＋ 记一条」新建对话框（`DefaultButton=Primary`）的默认「保存」按钮均为品牌粉（背景像素 #F2A9BB），另一按钮为中性圆角；对话框中聚焦的多行文本框显示品牌粉圆角边框（`标签（可选）` 未聚焦保持中性），连续两次复测填充色一致。此前默认按钮由 WinUI 模板硬编码的 `AccentButtonStyle` 渲染为系统亮蓝，弹层内文本框焦点也回退系统蓝。截图见 `delete-dialog.png`、`records-dialog.png`。
 - **Markdown 链接与下拉框焦点提示条**：`MarkdownView` 的 `LinkInline` 与 `AutolinkInline` 都设置 `Foreground = MochiPalette.Accent(dark)`。在隔离的数据目录里写入含 `[Mochi 文档](...)`、裸 URLs 与第二个链接的助手消息，修复前链接为系统浅蓝（消息文本区域青蓝像素 473、品牌粉 0），修复后同一区域青蓝 0、品牌粉 407（其中 #F2A9BB 为 405），与行内代码同色。聚焦日常页模型下拉框时，ComboBox 模板 Focused 状态的左侧提示条由 `ComboBoxItemPillFillBrush` 系统蓝改为品牌粉；同一窗口的下拉框区域统计青蓝 0、品牌粉 412，粉色圆角边框保留。截图见 `markdown-links-before.png` 与 `combo-focus.png`。
 - **菜单浮层与下拉面板主题**：新增隐式 `MenuFlyoutPresenter`（背景 `DialogSurfaceBrush`、1px `CardStrokeBrush` 边框、12px 圆角）、`MenuFlyoutItem`/`ToggleMenuFlyoutItem`（品牌粉焦点描边）与 `ComboBoxItem`（品牌粉焦点描边）样式，并覆盖 `ComboBoxDropDownBackground`/`ComboBoxDropDownBorderBrush`。实测消息操作菜单浮层背景为 #242730（截图内 11,846 像素），焦点描边由白色改为品牌粉 #F2A9BB（799 像素），文字保持白色；模型下拉面板背景由默认 #393939 改为 #242730，选中项叠加为 #2F323A，焦点描边与左侧提示条共用品牌粉（#F2A9BB 842 像素），选中项文字可读。截图见 `menu-flyout.png`、`combo-dropdown.png`。
-- **尚未验证**：右键菜单展开、拖放、触摸/触控笔输入、真实系统窗口贴靠与最大化双击、浅色主题整体截图；这些项仍列在第三节，需要交互式桌面或对应环境。
+- **浅色主题修复与验证**：以临时 `RequestedTheme="Light"` 构建验证浅色主题时发现，深色根画刷遮蔽了 `Light` 主题字典，且根级系统资源覆盖对内置控件不生效，导致浅色下主区域变亮而侧栏/AppBar/卡片仍为深色、部分按钮黑字深底、复选框与单选按钮回退系统蓝、标题栏系统按钮的白色字形在浅色 AppBar 上不可见。修复方式：把全部主题画刷移入 `XamlControlsResources` 之后合并的 ResourceDictionary 的 `Light`/`Default` 主题字典（`BrandMarkBrush` 保留在根资源），使应用画刷与 WinUI 内置控件（勾选框、单选按钮、焦点边线、菜单、下拉面板）都按当前主题解析；`MainWindow` 按 `Shell.ActualTheme` 设置系统标题栏按钮前景（深色 #FFFFFF、浅色 #1B1E26），并在 `ActualThemeChanged` 与 `Loaded` 时刷新。临时浅色构建下遍历首页、日常、记录、笔记、待办、工作、设置 9 个分区、内容对话框、菜单/下拉浮层与桌宠展开/收起：卡片与页面均为浅色表面、文字对比正常，勾选的「桌宠始终置顶」复选框为品牌 #C54A6E（设置分区抽样像素 330，不再出现系统蓝 (0,103,192)），禁用单选按钮使用浅品牌粉（#F9EDF1 等），弹层为浅色表面与 #C54A6E 焦点/提示条，标题栏按钮深色可见；恢复默认构建后再次核对深色首页、设置勾选框、内容对话框、菜单与下拉浮层保持原样。浅色截图见 `light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png`。
+- **尚未验证**：右键菜单展开（含桌宠）、拖放、触摸/触控笔输入、真实系统窗口贴靠与最大化双击、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。

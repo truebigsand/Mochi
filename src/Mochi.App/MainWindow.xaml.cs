@@ -50,7 +50,9 @@ public sealed partial class MainWindow : Window
         {
             SetTitleBar(TitleBarBrand);
             InitialFocusSink.Focus(FocusState.Programmatic);
+            ConfigureCaptionButtons();
         };
+        Shell.ActualThemeChanged += (_, _) => ConfigureCaptionButtons();
         ConfigureCaptionButtons();
         ConfigureMinimumSize();
         RestorePlacement();
@@ -62,6 +64,13 @@ public sealed partial class MainWindow : Window
         {
             var bar = AppWindow.TitleBar;
             bar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            var dark = Shell.ActualTheme == ElementTheme.Dark;
+            var foreground = dark ? Windows.UI.Color.FromArgb(255, 255, 255, 255) : Windows.UI.Color.FromArgb(255, 27, 30, 38);
+            var inactive = dark ? Windows.UI.Color.FromArgb(153, 255, 255, 255) : Windows.UI.Color.FromArgb(153, 27, 30, 38);
+            bar.ButtonForegroundColor = foreground;
+            bar.ButtonInactiveForegroundColor = inactive;
+            bar.ButtonHoverForegroundColor = foreground;
+            bar.ButtonPressedForegroundColor = foreground;
             bar.ButtonBackgroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
             bar.ButtonInactiveBackgroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
             bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(30, 128, 128, 128);

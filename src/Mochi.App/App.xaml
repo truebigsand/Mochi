@@ -7,131 +7,136 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-            </ResourceDictionary.MergedDictionaries>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#B63F62" />
-                    <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#A23454" />
-                    <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="BrandSoftBrush" Color="#1FC54A6E" />
-                    <SolidColorBrush x:Key="BrandSoftHoverBrush" Color="#33C54A6E" />
-                    <SolidColorBrush x:Key="BrandBorderBrush" Color="#4DC54A6E" />
-                    <SolidColorBrush x:Key="BrandTextBrush" Color="#9F3456" />
-                    <SolidColorBrush x:Key="AppBarBackgroundBrush" Color="#E6FBF8F5" />
-                    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#99F7F4F0" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#D9FFFFFF" />
-                    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#F2FFFFFF" />
-                    <SolidColorBrush x:Key="HairlineBrush" Color="#14000000" />
-                    <SolidColorBrush x:Key="CardStrokeBrush" Color="#1A000000" />
-                    <SolidColorBrush x:Key="NavTextBrush" Color="#B33A424D" />
-                    <SolidColorBrush x:Key="PetBackgroundBrush" Color="#FBF7F3" />
-                    <LinearGradientBrush x:Key="ChatGlowBrush" StartPoint="0.15,0" EndPoint="0.35,1">
-                        <GradientStop Color="#24C54A6E" Offset="0" />
-                        <GradientStop Color="#00C54A6E" Offset="0.55" />
-                    </LinearGradientBrush>
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#24C54A6E" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#33C54A6E" />
-                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24C54A6E" />
-                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#B63F62" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#A23454" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#55C54A6E" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#B63F62" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#A23454" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedDisabled" Color="#55C54A6E" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#B3FFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#B63F62" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#A23454" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#55C54A6E" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#B63F62" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#A23454" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#55C54A6E" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#B3FFFFFF" />
-                    <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#C54A6E" />
-                    <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F7FFFFFF" />
-                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#1A000000" />
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="BrandAccentBrush" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#B63F62" />
+                            <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#A23454" />
+                            <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="BrandSoftBrush" Color="#1FC54A6E" />
+                            <SolidColorBrush x:Key="BrandSoftHoverBrush" Color="#33C54A6E" />
+                            <SolidColorBrush x:Key="BrandBorderBrush" Color="#4DC54A6E" />
+                            <SolidColorBrush x:Key="BrandTextBrush" Color="#9F3456" />
+                            <SolidColorBrush x:Key="AppBarBackgroundBrush" Color="#E6FBF8F5" />
+                            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#99F7F4F0" />
+                            <SolidColorBrush x:Key="SurfaceBrush" Color="#D9FFFFFF" />
+                            <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#F2FFFFFF" />
+                            <SolidColorBrush x:Key="HairlineBrush" Color="#14000000" />
+                            <SolidColorBrush x:Key="CardStrokeBrush" Color="#1A000000" />
+                            <SolidColorBrush x:Key="NavTextBrush" Color="#B33A424D" />
+                            <SolidColorBrush x:Key="PetBackgroundBrush" Color="#FBF7F3" />
+                            <LinearGradientBrush x:Key="ChatGlowBrush" StartPoint="0.15,0" EndPoint="0.35,1">
+                                <GradientStop Color="#24C54A6E" Offset="0" />
+                                <GradientStop Color="#00C54A6E" Offset="0.55" />
+                            </LinearGradientBrush>
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#24C54A6E" />
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#33C54A6E" />
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24C54A6E" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#B63F62" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#A23454" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#55C54A6E" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#B63F62" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#A23454" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedDisabled" Color="#55C54A6E" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#B3FFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#B63F62" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#A23454" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#55C54A6E" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#B63F62" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#A23454" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#55C54A6E" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#B3FFFFFF" />
+                            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FFFFFF" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F7FFFFFF" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#1A000000" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#F8C3D0" />
+                            <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#E798AC" />
+                            <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#2F1319" />
+                            <SolidColorBrush x:Key="BrandSoftBrush" Color="#26F2A9BB" />
+                            <SolidColorBrush x:Key="BrandSoftHoverBrush" Color="#3AF2A9BB" />
+                            <SolidColorBrush x:Key="BrandBorderBrush" Color="#55F2A9BB" />
+                            <SolidColorBrush x:Key="BrandTextBrush" Color="#F7BECB" />
+                            <SolidColorBrush x:Key="AppBarBackgroundBrush" Color="#D917191F" />
+                            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#99191C23" />
+                            <SolidColorBrush x:Key="SurfaceBrush" Color="#CC20232B" />
+                            <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#E62A2E38" />
+                            <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
+                            <SolidColorBrush x:Key="CardStrokeBrush" Color="#24FFFFFF" />
+                            <SolidColorBrush x:Key="NavTextBrush" Color="#D9D5DBE3" />
+                            <SolidColorBrush x:Key="PetBackgroundBrush" Color="#1B1E26" />
+                            <LinearGradientBrush x:Key="ChatGlowBrush" StartPoint="0.15,0" EndPoint="0.35,1">
+                                <GradientStop Color="#2EF2A9BB" Offset="0" />
+                                <GradientStop Color="#00F2A9BB" Offset="0.55" />
+                            </LinearGradientBrush>
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#24F2A9BB" />
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#38F2A9BB" />
+                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24F2A9BB" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#F8C3D0" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#E798AC" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#4DF2A9BB" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#F8C3D0" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#E798AC" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedDisabled" Color="#4DF2A9BB" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#2F1319" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#2F1319" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#2F1319" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#992F1319" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#F8C3D0" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#E798AC" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#4DF2A9BB" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#F8C3D0" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#E798AC" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#4DF2A9BB" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#2F1319" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#2F1319" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#2F1319" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#992F1319" />
+                            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F2242730" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F2242730" />
+                            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3C414D" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
                 </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-            <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#F8C3D0" />
-            <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#E798AC" />
-            <SolidColorBrush x:Key="BrandOnAccentBrush" Color="#2F1319" />
-            <SolidColorBrush x:Key="BrandSoftBrush" Color="#26F2A9BB" />
-            <SolidColorBrush x:Key="BrandSoftHoverBrush" Color="#3AF2A9BB" />
-            <SolidColorBrush x:Key="BrandBorderBrush" Color="#55F2A9BB" />
-            <SolidColorBrush x:Key="BrandTextBrush" Color="#F7BECB" />
-            <SolidColorBrush x:Key="AppBarBackgroundBrush" Color="#D917191F" />
-            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#99191C23" />
-            <SolidColorBrush x:Key="SurfaceBrush" Color="#CC20232B" />
-            <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#E62A2E38" />
-            <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
-            <SolidColorBrush x:Key="CardStrokeBrush" Color="#24FFFFFF" />
-            <SolidColorBrush x:Key="NavTextBrush" Color="#D9D5DBE3" />
-            <SolidColorBrush x:Key="PetBackgroundBrush" Color="#1B1E26" />
+            </ResourceDictionary.MergedDictionaries>
+
             <LinearGradientBrush x:Key="BrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#FBE4E4" Offset="0" />
                 <GradientStop Color="#F2A3BA" Offset="1" />
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="ChatGlowBrush" StartPoint="0.15,0" EndPoint="0.35,1">
-                <GradientStop Color="#2EF2A9BB" Offset="0" />
-                <GradientStop Color="#00F2A9BB" Offset="0.55" />
-            </LinearGradientBrush>
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#24F2A9BB" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#38F2A9BB" />
-            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24F2A9BB" />
-            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#F8C3D0" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#E798AC" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#4DF2A9BB" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#F8C3D0" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#E798AC" />
-            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedDisabled" Color="#4DF2A9BB" />
-            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#2F1319" />
-            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#2F1319" />
-            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#2F1319" />
-            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#992F1319" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#F8C3D0" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#E798AC" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#4DF2A9BB" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#F8C3D0" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#E798AC" />
-            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#4DF2A9BB" />
-            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#2F1319" />
-            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#2F1319" />
-            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#2F1319" />
-            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#992F1319" />
-            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#F2A9BB" />
-            <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F2242730" />
-            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F2242730" />
-            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3C414D" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />
