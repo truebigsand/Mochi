@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Mochi.Core.Data;
+using Mochi.Core.Security;
 using Mochi.Core.Tools;
 
 namespace Mochi.Core.Agent;
@@ -23,6 +24,8 @@ public sealed class ChatRunner(
     private const string DefaultTitle = "新对话";
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _active = new();
+    private readonly TodoProvider _todoProvider = new();
+    private readonly AgentModeProvider _modeProvider = new(new AgentModeProviderOptions());
 
     public async Task RunTurnAsync(string sessionId, AgentMode mode, string text, string? profileId = null, IReadOnlyList<MessageReference>? references = null, IReadOnlyList<AttachmentInput>? attachments = null, CancellationToken cancellationToken = default)
     {
@@ -100,7 +103,13 @@ public sealed class ChatRunner(
             }
 
             var state = new TurnState(session, assistant, agent, agentSession, userSeq, mode, profileId);
-            var userChatMessage = BuildUserChatMessage(text, referenceList, attachmentList);
+            var workspace = session.WorkspaceId is null ? null : workspaces.Get(session.WorkspaceId);
+            var userChatMessage = BuildUserChatMessage(text, referenceList, attachmentList, workspace?.RootPath ?? settings.GetDefaultWorkingDirectory());
+            if (mode == AgentMode.Work)
+            {
+                await PublishHarnessStateAsync(sessionId, mode, agentSession);
+            }
+
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _active[sessionId] = linked;
             try
@@ -153,6 +162,7 @@ public sealed class ChatRunner(
             if (decision == ApprovalDecision.Approved && effectiveScope == ApprovalScope.Always)
             {
                 toolPolicies.SetOverride(approval.ToolName, ToolPolicyKind.Allow);
+                AddWhitelistForReadApproval(session, approval);
             }
             else if (decision == ApprovalDecision.Denied && effectiveScope == ApprovalScope.Always)
             {
@@ -191,6 +201,11 @@ public sealed class ChatRunner(
             }
 
             var state = new TurnState(session, assistant, agent, agentSession, assistant.Seq - 1, approval.Mode, profileId);
+            if (approval.Mode == AgentMode.Work)
+            {
+                await PublishHarnessStateAsync(sessionId, approval.Mode, agentSession);
+            }
+
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _active[sessionId] = linked;
             try
@@ -263,18 +278,22 @@ public sealed class ChatRunner(
     private async Task<(AIAgent Agent, AgentSession Session)> BuildAgentAsync(SessionRecord session, AgentMode mode, ProviderProfile profile, string profileId, CancellationToken cancellationToken)
     {
         var workspace = session.WorkspaceId is null ? null : workspaces.Get(session.WorkspaceId);
+        var workingRoot = workspace?.RootPath ?? settings.GetDefaultWorkingDirectory();
         var context = new AgentBuildContext
         {
             SessionId = session.Id,
             Mode = mode,
             Profile = profile,
             ApiKey = providers.GetApiKey(profileId),
-            WorkingRoot = workspace?.RootPath ?? settings.GetDefaultWorkingDirectory(),
+            WorkingRoot = workingRoot,
             DataRoot = settings.DataRoot,
             ToolPolicies = toolPolicies,
             Data = data,
             Sessions = sessions,
             Clipboard = clipboard,
+            PathPolicy = new PathPolicy(workingRoot, settings.GetWhitelistDirectories()),
+            TodoProvider = _todoProvider,
+            ModeProvider = _modeProvider,
         };
         var agent = agentBuilder(context);
         var snapshot = sessions.GetSnapshot(session.Id);
@@ -389,6 +408,7 @@ public sealed class ChatRunner(
         sessions.UpdateSession(state.Session);
         Emit(state, force: true);
         Publish(new SessionChangedEvent(state.Session));
+        await PublishHarnessStateAsync(state.Session.Id, state.Mode, state.AgentSession);
     }
 
     private void RollBackTurn(TurnState state, Exception? exception, bool canceled)
@@ -503,6 +523,118 @@ public sealed class ChatRunner(
 
     private void Publish(SessionEvent sessionEvent) => events.Publish(sessionEvent);
 
+    public async Task<HarnessState> GetHarnessStateAsync(string sessionId, AgentMode mode, CancellationToken cancellationToken = default)
+    {
+        if (mode != AgentMode.Work)
+        {
+            return new HarnessState("", []);
+        }
+
+        var session = sessions.GetSession(sessionId);
+        if (session is null)
+        {
+            return new HarnessState("plan", []);
+        }
+
+        var profileId = session.LastModelProfileId ?? settings.GetDefaultModelProfileId();
+        if (string.IsNullOrEmpty(profileId))
+        {
+            return new HarnessState("plan", []);
+        }
+
+        var profile = providers.Get(profileId);
+        if (profile is null)
+        {
+            return new HarnessState("plan", []);
+        }
+
+        try
+        {
+            var (_, agentSession) = await BuildAgentAsync(session, mode, profile, profileId, cancellationToken);
+            return await ReadHarnessStateAsync(agentSession, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return new HarnessState("plan", []);
+        }
+    }
+
+    private async Task<HarnessState> ReadHarnessStateAsync(AgentSession agentSession, CancellationToken cancellationToken)
+    {
+        var mode = await _modeProvider.GetModeAsync(agentSession, cancellationToken);
+        var todos = await _todoProvider.GetAllTodosAsync(agentSession, cancellationToken) ?? [];
+        return new HarnessState(string.IsNullOrWhiteSpace(mode) ? "plan" : mode, todos);
+    }
+
+    private async Task PublishHarnessStateAsync(string sessionId, AgentMode mode, AgentSession agentSession)
+    {
+        if (mode != AgentMode.Work)
+        {
+            return;
+        }
+
+        try
+        {
+            var state = await ReadHarnessStateAsync(agentSession, CancellationToken.None);
+            Publish(new HarnessStateChangedEvent(sessionId, state.Mode, state.Todos));
+        }
+        catch (Exception)
+        {
+            // Harness state is advisory; never break an active turn because it could not be read.
+        }
+    }
+
+    private void AddWhitelistForReadApproval(SessionRecord session, PendingApprovalRecord approval)
+    {
+        if (approval.ToolName is not ("list_dir" or "glob" or "grep" or "read_file"))
+        {
+            return;
+        }
+
+        try
+        {
+            var workspace = session.WorkspaceId is null ? null : workspaces.Get(session.WorkspaceId);
+            var workingRoot = workspace?.RootPath ?? settings.GetDefaultWorkingDirectory();
+            var policy = new PathPolicy(workingRoot, settings.GetWhitelistDirectories());
+            var arguments = ParseArguments(approval.ArgsJson);
+            foreach (var path in PathPolicy.ExtractPaths(approval.ToolName, arguments))
+            {
+                var resolved = policy.Resolve(path);
+                if (policy.IsInsideAllowedRoots(resolved))
+                {
+                    continue;
+                }
+
+                var candidate = approval.ToolName == "read_file" || !Directory.Exists(resolved)
+                    ? Path.GetDirectoryName(resolved)
+                    : resolved;
+                if (!string.IsNullOrEmpty(candidate))
+                {
+                    settings.AddWhitelistDirectory(candidate!);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Whitelisting is best-effort; the tool policy override still applies.
+        }
+    }
+
+    private static Dictionary<string, object?> ParseArguments(string json)
+    {
+        var arguments = new Dictionary<string, object?>(StringComparer.Ordinal);
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+        if (document.RootElement.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                arguments[property.Name] = property.Value.Clone();
+            }
+        }
+
+        return arguments;
+    }
+
     private static List<MessageBlock> BuildUserBlocks(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments)
     {
         var blocks = new List<MessageBlock> { new() { Kind = BlockKind.Text, Text = text } };
@@ -519,12 +651,12 @@ public sealed class ChatRunner(
         return blocks;
     }
 
-    private ChatMessage BuildUserChatMessage(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments)
+    private ChatMessage BuildUserChatMessage(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments, string workingRoot)
     {
         var builder = new StringBuilder();
         foreach (var reference in references)
         {
-            builder.AppendLine(ResolveReference(reference));
+            builder.AppendLine(ResolveReference(reference, workingRoot));
             builder.AppendLine();
         }
 
@@ -567,7 +699,7 @@ public sealed class ChatRunner(
         return new ChatMessage(ChatRole.User, contents);
     }
 
-    private string ResolveReference(MessageReference reference)
+    private string ResolveReference(MessageReference reference, string workingRoot)
     {
         switch (reference.Kind)
         {
@@ -609,6 +741,33 @@ public sealed class ChatRunner(
                 }
 
                 return $"【引用会话：{session.Title}】\n" + string.Join("\n", lines);
+            case "file":
+                try
+                {
+                    var root = Path.GetFullPath(workingRoot);
+                    var full = Path.GetFullPath(Path.Combine(root, reference.Id));
+                    if (!PathPolicy.IsWithin(full, root))
+                    {
+                        return "[引用文件位于工作区之外，已忽略]";
+                    }
+
+                    if (!File.Exists(full))
+                    {
+                        return $"[引用文件 {reference.Title} 已不存在]";
+                    }
+
+                    var info = new FileInfo(full);
+                    if (info.Length > 200_000)
+                    {
+                        return $"[引用文件 {reference.Title} 较大（{info.Length} 字节），请用 read_file 分段读取]";
+                    }
+
+                    return $"【引用文件：{reference.Title}】\n{Truncate(File.ReadAllText(full), 4000)}";
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    return $"[引用文件读取失败：{exception.Message}]";
+                }
             default:
                 return $"[引用 {reference.Kind}:{reference.Title}]";
         }

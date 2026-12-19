@@ -21,6 +21,7 @@ public class ProviderAndFactoryTests
         Data = host.Data,
         Sessions = host.Sessions,
         Clipboard = host.Clipboard,
+        PathPolicy = new Mochi.Core.Security.PathPolicy(host.Temp.Root),
     };
 
     [Fact]

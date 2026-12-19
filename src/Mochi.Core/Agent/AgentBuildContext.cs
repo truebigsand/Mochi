@@ -1,4 +1,6 @@
+using Microsoft.Agents.AI;
 using Mochi.Core.Data;
+using Mochi.Core.Security;
 using Mochi.Core.Tools;
 
 namespace Mochi.Core.Agent;
@@ -15,4 +17,7 @@ public sealed class AgentBuildContext
     public required MochiDataStore Data { get; init; }
     public required SessionStore Sessions { get; init; }
     public required ClipboardService Clipboard { get; init; }
+    public required PathPolicy PathPolicy { get; init; }
+    public TodoProvider? TodoProvider { get; init; }
+    public AgentModeProvider? ModeProvider { get; init; }
 }

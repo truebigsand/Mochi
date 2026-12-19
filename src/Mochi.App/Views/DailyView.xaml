@@ -90,7 +90,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="问点什么…（Enter 发送，Shift+Enter 换行；/ 指令，@ 引用）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="44" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" Paste="InputBox_Paste" BorderThickness="0" Background="Transparent" />
+                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="问点什么…（Enter 发送，Ctrl+Enter 换行；/ 指令，@ 引用）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="44" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" Paste="InputBox_Paste" BorderThickness="0" Background="Transparent" />
                         <Button Grid.Column="1" x:Name="AttachButton" Content="附件" Click="Attach_Click" VerticalAlignment="Bottom" />
                         <Button Grid.Column="2" x:Name="SendButton" Content="发送" Click="Send_Click" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" />
                         <Button Grid.Column="3" x:Name="StopButton" Content="停止" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" />

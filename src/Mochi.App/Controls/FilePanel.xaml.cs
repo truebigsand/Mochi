@@ -1,0 +1,224 @@
+using System.Diagnostics;
+using System.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage;
+
+namespace Mochi.App.Controls;
+
+public sealed partial class FilePanel : UserControl
+{
+    private sealed record FileNode(string Name, string Path, bool IsDirectory)
+    {
+        public override string ToString() => Name;
+    }
+
+    private string? _root;
+    private string? _selectedPath;
+    private bool _selectedIsDirectory;
+
+    public FilePanel()
+    {
+        InitializeComponent();
+    }
+
+    public void SetWorkspace(string? root)
+    {
+        _root = string.IsNullOrWhiteSpace(root) ? null : root;
+        RootText.Text = _root ?? "未选择工作区";
+        Reload();
+    }
+
+    private void Reload()
+    {
+        Tree.RootNodes.Clear();
+        ClearPreview();
+        _selectedPath = null;
+        if (_root is null || !Directory.Exists(_root))
+        {
+            if (_root is not null)
+            {
+                RootText.Text = _root + "（目录不存在）";
+            }
+
+            return;
+        }
+
+        var name = Path.GetFileName(_root);
+        var rootNode = new TreeViewNode
+        {
+            Content = new FileNode(string.IsNullOrEmpty(name) ? _root : name, _root, true),
+        };
+        Tree.RootNodes.Add(rootNode);
+        LoadChildren(rootNode, _root);
+        rootNode.IsExpanded = true;
+    }
+
+    private void LoadChildren(TreeViewNode node, string path)
+    {
+        node.Children.Clear();
+        try
+        {
+            var directories = Directory.EnumerateDirectories(path)
+                .OrderBy(directory => Path.GetFileName(directory), StringComparer.OrdinalIgnoreCase)
+                .Take(300);
+            foreach (var directory in directories)
+            {
+                node.Children.Add(new TreeViewNode
+                {
+                    Content = new FileNode(Path.GetFileName(directory), directory, true),
+                    HasUnrealizedChildren = true,
+                });
+            }
+
+            var files = Directory.EnumerateFiles(path)
+                .OrderBy(file => Path.GetFileName(file), StringComparer.OrdinalIgnoreCase)
+                .Take(300);
+            foreach (var file in files)
+            {
+                node.Children.Add(new TreeViewNode { Content = new FileNode(Path.GetFileName(file), file, false) });
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            node.Children.Add(new TreeViewNode { Content = new FileNode("（无法读取）", path, false) });
+        }
+
+        node.HasUnrealizedChildren = false;
+    }
+
+    private void Tree_Expanding(TreeView sender, TreeViewExpandingEventArgs args)
+    {
+        if (args.Node.HasUnrealizedChildren && args.Node.Content is FileNode { IsDirectory: true } directory)
+        {
+            LoadChildren(args.Node, directory.Path);
+        }
+    }
+
+    private async void Tree_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
+    {
+        var file = args.InvokedItem switch
+        {
+            FileNode node => node,
+            TreeViewNode { Content: FileNode node } => node,
+            _ => null,
+        };
+        if (file is null)
+        {
+            return;
+        }
+
+        _selectedPath = file.Path;
+        _selectedIsDirectory = file.IsDirectory;
+        if (file.IsDirectory)
+        {
+            ClearPreview();
+            return;
+        }
+
+        await PreviewAsync(file.Path);
+    }
+
+    private void ClearPreview()
+    {
+        PreviewBox.Visibility = Visibility.Collapsed;
+        PreviewName.Text = "";
+        PreviewText.Text = "";
+        PreviewText.Visibility = Visibility.Collapsed;
+        PreviewImage.Source = null;
+        PreviewImage.Visibility = Visibility.Collapsed;
+        PreviewNote.Text = "";
+        PreviewNote.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task PreviewAsync(string path)
+    {
+        try
+        {
+            ClearPreview();
+            var info = new FileInfo(path);
+            PreviewName.Text = $"{info.Name} · {FormatSize(info.Length)}";
+            PreviewBox.Visibility = Visibility.Visible;
+            if (info.Length > 2_000_000)
+            {
+                ShowNote("文件较大，未预览。");
+                return;
+            }
+
+            var extension = info.Extension.ToLowerInvariant();
+            if (extension is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp")
+            {
+                var storageFile = await StorageFile.GetFileFromPathAsync(path);
+                using var stream = await storageFile.OpenAsync(FileAccessMode.Read);
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(stream);
+                PreviewImage.Source = bitmap;
+                PreviewImage.Visibility = Visibility.Visible;
+                return;
+            }
+
+            var bytes = await File.ReadAllBytesAsync(path);
+            if (Array.IndexOf(bytes, (byte)0) >= 0)
+            {
+                ShowNote("二进制文件，无法以文本方式预览。");
+                return;
+            }
+
+            var text = Encoding.UTF8.GetString(bytes);
+            if (text.Length > 6000)
+            {
+                text = text[..6000] + "\n…（已截断）";
+            }
+
+            PreviewText.Text = text;
+            PreviewText.Visibility = Visibility.Visible;
+        }
+        catch (Exception exception)
+        {
+            ShowNote("预览失败：" + exception.Message);
+            PreviewBox.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void ShowNote(string message)
+    {
+        PreviewNote.Text = message;
+        PreviewNote.Visibility = Visibility.Visible;
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:0.#} KB";
+        }
+
+        return $"{bytes / 1024.0 / 1024.0:0.#} MB";
+    }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => Reload();
+
+    private void Explorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (_root is null || !Directory.Exists(_root))
+        {
+            return;
+        }
+
+        try
+        {
+            var target = _selectedPath ?? _root;
+            var arguments = _selectedPath is not null && !_selectedIsDirectory ? $"/select,\"{target}\"" : $"\"{target}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is IOException or System.ComponentModel.Win32Exception)
+        {
+        }
+    }
+}

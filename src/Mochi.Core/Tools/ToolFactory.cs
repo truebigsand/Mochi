@@ -7,14 +7,24 @@ public static class ToolFactory
 {
     public static IList<AITool> Build(AgentBuildContext context)
     {
+        var functions = new List<AIFunction>();
+        functions.AddRange(new MochiToolSet(context).CreateFunctions());
+        functions.AddRange(new FileToolSet(context).CreateFunctions());
+        functions.AddRange(new ShellToolSet(context).CreateFunctions());
+        functions.AddRange(new WebToolSet().CreateFunctions());
+        if (context.Mode == AgentMode.Work)
+        {
+            functions.AddRange(new GitToolSet(context).CreateFunctions());
+        }
+
+        functions.Add(AIFunctionFactory.Create((Func<string>)(() => DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")), "get_current_time", "获取当前本地日期、时间和时区"));
+
         var tools = new List<AITool>();
-        foreach (var function in new MochiToolSet(context).CreateFunctions())
+        foreach (var function in functions)
         {
             Add(tools, context, function);
         }
 
-        var time = AIFunctionFactory.Create((Func<string>)(() => DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")), "get_current_time", "获取当前本地日期、时间和时区");
-        Add(tools, context, time);
         return tools;
     }
 
@@ -40,6 +50,7 @@ public static class ToolFactory
             return;
         }
 
-        tools.Add(policy == ToolPolicyKind.Ask ? new ApprovalRequiredAIFunction(function) : function);
+        var requiresApproval = policy == ToolPolicyKind.Ask || descriptor?.PathSensitive == true;
+        tools.Add(requiresApproval ? new ApprovalRequiredAIFunction(function) : function);
     }
 }

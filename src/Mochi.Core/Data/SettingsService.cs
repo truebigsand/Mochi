@@ -68,4 +68,29 @@ public sealed class SettingsService(MochiDb db, string dataRoot)
     }
 
     public void SetDefaultWorkingDirectory(string path) => Set("defaultWorkingDirectory", path);
+
+    public List<string> GetWhitelistDirectories() => Get<List<string>>("whitelistDirectories", []);
+
+    public void SetWhitelistDirectories(IEnumerable<string> directories)
+        => Set("whitelistDirectories", directories.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => Path.GetFullPath(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+
+    public bool AddWhitelistDirectory(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var directories = GetWhitelistDirectories();
+        if (directories.Any(existing => string.Equals(existing, full, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        directories.Add(full);
+        SetWhitelistDirectories(directories);
+        return true;
+    }
+
+    public void RemoveWhitelistDirectory(string path)
+    {
+        var directories = GetWhitelistDirectories().Where(existing => !string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)).ToList();
+        SetWhitelistDirectories(directories);
+    }
 }

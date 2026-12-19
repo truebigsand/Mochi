@@ -19,6 +19,7 @@ public class MochiToolsTests
         Data = host.Data,
         Sessions = host.Sessions,
         Clipboard = host.Clipboard,
+        PathPolicy = new Mochi.Core.Security.PathPolicy(host.Temp.Root),
     };
 
     private static AIFunction Function(AgentTestHost host, string name)
@@ -43,8 +44,8 @@ public class MochiToolsTests
         var note = host.Data.ListNotes().Single();
         Assert.Equal("测试笔记", note.Title);
         Assert.Equal("session-1", note.SourceSessionId);
-        Assert.Contains("测试笔记", (await Function(host, "notes_list").InvokeAsync(new AIFunctionArguments())).ToString());
-        Assert.Contains("这是正文", (await Function(host, "notes_read").InvokeAsync(new AIFunctionArguments { ["id"] = note.Id })).ToString());
+        Assert.Contains("测试笔记", (await Function(host, "notes_list").InvokeAsync(new AIFunctionArguments()))?.ToString() ?? "");
+        Assert.Contains("这是正文", (await Function(host, "notes_read").InvokeAsync(new AIFunctionArguments { ["id"] = note.Id }))?.ToString() ?? "");
 
         var todoResult = await Function(host, "todos_create").InvokeAsync(new AIFunctionArguments
         {
@@ -60,7 +61,7 @@ public class MochiToolsTests
         });
         Assert.Contains("已更新待办", updateResult?.ToString() ?? "");
         Assert.Equal(TodoStatuses.Done, host.Data.GetTodo(todo.Id)!.Status);
-        Assert.Contains("写完测试", (await Function(host, "todos_list").InvokeAsync(new AIFunctionArguments { ["status"] = "all" })).ToString());
+        Assert.Contains("写完测试", (await Function(host, "todos_list").InvokeAsync(new AIFunctionArguments { ["status"] = "all" }))?.ToString() ?? "");
 
         var fragmentResult = await Function(host, "fragments_create").InvokeAsync(new AIFunctionArguments
         {
@@ -68,8 +69,8 @@ public class MochiToolsTests
             ["tags"] = "灵感",
         });
         Assert.Contains("已新增碎片记录", fragmentResult?.ToString() ?? "");
-        Assert.Contains("一条测试碎片", (await Function(host, "fragments_list").InvokeAsync(new AIFunctionArguments())).ToString());
-        Assert.Contains("一条测试碎片", (await Function(host, "mochi_search").InvokeAsync(new AIFunctionArguments { ["query"] = "测试碎片" })).ToString());
+        Assert.Contains("一条测试碎片", (await Function(host, "fragments_list").InvokeAsync(new AIFunctionArguments()))?.ToString() ?? "");
+        Assert.Contains("一条测试碎片", (await Function(host, "mochi_search").InvokeAsync(new AIFunctionArguments { ["query"] = "测试碎片" }))?.ToString() ?? "");
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public class MochiToolsTests
         var noteList = tools.Single(tool => ((AIFunction)tool).Name == "notes_list");
         Assert.IsType<ApprovalRequiredAIFunction>(noteCreate);
         Assert.IsNotType<ApprovalRequiredAIFunction>(noteList);
-        Assert.False(tools.Any(tool => tool is AIFunction function && function.Name == "notes_delete" && tool.GetType() == typeof(AIFunction)));
+        Assert.Contains(tools, tool => tool is ApprovalRequiredAIFunction && ((AIFunction)tool).Name == "notes_delete");
 
         host.Policies.SetOverride("notes_create", ToolPolicyKind.Deny);
         var filtered = ToolFactory.Build(CreateContext(host));

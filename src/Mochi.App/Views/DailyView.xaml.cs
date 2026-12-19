@@ -163,7 +163,9 @@ public sealed partial class DailyView : UserControl
         var panel = new StackPanel { Spacing = 2 };
         panel.Children.Add(title);
         panel.Children.Add(meta);
-        return new ListViewItem { Tag = session.Id, Content = panel };
+        var item = new ListViewItem { Tag = session.Id, Content = panel };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
+        return item;
     }
 
     private void SelectSession(string id)
@@ -471,7 +473,8 @@ public sealed partial class DailyView : UserControl
         }
 
         var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
-        if (shift)
+        var control = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (shift || control)
         {
             return;
         }
@@ -752,12 +755,24 @@ public sealed partial class DailyView : UserControl
             added++;
         }
 
-        foreach (var note in _services.Data.ListNotes().Take(8))
+        var currentSession = _currentSessionId is null ? null : _services.Sessions.GetSession(_currentSessionId);
+        var workspace = currentSession?.WorkspaceId is null ? null : _services.Workspaces.Get(currentSession.WorkspaceId);
+        var workingRoot = workspace?.RootPath ?? _services.Settings.GetDefaultWorkingDirectory();
+        if (Directory.Exists(workingRoot))
+        {
+            foreach (var file in EnumerateQuickFiles(workingRoot, 12))
+            {
+                var relative = Path.GetRelativePath(workingRoot, file);
+                AddItem("文件｜" + relative, "file", relative, relative);
+            }
+        }
+
+        foreach (var note in _services.Data.ListNotes().Take(6))
         {
             AddItem("笔记｜" + note.Title, "note", note.Id, note.Title);
         }
 
-        foreach (var fragment in _services.Data.ListFragments().Take(8))
+        foreach (var fragment in _services.Data.ListFragments().Take(6))
         {
             var snippet = fragment.Text.Replace("\n", " ").Trim();
             if (snippet.Length > 24)
@@ -768,12 +783,12 @@ public sealed partial class DailyView : UserControl
             AddItem("记录｜" + snippet, "fragment", fragment.Id, snippet);
         }
 
-        foreach (var todo in _services.Data.ListTodos(TodoStatuses.Open).Take(8))
+        foreach (var todo in _services.Data.ListTodos(TodoStatuses.Open).Take(6))
         {
             AddItem("待办｜" + todo.Title, "todo", todo.Id, todo.Title);
         }
 
-        foreach (var session in _services.Sessions.ListSessions().Where(item => item.Id != _currentSessionId).Take(8))
+        foreach (var session in _services.Sessions.ListSessions().Where(item => item.Id != _currentSessionId).Take(6))
         {
             AddItem("会话｜" + session.Title, "session", session.Id, session.Title);
         }
@@ -784,6 +799,54 @@ public sealed partial class DailyView : UserControl
         }
 
         flyout.ShowAt(InputBox);
+    }
+
+    private static IEnumerable<string> EnumerateQuickFiles(string root, int max)
+    {
+        var result = new List<string>();
+        var queue = new Queue<(string Path, int Depth)>();
+        var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", "node_modules" };
+        queue.Enqueue((root, 0));
+        while (queue.Count > 0 && result.Count < max)
+        {
+            var (directory, depth) = queue.Dequeue();
+            string[] files;
+            string[] subdirectories;
+            try
+            {
+                files = Directory.GetFiles(directory);
+                subdirectories = Directory.GetDirectories(directory);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            foreach (var file in files.OrderBy(item => item, StringComparer.OrdinalIgnoreCase))
+            {
+                if (result.Count >= max)
+                {
+                    break;
+                }
+
+                result.Add(file);
+            }
+
+            if (depth >= 3)
+            {
+                continue;
+            }
+
+            foreach (var subdirectory in subdirectories.OrderBy(item => item, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!skipped.Contains(Path.GetFileName(subdirectory)))
+                {
+                    queue.Enqueue((subdirectory, depth + 1));
+                }
+            }
+        }
+
+        return result;
     }
 
     private void SelectReference(MessageReference reference)

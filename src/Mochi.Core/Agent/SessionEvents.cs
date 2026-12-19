@@ -1,3 +1,4 @@
+using Microsoft.Agents.AI;
 using Mochi.Core.Data;
 
 namespace Mochi.Core.Agent;
@@ -9,6 +10,8 @@ public sealed record SessionChangedEvent(SessionRecord Session) : SessionEvent(S
 public sealed record MessageUpsertedEvent(MessageRecord Message) : SessionEvent(Message.SessionId);
 
 public sealed record SessionDeletedEvent(string SessionId) : SessionEvent(SessionId);
+
+public sealed record HarnessStateChangedEvent(string SessionId, string Mode, IReadOnlyList<TodoItem> Todos) : SessionEvent(SessionId);
 
 public sealed class SessionEventBus
 {

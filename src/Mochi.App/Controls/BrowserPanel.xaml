@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Mochi.App.Controls.BrowserPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" x:Name="BackButton" Content="←" Click="Back_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="后退" />
+            <Button Grid.Column="1" x:Name="ForwardButton" Content="→" Click="Forward_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="前进" />
+            <Button Grid.Column="2" Content="刷新" Click="Refresh_Click" Padding="8,4" />
+            <TextBox Grid.Column="3" x:Name="AddressBox" PlaceholderText="输入网址，回车访问" KeyDown="AddressBox_KeyDown" />
+            <Button Grid.Column="4" Content="前往" Click="Go_Click" Padding="8,4" />
+        </Grid>
+        <WebView2 Grid.Row="1" x:Name="Web" />
+        <InfoBar Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+    </Grid>
+</UserControl>

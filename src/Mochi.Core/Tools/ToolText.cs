@@ -1,0 +1,46 @@
+using System.Text;
+
+namespace Mochi.Core.Tools;
+
+internal static class ToolText
+{
+    public static string Truncate(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return "";
+        }
+
+        return text.Length <= maxLength ? text : text[..maxLength] + "…（已截断）";
+    }
+
+    public static string DescribeProcess(ProcessResult result, int maxChars = 12000, string? timeoutMessage = null)
+    {
+        var builder = new StringBuilder();
+        if (result.TimedOut)
+        {
+            builder.AppendLine(timeoutMessage ?? "命令超时或已取消，进程树已终止。");
+        }
+        else
+        {
+            builder.AppendLine($"退出码：{result.ExitCode}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StdOut))
+        {
+            builder.AppendLine("标准输出：").AppendLine(result.StdOut.TrimEnd());
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.StdErr))
+        {
+            builder.AppendLine("标准错误：").AppendLine(result.StdErr.TrimEnd());
+        }
+
+        if (string.IsNullOrWhiteSpace(result.StdOut) && string.IsNullOrWhiteSpace(result.StdErr))
+        {
+            builder.AppendLine("（无输出）");
+        }
+
+        return Truncate(builder.ToString().TrimEnd(), maxChars);
+    }
+}
