@@ -129,8 +129,11 @@ public sealed partial class TodosView : UserControl
     private async Task EditAsync(TodoRecord? todo)
     {
         var titleBox = new TextBox { Text = todo?.Title ?? "", PlaceholderText = "要做什么" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(titleBox, "待办标题");
         var notesBox = new TextBox { Text = todo?.Notes ?? "", PlaceholderText = "备注（可选）", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80, MaxHeight = 200 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(notesBox, "待办备注");
         var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "待办标签");
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(titleBox);
         panel.Children.Add(notesBox);
@@ -144,6 +147,8 @@ public sealed partial class TodosView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text);
+        titleBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text);
         DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {

@@ -122,7 +122,9 @@ public sealed partial class RecordsView : UserControl
             MaxHeight = 360,
             PlaceholderText = "写点什么…",
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(textBox, "记录内容");
         var tagsBox = new TextBox { Text = fragment?.Tags ?? "", PlaceholderText = "标签（可选）" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "记录标签");
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(textBox);
         panel.Children.Add(tagsBox);
@@ -135,6 +137,8 @@ public sealed partial class RecordsView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text);
+        textBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text);
         DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
