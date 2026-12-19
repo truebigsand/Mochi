@@ -48,6 +48,20 @@
                     <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#C54A6E" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#B63F62" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#A23454" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#55C54A6E" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#C54A6E" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#B63F62" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#A23454" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#55C54A6E" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#C54A6E" />
+                    <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -92,6 +106,20 @@
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#2F1319" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#2F1319" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#992F1319" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#F2A9BB" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#F8C3D0" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#E798AC" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" Color="#4DF2A9BB" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#F2A9BB" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#F8C3D0" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#E798AC" />
+            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillDisabled" Color="#4DF2A9BB" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#2F1319" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#2F1319" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#2F1319" />
+            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#992F1319" />
+            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#F2A9BB" />
+            <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />
