@@ -117,7 +117,15 @@ public sealed partial class RecordsView : UserControl
         };
     }
 
-    private async void Add_Click(object sender, RoutedEventArgs e) => await EditAsync(null);
+    private async void Add_Click(object sender, RoutedEventArgs e)
+    {
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
+        await EditAsync(null);
+    }
 
     private async Task EditAsync(FragmentRecord? fragment)
     {
@@ -206,6 +214,11 @@ public sealed partial class RecordsView : UserControl
             }
 
             _services.Data.AddFragment(FragmentSource.Clipboard, text);
+            if (SearchBox.Text.Length > 0)
+            {
+                SearchBox.Text = "";
+            }
+
             ShowStatus("已从剪贴板记下一条。");
         }
         catch (Exception exception)

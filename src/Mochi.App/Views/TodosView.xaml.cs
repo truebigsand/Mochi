@@ -126,7 +126,15 @@ public sealed partial class TodosView : UserControl
         };
     }
 
-    private async void Add_Click(object sender, RoutedEventArgs e) => await EditAsync(null);
+    private async void Add_Click(object sender, RoutedEventArgs e)
+    {
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
+        await EditAsync(null);
+    }
 
     private async Task EditAsync(TodoRecord? todo)
     {

@@ -17,6 +17,7 @@ public sealed partial class NotesView : UserControl
     private bool _loadingEditor;
     private bool _dirty;
     private bool _ignoreSelfChange;
+    private bool _skipNextSearchReload;
 
     public NotesView(AppServices services)
     {
@@ -200,6 +201,16 @@ public sealed partial class NotesView : UserControl
                 return;
             }
 
+            if (SearchBox.Text.Length == 0)
+            {
+                Reload(null);
+            }
+        }
+
+        if (SearchBox.Text.Length > 0)
+        {
+            _skipNextSearchReload = true;
+            SearchBox.Text = "";
             Reload(null);
         }
 
@@ -410,5 +421,14 @@ public sealed partial class NotesView : UserControl
         StatusBar.IsOpen = true;
     }
 
-    private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload(_editingId);
+    private void Search_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_skipNextSearchReload)
+        {
+            _skipNextSearchReload = false;
+            return;
+        }
+
+        Reload(_editingId);
+    }
 }
