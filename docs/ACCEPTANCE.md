@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,481,860 字节，`SHA256 7c5e98601f6fb6d5dc4152bd1919092ba513d5f23cc499750b37d1cf3ede786c`
-- `Mochi.msix`：108,003,950 字节，`SHA256 58980675ec7d679fc85de64f221073e689c2cae5db48ef88dba3cb1fc274a021`
+- `Mochi-win-x64.zip`：122,482,181 字节，`SHA256 fa0bf14581aebd921fd4f9192bba8f374f5e4fed9d13b7a1f9584160ddf5ba16`
+- `Mochi.msix`：108,004,110 字节，`SHA256 421ffdc0a6db9056b29056439bbe4623e34cae6b55a9e5c789fd2193099ae64f`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -167,6 +167,7 @@
 - **笔记空状态与输入框聚焦**：空数据目录下笔记左列显示「还没有笔记。点「新建笔记」，或让助手从记录里整理。」，保存一条笔记后列表出现、提示消失；在笔记搜索框输入无匹配关键词时显示「没有找到匹配的笔记。」并清空列表。输入框聚焦边线（`TextControlBorderBrushFocused`）由系统蓝改为品牌粉，实拍侧栏搜索与笔记搜索框可见粉色圆角描边；聊天输入框因局部资源覆盖仍保持透明边框。截图见 `notes-empty.png` 与 `notes-no-match.png`。自定义按钮与 Toggle 样式的键盘焦点描边使用 `BrandAccentBrush` 与 `PetBackgroundBrush`；窗口加载后焦点落在 Shell 中 0×0 的 `InitialFocusSink`，启动首页不再出现首页按钮的焦点框；文本框选区高亮也改为 `BrandAccentBrush`。
 - **首次启动空状态**：使用空数据目录启动时，首页模型配置提示条、hero 内容、两张模式卡片与页脚都落在同一个 940 逻辑像素宽的居中列内，提示条与卡片左右边缘对齐；最近会话显示自动创建的桌宠对话，无溢出或裁切。
 - **窗口尺寸与窄宽布局**：主窗口默认尺寸 1240×800，最小 1220×680。`SetWindowPos(900×560)` 与 UIA `TransformPattern.Resize(900,600)` 均被夹取到 1220×680；工作模式在 1220×680 下标题「检查示例项目结构」与副标题完整显示，不再出现 1100×640 时标题被截成「检…」的情况；空数据首次启动在 1240×800 下提示条、卡片与页脚仍同宽对齐。截图见 `work-min.png` 与更新的 `first-run.png`。
+- **窗口位置与最大化状态持久化**：普通 1280×820 启动后用 UIA `TransformPattern.Resize(1400, 860)`、最大化并关闭主窗口，进程隐藏到托盘，保存 `mainX=120、mainY=90、mainW=1400、mainH=860、mainMaximized=true`。重启后 UIA 读取初始状态为 `Maximized`；还原 `Normal` 后窗口边界为 `120,90,1400×860`；再缩为 `1320×780` 以普通态关闭，保存 `mainW=1320、mainH=780、mainMaximized=false`；再次重启为 `Normal`、边界 `120,90,1320×780`。修复前关闭最大化窗口会保存 `mainX=-8、mainY=-8、mainW=2576、mainH=1408`，重启后成为越界的大号普通窗口。托盘退出走同一 Closing 持久化路径。
 - **下拉框与单选按钮焦点**：`ComboBoxBackgroundBorderBrushFocused` 覆盖为品牌粉（深 #F2A9BB、浅 #C54A6E），ComboBox 与 RadioButton 的焦点描边也套用品牌色；UIA 聚焦日常页模型下拉框后实拍可见粉色圆角边框，下拉内容保持可读；单选按钮 checked 资源已在已答提问卡的禁用态截图中不再呈系统蓝。
 - **内容对话框主题**：新增 `DialogSurfaceBrush`（深 #242730、浅 #FFFFFF）与隐式 `ContentDialog` 样式（1px 品牌描边、16px 圆角），22 处 `ContentDialog` 统一经 `DialogTheme.Apply` 在打开后套用按钮与焦点资源。实测笔记删除确认（`DefaultButton=Close`）的默认「取消」按钮、记录「＋ 记一条」新建对话框（`DefaultButton=Primary`）的默认「保存」按钮均为品牌粉（背景像素 #F2A9BB），另一按钮为中性圆角；对话框中聚焦的多行文本框显示品牌粉圆角边框（`标签（可选）` 未聚焦保持中性），连续两次复测填充色一致。此前默认按钮由 WinUI 模板硬编码的 `AccentButtonStyle` 渲染为系统亮蓝，弹层内文本框焦点也回退系统蓝。截图见 `delete-dialog.png`、`records-dialog.png`。
 - **Markdown 链接与下拉框焦点提示条**：`MarkdownView` 的 `LinkInline` 与 `AutolinkInline` 都设置 `Foreground = MochiPalette.Accent(dark)`。在隔离的数据目录里写入含 `[Mochi 文档](...)`、裸 URLs 与第二个链接的助手消息，修复前链接为系统浅蓝（消息文本区域青蓝像素 473、品牌粉 0），修复后同一区域青蓝 0、品牌粉 407（其中 #F2A9BB 为 405），与行内代码同色。聚焦日常页模型下拉框时，ComboBox 模板 Focused 状态的左侧提示条由 `ComboBoxItemPillFillBrush` 系统蓝改为品牌粉；同一窗口的下拉框区域统计青蓝 0、品牌粉 412，粉色圆角边框保留。截图见 `markdown-links-before.png` 与 `combo-focus.png`。

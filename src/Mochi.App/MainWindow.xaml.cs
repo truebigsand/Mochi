@@ -27,6 +27,12 @@ public sealed partial class MainWindow : Window
     private long _lastAppBarClickTick;
     private double _lastAppBarClickX;
     private double _lastAppBarClickY;
+    private int _normalX;
+    private int _normalY;
+    private int _normalWidth;
+    private int _normalHeight;
+    private bool _hasNormalBounds;
+    private bool _maximized;
 
     public MainWindow(AppServices services)
     {
@@ -55,7 +61,14 @@ public sealed partial class MainWindow : Window
         Shell.ActualThemeChanged += (_, _) => ConfigureCaptionButtons();
         ConfigureCaptionButtons();
         ConfigureMinimumSize();
+        AppWindow.Changed += OnAppWindowChanged;
         RestorePlacement();
+        RememberNormalBounds();
+        if (_services.Settings.Get("mainMaximized", false) && AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Maximize();
+            _maximized = true;
+        }
     }
 
     private void ConfigureCaptionButtons()
@@ -170,6 +183,81 @@ public sealed partial class MainWindow : Window
         WorkModeButton.IsChecked = _mode == "work";
         ModeThumbTransform.X = _mode == "work" ? 90 : 0;
         ModeThumbLabel.Text = _mode == "work" ? "工作" : "日常";
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (sender.Presenter is not OverlappedPresenter presenter)
+        {
+            return;
+        }
+
+        if (args.DidPresenterChange)
+        {
+            if (presenter.State == OverlappedPresenterState.Maximized)
+            {
+                _maximized = true;
+            }
+            else if (presenter.State == OverlappedPresenterState.Restored)
+            {
+                _maximized = false;
+            }
+        }
+
+        if ((args.DidPositionChange || args.DidSizeChange) && presenter.State == OverlappedPresenterState.Restored)
+        {
+            RememberNormalBounds();
+        }
+    }
+
+    private void RememberNormalBounds()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter || presenter.State != OverlappedPresenterState.Restored)
+        {
+            return;
+        }
+
+        var position = AppWindow.Position;
+        var size = AppWindow.Size;
+        _normalX = position.X;
+        _normalY = position.Y;
+        _normalWidth = size.Width;
+        _normalHeight = size.Height;
+        _hasNormalBounds = true;
+    }
+
+    public void PersistWindowPlacement()
+    {
+        try
+        {
+            if (AppWindow.Presenter is not OverlappedPresenter presenter)
+            {
+                return;
+            }
+
+            if (presenter.State == OverlappedPresenterState.Restored)
+            {
+                _maximized = false;
+                RememberNormalBounds();
+            }
+            else if (presenter.State == OverlappedPresenterState.Maximized)
+            {
+                _maximized = true;
+            }
+
+            if (_hasNormalBounds)
+            {
+                _services.Settings.Set("mainX", _normalX);
+                _services.Settings.Set("mainY", _normalY);
+                _services.Settings.Set("mainW", _normalWidth);
+                _services.Settings.Set("mainH", _normalHeight);
+            }
+
+            _services.Settings.Set("mainMaximized", _maximized);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private void RestorePlacement()

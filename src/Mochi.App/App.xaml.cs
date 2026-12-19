@@ -88,20 +88,10 @@ public partial class App : Application
 
     private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        _mainWindow?.PersistWindowPlacement();
         if (_exiting)
         {
             return;
-        }
-
-        try
-        {
-            Services.Settings.Set("mainX", sender.Position.X);
-            Services.Settings.Set("mainY", sender.Position.Y);
-            Services.Settings.Set("mainW", sender.Size.Width);
-            Services.Settings.Set("mainH", sender.Size.Height);
-        }
-        catch (Exception)
-        {
         }
 
         args.Cancel = true;
