@@ -66,6 +66,8 @@
                     <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#C54A6E" />
                     <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#C54A6E" />
                     <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F7FFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#1A000000" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -128,6 +130,8 @@
             <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#F2A9BB" />
             <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#F2A9BB" />
             <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F2242730" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F2242730" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3C414D" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />
@@ -573,6 +577,26 @@
                 </Setter>
             </Style>
 
+            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource DefaultComboBoxItemStyle}">
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource DialogSurfaceBrush}" />
+            </Style>
+            <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+                <Setter Property="Background" Value="{ThemeResource DialogSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+            </Style>
+
+            <Style TargetType="MenuFlyoutItem" BasedOn="{StaticResource DefaultMenuFlyoutItemStyle}">
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource DialogSurfaceBrush}" />
+            </Style>
+
+            <Style TargetType="ToggleMenuFlyoutItem" BasedOn="{StaticResource DefaultToggleMenuFlyoutItemStyle}">
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource DialogSurfaceBrush}" />
+            </Style>
             <Style x:Key="MochiSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="MinHeight" Value="34" />
