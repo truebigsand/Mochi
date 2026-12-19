@@ -86,7 +86,7 @@
                         <TextBlock Text="最近的会话" FontSize="15" FontWeight="SemiBold" />
                         <TextBlock x:Name="EmptyRecents" Text="还没有会话，从上面选一个入口开始。" FontSize="13" Opacity="0.55" Visibility="Collapsed" />
                         <Border x:Name="RecentsCard" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="16" Padding="6">
-                            <ListView x:Name="RecentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Recents_ItemClick" MaxHeight="260" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+                            <ListView x:Name="RecentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Recents_ItemClick" MaxHeight="260" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="最近会话" />
                         </Border>
                     </StackPanel>
                     <TextBlock Text="C# · WinUI 3 · Microsoft Agent Framework" FontSize="12" Opacity="0.4" Margin="0,2,0,0" />

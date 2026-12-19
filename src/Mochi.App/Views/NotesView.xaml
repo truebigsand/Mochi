@@ -11,7 +11,7 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <TextBlock Text="笔记" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Button Content="＋ 新建笔记" Click="New_Click" Style="{StaticResource BrandAccentButtonStyle}" />
-            <TextBox x:Name="SearchBox" PlaceholderText="搜索笔记" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" />
+            <TextBox x:Name="SearchBox" PlaceholderText="搜索笔记" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索笔记" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnSpacing="16">
             <Grid.ColumnDefinitions>

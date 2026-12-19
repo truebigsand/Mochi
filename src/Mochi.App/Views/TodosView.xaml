@@ -12,7 +12,7 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <TextBlock Text="待办" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Button Content="＋ 新建待办" Click="Add_Click" Style="{StaticResource BrandAccentButtonStyle}" />
-            <TextBox x:Name="SearchBox" PlaceholderText="搜索待办" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" />
+            <TextBox x:Name="SearchBox" PlaceholderText="搜索待办" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索待办" />
         </StackPanel>
         <InfoBar Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">

@@ -82,7 +82,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="和麻薯说点什么…" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="88" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent">
+                    <TextBox Grid.Column="0" x:Name="InputBox" AutomationProperties.Name="输入消息" PlaceholderText="和麻薯说点什么…" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="88" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent">
                         <TextBox.Resources>
                             <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
