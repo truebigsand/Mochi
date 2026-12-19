@@ -44,6 +44,7 @@ public sealed partial class PetWindow : Window
     private bool _visible;
     private bool _topmost;
     private bool _busy;
+    private bool _focusComposerOnIdle;
     private bool _pendingApproval;
     private bool _subscribed;
     private bool _dragging;
@@ -309,6 +310,7 @@ public sealed partial class PetWindow : Window
         }
 
         _expanded = false;
+        _focusComposerOnIdle = false;
         ExpandedRoot.Visibility = Visibility.Collapsed;
         CollapsedRoot.Visibility = Visibility.Visible;
         AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, _collapsedSize, _collapsedSize));
@@ -528,6 +530,15 @@ public sealed partial class PetWindow : Window
         {
             NoticeBar.IsOpen = false;
         }
+
+        if (_focusComposerOnIdle && !_busy)
+        {
+            _focusComposerOnIdle = false;
+            if (_expanded && InputBox.IsEnabled)
+            {
+                InputBox.Focus(FocusState.Programmatic);
+            }
+        }
     }
 
     private async Task SendAsync()
@@ -572,12 +583,18 @@ public sealed partial class PetWindow : Window
             return;
         }
 
+        _focusComposerOnIdle = _busy;
         try
         {
             await _services.Runner.CancelTurnAsync(_currentSessionId);
+            if (_focusComposerOnIdle && !_busy)
+            {
+                UpdateUi();
+            }
         }
         catch (Exception exception)
         {
+            _focusComposerOnIdle = false;
             _errorText = exception.Message;
             UpdateUi();
         }
@@ -681,6 +698,7 @@ public sealed partial class PetWindow : Window
         _pendingApproval = false;
         _errorText = null;
         LoadPetChat(session.Id);
+        _focusComposerOnIdle = false;
         UpdateUi();
         InputBox.Focus(FocusState.Programmatic);
     }

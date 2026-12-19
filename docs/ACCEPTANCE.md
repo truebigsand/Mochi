@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,487,832 字节，`SHA256 216b9d272d552e6246d49273febf0539b86d90bf90d30a46c21c4869963925a6`
-- `Mochi.msix`：108,009,078 字节，`SHA256 fc6ebfd1dedaeec0ccad1a1fcacdad1df0caea046d21ee4917bf900d01329026`
+- `Mochi-win-x64.zip`：122,487,851 字节，`SHA256 cf75f5d75c5cb4cd97bb59a4864424e37f651fd5ac74ddb36fe795f0e5b4b2c3`
+- `Mochi.msix`：108,009,151 字节，`SHA256 1cc97cb8f9c70af985e5906a0eae553c54ddfeee6218c94410201050f835e592`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -198,4 +198,5 @@
 - **对话页自动聚焦输入框**：日常/工作视图首次加载（包括从首页或模式切换进入）及点击「新对话」后程序聚焦输入框；切换已有会话时焦点保留在会话列表。UIA 实测（窗口置前）：日常页初始 `InputBox.HasKeyboardFocus=True`，点击「新对话」后标题为「新对话」且焦点 `True`；切到工作页初始 `True`，点击「新对话」后标题为「新对话」且焦点 `True`。
 - **停止生成状态与焦点恢复**：日常页与工作页点击停止后通过 `_focusComposerOnIdle` 在回合结束（`_busy=false`）时重新聚焦输入框；切换会话清除标记。使用慢速模拟服务（`slow_mock.py`）实测两页：生成中停止按钮可见且可用、发送与输入框禁用；点击停止并等待结束后发送恢复、停止按钮隐藏、输入框重新启用且 `HasKeyboardFocus=True`，界面显示「停止生成验证」与「已停止生成」。数据库确认两页新助手消息 `Status=Interrupted`，保留已生成的部分内容（以 `## 你好…Console` 开头）。
 - **Ctrl+N 新建对话**：日常/工作侧栏「新对话」按钮新增 `Ctrl+N` 键盘加速键与「新对话（Ctrl+N）」悬停提示。实测（初始 3 个会话）：日常页在输入框聚焦时按 Ctrl+N，标题由「整理今天的记录」变为「新对话」且输入框保持焦点；切到工作页（原「检查示例项目结构」）按 Ctrl+N 后同样变为「新对话」并聚焦输入框；测试库会话数 3→5，新增一条日常「新对话」与一条工作「新对话」。
+- **桌宠停止生成与焦点恢复**：`PetWindow.Stop_Click` 同样设置 `_focusComposerOnIdle`，在 `UpdateUi` 检测到 `_busy=false` 且展开时聚焦输入框；`Collapse` 与新建对话清除标记。用延迟放大的模拟服务（`slow_mock18.py`）实测：展开桌宠发送「桌宠停止验证」后停止按钮可用、发送与输入框禁用；点击停止后输入框恢复启用且 `HasKeyboardFocus=True`，发送恢复，停止按钮隐藏，界面出现「已停止生成」；库中新助手消息 `Status=Interrupted`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。
