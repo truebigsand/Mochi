@@ -1,0 +1,15 @@
+using Mochi.Core.Data;
+using Mochi.Core.Tools;
+
+namespace Mochi.Core.Agent;
+
+public sealed class AgentBuildContext
+{
+    public required string SessionId { get; init; }
+    public required AgentMode Mode { get; init; }
+    public required ProviderProfile Profile { get; init; }
+    public required string ApiKey { get; init; }
+    public required string WorkingRoot { get; init; }
+    public required string DataRoot { get; init; }
+    public required ToolPolicyService ToolPolicies { get; init; }
+}
