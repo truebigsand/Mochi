@@ -52,6 +52,7 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
         left.Children.Add(new TextBlock { Text = name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         left.Children.Add(new TextBlock { Text = description, FontSize = 12, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
         var combo = new ComboBox { Width = 150, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(combo, name + " 权限");
         combo.Items.Add("默认");
         combo.Items.Add("允许");
         combo.Items.Add("询问");

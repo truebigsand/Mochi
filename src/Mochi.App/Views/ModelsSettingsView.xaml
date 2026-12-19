@@ -12,7 +12,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Grid.Row="0" Text="模型配置" FontWeight="SemiBold" />
-            <ListView Grid.Row="1" x:Name="ProviderList" SelectionChanged="ProviderList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+            <ListView Grid.Row="1" x:Name="ProviderList" SelectionChanged="ProviderList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="模型配置列表" />
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
                 <Button Content="新建" Click="New_Click" />
                 <Button Content="设为默认" Click="SetDefault_Click" />
@@ -23,7 +23,7 @@
             <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
                 <TextBlock x:Name="FormTitle" Text="新建模型配置" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Text="常用预设" FontSize="12" Opacity="0.65" />
-                <ComboBox x:Name="PresetBox" HorizontalAlignment="Stretch" SelectionChanged="PresetBox_SelectionChanged">
+                <ComboBox x:Name="PresetBox" HorizontalAlignment="Stretch" SelectionChanged="PresetBox_SelectionChanged" AutomationProperties.Name="常用预设">
                     <ComboBoxItem Content="自定义" />
                     <ComboBoxItem Content="DeepSeek" />
                     <ComboBoxItem Content="通义千问" />
@@ -33,15 +33,15 @@
                     <ComboBoxItem Content="Ollama 本地" />
                 </ComboBox>
                 <TextBlock Text="类型" FontSize="12" Opacity="0.65" />
-                <ComboBox x:Name="KindBox" HorizontalAlignment="Stretch" SelectionChanged="KindBox_SelectionChanged" />
+                <ComboBox x:Name="KindBox" HorizontalAlignment="Stretch" SelectionChanged="KindBox_SelectionChanged" AutomationProperties.Name="服务类型" />
                 <TextBlock Text="名称" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="NameBox" PlaceholderText="例如 DeepSeek" />
+                <TextBox x:Name="NameBox" PlaceholderText="例如 DeepSeek" AutomationProperties.Name="配置名称" />
                 <TextBlock x:Name="BaseUrlLabel" Text="Base URL" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="BaseUrlBox" />
+                <TextBox x:Name="BaseUrlBox" AutomationProperties.Name="Base URL" />
                 <TextBlock Text="模型 / 部署名" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="ModelBox" />
+                <TextBox x:Name="ModelBox" AutomationProperties.Name="模型 / 部署名" />
                 <TextBlock Text="API Key（使用 Windows DPAPI 加密保存在本机）" FontSize="12" Opacity="0.65" />
-                <PasswordBox x:Name="ApiKeyBox" PlaceholderText="新建时填写；编辑时留空表示不修改" />
+                <PasswordBox x:Name="ApiKeyBox" PlaceholderText="新建时填写；编辑时留空表示不修改" AutomationProperties.Name="API Key" />
                 <CheckBox x:Name="HostedSearchBox" Content="启用服务端联网搜索（仅工作模式，需提供方支持）" />
                 <InfoBar x:Name="FormBar" IsOpen="False" IsClosable="True" />
                 <StackPanel Orientation="Horizontal" Spacing="8">

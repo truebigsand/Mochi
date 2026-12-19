@@ -53,6 +53,7 @@ public sealed partial class ModelsSettingsView : UserControl
                 Tag = profile.Id,
                 Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis },
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
             ProviderList.Items.Add(item);
             if (profile.Id == selectId)
             {

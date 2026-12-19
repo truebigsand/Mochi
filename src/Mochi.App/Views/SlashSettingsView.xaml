@@ -12,7 +12,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="斜杠命令" FontWeight="SemiBold" />
-            <ListView Grid.Row="1" x:Name="CommandsList" SelectionChanged="CommandsList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+            <ListView Grid.Row="1" x:Name="CommandsList" SelectionChanged="CommandsList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="斜杠命令列表" />
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
                 <Button Content="新建" Click="New_Click" />
                 <Button x:Name="DeleteButton" Content="删除" Click="Delete_Click" />
@@ -22,11 +22,11 @@
             <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
                 <TextBlock x:Name="FormTitle" Text="新建斜杠命令" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Text="名称（在输入框输入 / 后显示）" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="NameBox" />
+                <TextBox x:Name="NameBox" AutomationProperties.Name="命令名称" />
                 <TextBlock Text="描述" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="DescriptionBox" />
+                <TextBox x:Name="DescriptionBox" AutomationProperties.Name="命令描述" />
                 <TextBlock Text="提示词（选中后插入输入框，由你确认发送）" FontSize="12" Opacity="0.65" />
-                <TextBox x:Name="PromptBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="320" />
+                <TextBox x:Name="PromptBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="320" AutomationProperties.Name="命令提示词" />
                 <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />

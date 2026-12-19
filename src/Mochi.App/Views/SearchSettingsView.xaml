@@ -5,13 +5,13 @@
             <TextBlock Text="联网搜索（仅工作模式）" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="配置 Tavily / Brave / Serper 之一，工作模式会得到 web_search 工具；服务端联网搜索在各模型配置中单独开启。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <TextBlock Text="搜索提供方" FontSize="12" Opacity="0.65" Margin="0,8,0,0" />
-            <ComboBox x:Name="ProviderBox" HorizontalAlignment="Stretch">
+            <ComboBox x:Name="ProviderBox" HorizontalAlignment="Stretch" AutomationProperties.Name="搜索提供方">
                 <ComboBoxItem Content="Tavily" />
                 <ComboBoxItem Content="Brave" />
                 <ComboBoxItem Content="Serper" />
             </ComboBox>
             <TextBlock Text="API Key（DPAPI 加密保存；编辑时留空表示不修改）" FontSize="12" Opacity="0.65" Margin="0,8,0,0" />
-            <PasswordBox x:Name="KeyBox" />
+            <PasswordBox x:Name="KeyBox" AutomationProperties.Name="搜索 API Key" />
             <CheckBox x:Name="EnabledBox" Content="启用自建 web_search 工具" />
             <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
             <StackPanel Orientation="Horizontal" Spacing="8">

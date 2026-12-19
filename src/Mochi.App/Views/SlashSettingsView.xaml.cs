@@ -41,6 +41,7 @@ public sealed partial class SlashSettingsView : UserControl
                 Tag = command.Id,
                 Content = new TextBlock { Text = command.Name + (command.Builtin ? " · 内置" : ""), TextTrimming = TextTrimming.CharacterEllipsis },
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, command.Name + (command.Builtin ? " · 内置" : ""));
             CommandsList.Items.Add(item);
             if (command.Id == selectId)
             {
