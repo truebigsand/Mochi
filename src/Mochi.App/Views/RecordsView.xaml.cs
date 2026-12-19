@@ -172,10 +172,16 @@ public sealed partial class RecordsView : UserControl
 
     private async Task DeleteAsync(FragmentRecord fragment)
     {
+        var excerpt = fragment.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (excerpt.Length > 24)
+        {
+            excerpt = excerpt[..24] + "…";
+        }
+
         var dialog = new ContentDialog
         {
             Title = "删除记录",
-            Content = "确定删除这条记录吗？",
+            Content = excerpt.Length == 0 ? "确定删除这条记录吗？" : $"确定删除这条记录吗？\n「{excerpt}」",
             PrimaryButtonText = "删除",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close,

@@ -290,10 +290,16 @@ public sealed partial class NotesView : UserControl
             return;
         }
 
+        var title = TitleBox.Text.Trim();
+        if (title.Length == 0)
+        {
+            title = "未命名笔记";
+        }
+
         var dialog = new ContentDialog
         {
             Title = "删除笔记",
-            Content = "确定删除这篇笔记吗？",
+            Content = $"确定删除「{title}」吗？",
             PrimaryButtonText = "删除",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Close,
