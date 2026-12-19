@@ -176,6 +176,8 @@ public sealed partial class RecordsView : UserControl
         {
             _services.Data.UpdateFragment(fragment with { Text = text, Tags = tags.Length == 0 ? null : tags });
         }
+
+        ShowStatus(fragment is null ? "已记下。" : "已保存。");
     }
 
     private async Task DeleteAsync(FragmentRecord fragment)
@@ -199,6 +201,7 @@ public sealed partial class RecordsView : UserControl
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
             _services.Data.DeleteFragment(fragment.Id);
+            ShowStatus("已删除。");
         }
     }
 

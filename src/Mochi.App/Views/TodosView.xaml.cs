@@ -186,6 +186,8 @@ public sealed partial class TodosView : UserControl
                 Tags = tags.Length == 0 ? null : tags,
             });
         }
+
+        ShowStatus(todo is null ? "已新建。" : "已保存。");
     }
 
     private async Task DeleteAsync(TodoRecord todo)
@@ -203,7 +205,16 @@ public sealed partial class TodosView : UserControl
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
             _services.Data.DeleteTodo(todo.Id);
+            ShowStatus("已删除。");
         }
+    }
+
+    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
+    {
+        StatusBar.Severity = severity;
+        StatusBar.Title = "";
+        StatusBar.Message = message;
+        StatusBar.IsOpen = true;
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload();
