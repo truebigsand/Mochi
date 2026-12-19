@@ -63,6 +63,7 @@ public sealed partial class RecordsView : UserControl
             ItemsPanel.Children.Add(BuildCard(fragment, dark));
         }
 
+        EmptyText.Text = query.Length == 0 ? "还没有记录。点「记一条」，或把文本拖到桌宠上。" : "没有找到匹配的记录。";
         EmptyText.Visibility = fragments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

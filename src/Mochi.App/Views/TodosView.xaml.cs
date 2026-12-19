@@ -63,6 +63,7 @@ public sealed partial class TodosView : UserControl
             ItemsPanel.Children.Add(BuildCard(todo, dark));
         }
 
+        EmptyText.Text = query.Length == 0 ? "还没有待办。点「新建待办」，或让助手从记录里整理。" : "没有找到匹配的待办。";
         EmptyText.Visibility = todos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

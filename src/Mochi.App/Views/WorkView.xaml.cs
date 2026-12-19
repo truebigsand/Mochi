@@ -224,6 +224,8 @@ public sealed partial class WorkView : UserControl
             SessionList.SelectedItem = selected;
         }
 
+        SessionEmptyText.Text = query.Length == 0 ? "还没有会话。" : "没有找到匹配的会话。";
+        SessionEmptyText.Visibility = SessionList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _suppressSelection = false;
     }
 
