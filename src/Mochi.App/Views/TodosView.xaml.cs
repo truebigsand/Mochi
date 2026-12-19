@@ -76,6 +76,7 @@ public sealed partial class TodosView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var check = new CheckBox { IsChecked = done, VerticalAlignment = VerticalAlignment.Top, MinWidth = 0 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, "待办：" + todo.Title);
         check.Click += (_, _) => _services.Data.SetTodoStatus(todo.Id, check.IsChecked == true ? TodoStatuses.Done : TodoStatuses.Open);
         Grid.SetColumn(check, 0);
         grid.Children.Add(check);
