@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Mochi.Core;
 using Mochi.Core.Agent;
 using Mochi.Core.Data;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.UI.Text;
 using FontWeights = Microsoft.UI.Text.FontWeights;
 
@@ -169,14 +170,42 @@ public sealed class MessageView : ContentControl
             menu.Items.Add(item);
         }
 
+        void AddCopy(string label)
+        {
+            var text = string.Join("\n\n", record.Blocks
+                .Where(block => block.Kind == BlockKind.Text && !string.IsNullOrWhiteSpace(block.Text))
+                .Select(block => block.Text!.Trim()));
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            var item = new MenuFlyoutItem { Text = label };
+            item.Click += (_, _) =>
+            {
+                try
+                {
+                    var package = new DataPackage();
+                    package.SetText(text);
+                    Clipboard.SetContent(package);
+                }
+                catch (Exception)
+                {
+                }
+            };
+            menu.Items.Add(item);
+        }
+
         if (record.Role == MessageRole.User)
         {
+            AddCopy("复制消息");
             Add("回到这里（撤销）", _actions.Undo);
             Add("重新生成这一轮", _actions.Regenerate);
             Add("从这里分叉", _actions.Fork);
         }
         else if (record.Role == MessageRole.Assistant && record.Status == MessageStatus.Complete)
         {
+            AddCopy("复制回复");
             Add("重新生成这一轮", _actions.Regenerate);
             Add("从这里分叉", _actions.Fork);
         }
