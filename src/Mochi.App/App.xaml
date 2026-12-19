@@ -74,6 +74,7 @@
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#C54A6E" />
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPointerOver" Color="#C54A6E" />
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPressed" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="TextSelectionHighlightBrush" Color="#9B3E5E" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Default">
                             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -140,6 +141,7 @@
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#F2A9BB" />
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPointerOver" Color="#F2A9BB" />
                             <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPressed" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="TextSelectionHighlightBrush" Color="#9B3E5E" />
                         </ResourceDictionary>
                     </ResourceDictionary.ThemeDictionaries>
                 </ResourceDictionary>
@@ -451,16 +453,20 @@
                 </Setter>
             </Style>
 
+            <Style TargetType="TextBlock">
+                <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextSelectionHighlightBrush}" />
+            </Style>
+
             <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="MinHeight" Value="34" />
-                <Setter Property="SelectionHighlightColor" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextSelectionHighlightBrush}" />
             </Style>
 
             <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="MinHeight" Value="34" />
-                <Setter Property="SelectionHighlightColor" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextSelectionHighlightBrush}" />
                 <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
                 <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
             </Style>
