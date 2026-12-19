@@ -195,12 +195,37 @@ public sealed class MarkdownView : ContentControl
             VerticalAlignment = VerticalAlignment.Center,
         };
         var copy = new Button { Content = "复制", FontSize = 11, Padding = new Thickness(8, 2, 8, 2), MinHeight = 0 };
+        var resetTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.CreateTimer();
+        if (resetTimer is not null)
+        {
+            resetTimer.Interval = TimeSpan.FromSeconds(2);
+            resetTimer.IsRepeating = false;
+            resetTimer.Tick += (_, _) => copy.Content = "复制";
+        }
+
         copy.Click += (_, _) =>
         {
-            var package = new DataPackage();
-            package.SetText(code);
-            Clipboard.SetContent(package);
-            copy.Content = "已复制";
+            try
+            {
+                var package = new DataPackage();
+                package.SetText(code);
+                Clipboard.SetContent(package);
+                copy.Content = "已复制";
+                if (resetTimer is not null)
+                {
+                    resetTimer.Stop();
+                    resetTimer.Start();
+                }
+            }
+            catch (Exception)
+            {
+                copy.Content = "复制失败";
+                if (resetTimer is not null)
+                {
+                    resetTimer.Stop();
+                    resetTimer.Start();
+                }
+            }
         };
         Grid.SetColumn(copy, 1);
         header.Children.Add(languageText);

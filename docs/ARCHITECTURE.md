@@ -139,7 +139,7 @@
 
 ### Markdown、文件与浏览器面板
 
-`MarkdownView` 用 Markdig 解析后映射为 XAML 元素（标题、段落、列表、任务列表、引用、代码块、表格、链接）；不渲染公式、Mermaid 与内嵌 HTML。`FilePanel` 提供目录树与文本/图片预览；`BrowserPanel` 嵌入 WebView2。
+`MarkdownView` 用 Markdig 解析后映射为 XAML 元素（标题、段落、列表、任务列表、引用、代码块、表格、链接）；不渲染公式、Mermaid 与内嵌 HTML。代码块「复制」按钮写入剪贴板后显示「已复制」，2 秒后复位为「复制」，写入异常显示「复制失败」并同样复位。`FilePanel` 提供目录树与文本/图片预览；`BrowserPanel` 嵌入 WebView2。
 
 ## 工具与扩展
 
