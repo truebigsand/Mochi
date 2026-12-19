@@ -31,6 +31,7 @@ public sealed partial class NotesView : UserControl
         if (!_subscribed)
         {
             _services.Data.Changed += OnDataChanged;
+            App.MainWindowClosing += SaveDraftOnClose;
             _subscribed = true;
         }
 
@@ -47,7 +48,16 @@ public sealed partial class NotesView : UserControl
         if (_subscribed)
         {
             _services.Data.Changed -= OnDataChanged;
+            App.MainWindowClosing -= SaveDraftOnClose;
             _subscribed = false;
+        }
+    }
+
+    private void SaveDraftOnClose()
+    {
+        if (_dirty)
+        {
+            AutoSaveDraft();
         }
     }
 

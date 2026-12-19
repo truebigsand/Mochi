@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,057 字节，`SHA256 187a8da56c8ceeefa1d3d37ada76b8beeda908712fa378bb5b6b12122a4796a8`
-- `Mochi.msix`：108,009,167 字节，`SHA256 b6fc9d74cbe84202de3ea305d2e1911fe5aa77d0575421d461cc430ce1768500`
+- `Mochi-win-x64.zip`：122,488,255 字节，`SHA256 dc3827d828607a0aeee0a0d2d141fa5c9ca939b697807fc7a3db0c75c3a110b8`
+- `Mochi.msix`：108,009,481 字节，`SHA256 7bd715e6e0aded7ee941a0f7597dac8f7c2701784e2e7959224b3b03c7a66e60`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -200,4 +200,5 @@
 - **Ctrl+N 新建对话**：日常/工作侧栏「新对话」按钮新增 `Ctrl+N` 键盘加速键与「新对话（Ctrl+N）」悬停提示。实测（初始 3 个会话）：日常页在输入框聚焦时按 Ctrl+N，标题由「整理今天的记录」变为「新对话」且输入框保持焦点；切到工作页（原「检查示例项目结构」）按 Ctrl+N 后同样变为「新对话」并聚焦输入框；测试库会话数 3→5，新增一条日常「新对话」与一条工作「新对话」。
 - **桌宠停止生成与焦点恢复**：`PetWindow.Stop_Click` 同样设置 `_focusComposerOnIdle`，在 `UpdateUi` 检测到 `_busy=false` 且展开时聚焦输入框；`Collapse` 与新建对话清除标记。用延迟放大的模拟服务（`slow_mock18.py`）实测：展开桌宠发送「桌宠停止验证」后停止按钮可用、发送与输入框禁用；点击停止后输入框恢复启用且 `HasKeyboardFocus=True`，发送恢复，停止按钮隐藏，界面出现「已停止生成」；库中新助手消息 `Status=Interrupted`。
 - **提示栏与空状态实时区域**：为 17 个 `InfoBar`（桌宠、浏览器、日常/工作提示栏、首页无模型提示、记录/待办/笔记状态栏，以及模型、搜索、MCP、模板、斜杠、文件/技能/遥测、工具权限、桌宠启动设置栏）与笔记空状态 `EmptyText` 设置 `AutomationProperties.LiveSetting="Polite"`，使保存、错误、无模型或无笔记等提示成为礼貌实时区域。修改后 Debug 构建通过；用 UIA `TogglePattern` 切到笔记标签（空笔记数据）确认空状态文本「还没有笔记。点「新建笔记」，或让助手从记录里整理。」可见（`IsOffscreen=False`）。托管 UIAutomationClient 对属性 30135 返回「不支持的属性」，无法读取 `LiveSetting` 值，故屏幕阅读器端到端播报未实测，列入「尚未验证」。
+- **关闭窗口到托盘前自动保存笔记草稿**：`App.OnMainWindowClosing` 在持久化窗口位置后触发静态事件 `MainWindowClosing`；`NotesView` 加载时订阅、卸载时退订，收到事件即调用 `AutoSaveDraft`。实测用 UIA 切到笔记页并选择「Mochi 使用心得」，向正文追加 `EXIT-SAVE-999` 后停留本页：发送 `WM_CLOSE` 前测试库中带标记笔记 0 条；发送 `WM_CLOSE` 后应用进程仍存活（窗口隐藏到托盘），库中带标记笔记变为 1 条，为「Mochi 使用心得」，`ContentMd` 长度 50 且包含 `EXIT-SAVE-999`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

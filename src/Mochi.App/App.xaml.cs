@@ -16,6 +16,7 @@ public partial class App : Application
 
     public static MainWindow? MainWindow { get; private set; }
     public static AppServices Services { get; private set; } = null!;
+    public static event Action? MainWindowClosing;
 
     public App()
     {
@@ -89,6 +90,14 @@ public partial class App : Application
     private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         _mainWindow?.PersistWindowPlacement();
+        try
+        {
+            MainWindowClosing?.Invoke();
+        }
+        catch (Exception)
+        {
+        }
+
         if (_exiting)
         {
             return;
