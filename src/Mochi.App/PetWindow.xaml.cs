@@ -6,6 +6,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Mochi.App.Controls;
 using Mochi.App.Services;
@@ -810,6 +811,11 @@ public sealed partial class PetWindow : Window
     {
         e.Handled = true;
         var flyout = new MenuFlyout();
+        var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var petCenterY = AppWindow.Position.Y + AppWindow.Size.Height / 2;
+        flyout.Placement = petCenterY < workArea.Y + workArea.Height / 2
+            ? FlyoutPlacementMode.BottomEdgeAlignedLeft
+            : FlyoutPlacementMode.TopEdgeAlignedLeft;
         var openDaily = new MenuFlyoutItem { Text = "打开日常主界面" };
         openDaily.Click += (_, _) =>
         {

@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,484,969 字节，`SHA256 a86f1fc722216ed5c6fe227ec4747e436d4ed3c2ca1a39945a6d7a7bc4d48a2d`
-- `Mochi.msix`：108,007,131 字节，`SHA256 38cc135f292a4e0a75f25c547a213402e7c24ba09fafe429ce96bccc3c933e9e`
+- `Mochi-win-x64.zip`：122,485,039 字节，`SHA256 47e4f2cdd9d326ec175fb69a08f085be98d46b29f1acf755e74923b1208f303a`
+- `Mochi.msix`：108,007,232 字节，`SHA256 afee9720bd9dd99c97cbea9c6abde8730cdcb405551c2d61167c085c5ffabd73`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -94,7 +94,7 @@
 - [x] 发送键设置可写入/读取（enter / ctrlenter 两种），Daily/Work/Pet 的按键处理共用该设置；本次未用真实键盘验证按键行为。
 - [x] 桌宠位置在启动时恢复（在数据库中设置 `petX/petY` 后启动窗口位于该位置）；拖动后的位置回写因鼠标注入限制未自动验证。
 - [x] 截图：`docs/images/pet.png`、`docs/images/pet-collapsed.png`。
-- [ ] 桌宠拖动后的位置记忆、左键单击/双击/拖动阈值、右键菜单、拖放文本/文件到桌宠：需要真实交互式桌面并依赖 OLE 拖放，故留作手动复验（步骤见第三节）。展开/收起和标题栏按钮已用 UIA 及注入鼠标验证；AppBar 拖动已由用户实测。
+- [ ] 桌宠拖动后的位置记忆、左键单击/双击/拖动阈值、拖放文本/文件到桌宠：需要真实交互式桌面并依赖 OLE 拖放，故留作手动复验（步骤见第三节）。展开/收起、桌宠右键菜单和标题栏按钮已用 UIA 及注入鼠标验证；AppBar 拖动已由用户实测。
 
 ### 阶段 7 — 进阶交互
 
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页；`password-field.png` 是模型配置页聚焦 API Key 密码框时的界面；`tree-selection.png` 是工作页文件树选中 README.md 时的界面；`text-selection-before.png`、`text-selection.png`、`text-selection-light.png` 分别是记录页文本选区修复前（系统蓝）与修复后深、浅主题的局部截图；`tooltip.png` 是附件按钮提示浮层主题化后的截图，`combo-dropdown-selected.png` 是下拉选中背景改为品牌柔粉叠加后的模型下拉面板；`scroll-to-bottom.png` / `scroll-work.png` 是日常与工作页上滚后出现回到底部浮钮的界面，`scroll-streaming-up.png` 是流式输出中上滚阅读的忙碌态，`scroll-follow-final.png` 是贴底发送后完整跟随到回复末尾的界面；`session-no-match.png` / `work-session-no-match.png` / `records-no-match.png` / `todos-no-match.png` 是日常、工作会话与记录、待办搜索无结果时的空状态提示；`message-copy-menu.png` 是助手消息操作菜单中新增「复制回复」项后的界面；`titlebar-maximized.png` / `titlebar-restored.png` 是标题栏空白区双击最大化后与再次双击还原后的界面；`work-composer-before.png` / `work-composer-after.png` 是工作页输入框占位文案换行修复前后的界面对比。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页；`password-field.png` 是模型配置页聚焦 API Key 密码框时的界面；`tree-selection.png` 是工作页文件树选中 README.md 时的界面；`text-selection-before.png`、`text-selection.png`、`text-selection-light.png` 分别是记录页文本选区修复前（系统蓝）与修复后深、浅主题的局部截图；`tooltip.png` 是附件按钮提示浮层主题化后的截图，`combo-dropdown-selected.png` 是下拉选中背景改为品牌柔粉叠加后的模型下拉面板；`scroll-to-bottom.png` / `scroll-work.png` 是日常与工作页上滚后出现回到底部浮钮的界面，`scroll-streaming-up.png` 是流式输出中上滚阅读的忙碌态，`scroll-follow-final.png` 是贴底发送后完整跟随到回复末尾的界面；`session-no-match.png` / `work-session-no-match.png` / `records-no-match.png` / `todos-no-match.png` 是日常、工作会话与记录、待办搜索无结果时的空状态提示；`message-copy-menu.png` 是助手消息操作菜单中新增「复制回复」项后的界面；`titlebar-maximized.png` / `titlebar-restored.png` 是标题栏空白区双击最大化后与再次双击还原后的界面；`work-composer-before.png` / `work-composer-after.png` 是工作页输入框占位文案换行修复前后的界面对比；`pet-menu.png` 是折叠桌宠的右键上下文菜单。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -183,4 +183,5 @@
 - **消息操作菜单复制**：`MessageView.BuildActionMenu` 为用户消息添加「复制消息」、已完成助手消息添加「复制回复」，按顺序拼接所有非空纯文本块并写入 `DataPackage` 剪贴板；无文本块的助手消息不显示复制项。实测在 `整理今天的记录` 会话：助手 `消息操作 4` 菜单顺序为「复制回复 | 重新生成这一轮 | 从这里分叉」，触发后剪贴板长度 74，以「已经拆成三条待办： 1. 收集今天所有会议纪要，标出行动项。 2. 为每条行动项补上负责人和截止时间。」开头；用户 `消息操作 1` 菜单顺序为「复制消息 | 回到这里（撤销） | 重新生成这一轮 | 从这里分叉」，触发后剪贴板为「帮我整理今天的记录和想法，并给出明天最重要的三件事。」（长度 26）。菜单截图见 `message-copy-menu.png`。
 - **标题栏拖动与双击最大化**：重写 `AppBar` 手势处理：按下时捕获指针并记录光标与窗口位置，`PointerMoved` 超过 4px 后通过 `AppWindow.Move` 跟随光标，`PointerReleased`/`PointerCaptureLost` 结束拖动；`DoubleTapped` 处理空白区域双击最大化/还原，继续跳过右侧 146px 系统按钮区与内部控件。鼠标注入实测（窗口初始 `120,90,1280×820`）：单击空白区后矩形与 `IsZoomed=False` 均不变；拖动空白区后移到 `171,117`（尺寸保持 `1280×820`），随后鼠标点击设置按钮可打开设置页并出现「模型配置」项（`modelSectionFound=True`）；双击空白区后 `IsZoomed=True`、窗口矩形 `-8,-8,2576×1408`；再双击还原为 `120,90,1280×820`、`IsZoomed=False`。截图见 `titlebar-maximized.png`、`titlebar-restored.png`。
 - **工作页输入框占位适配**：工作页对话列较窄，原占位文案「描述任务或提问…（Enter 发送，Ctrl+Enter 换行；/ 指令，@ 引用）」在 1280 宽窗口下换成两行，使输入框高 50px。现缩短为「描述任务或提问…（Enter 发送，Ctrl+Enter 换行）」，完整发送键、`/` 指令与 `@` 引用提示移到输入框的 `ToolTipService.ToolTip`。同一窗口与数据实测 `InputBox` 矩形由 `435,815,402×50` 变为 `435,831,402×34`（高度 50→34），附件按钮保持 34×34 并垂直居中，占位保持单行。截图见 `work-composer-before.png`、`work-composer-after.png`。
-- **尚未验证**：右键菜单展开（含桌宠）、拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。
+- **桌宠右键菜单与弹出方向**：折叠桌宠的右键菜单包含「打开日常主界面 / 打开工作模式 / 新建对话 / 取消置顶（置顶显示）/ 设置 / 隐藏桌宠 / 退出」7 项并沿用品牌 `MenuFlyout` 样式；按桌宠中心位于工作区上半区或下半区选择向下（`BottomEdgeAlignedLeft`）或向上（`TopEdgeAlignedLeft`）展开。实测（工作区 2560×1408）：桌宠位于 `300,250` 时菜单弹窗矩形 `290,332`、`150×253`（原先默认向上弹出会被夹到 `265,11` 并压住桌宠）；桌宠位于 `2300,1250` 时菜单弹窗矩形 `2290,1011`、`150×253`，屏幕截屏确认菜单完整显示在桌宠上方并留有间距。UIA 读到全部 7 个菜单项；`FlyoutPlacementMode.Auto` 在本机 WinUI 3 上触发 0xc000027b 崩溃，因此改用显式上下半区判断。截图见 `pet-menu.png`。
+- **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。

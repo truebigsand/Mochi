@@ -106,6 +106,7 @@
 - 折叠态窗口尺寸 80 逻辑像素，`SetWindowRgn` 用椭圆区域；展开态 300×420 逻辑像素，用半径 14 的圆角矩形区域；按 `GetDpiForWindow` 缩放。
 - 折叠面是一个自定义样式的 Button（`AutomationProperties.Name = 麻薯桌宠`），有单击展开、双击打开日常主界面、拖动移动、右键菜单和拖放事件。单击/双击通过 Click 时间戳区分；拖动通过 `UIElement.PointerPressed/Moved/Released` 的 handledEventsToo 处理，读取 `GetCursorPos` 计算窗口位移，拖动结束后把 `petX/petY` 写入设置。
 - 位置在展开时按显示器工作区调整，收起时回到保存的折叠位置；位置记忆在 `petX/petY`，置顶状态在 `petTopmost`，显隐状态在 `petVisible`。
+- 折叠桌宠的右键菜单提供打开日常主界面、打开工作模式、新建对话、置顶/取消置顶、设置、隐藏桌宠与退出，并按桌宠中心位于工作区上半区或下半区选择向下或向上展开（`BottomEdgeAlignedLeft` / `TopEdgeAlignedLeft`）。
 - 折叠态与展开头部使用与应用图标一致的粉色渐变「麻」字标识，不使用自绘角色图形；展开头部显示该标识（左上角按钮同时用于收起）、标题、`StatusText`（待机中 / 思考中 / 等你处理 / 完成 / 出错了）与三个 34px 按钮：新对话、打开主界面、收起。左上角标识按钮与「收起桌宠」按钮都绑定 `Collapse_Click`，按 Esc 也可收起；`PetWindow.ApplyRegion` 在缩放/状态变化时同步窗口区域，`RemoveWindowBorder` 消除 DWM 白边。窗口根与展开背景使用不透明的 `PetBackgroundBrush`，避免透明内容透出窗口底色。
 - 展开对话复用 `MessageView`（`hideTools: true`），使用紧凑卡片与审批条；每条消息视图的文字与操作控件都是原生 XAML。
 - `PetWindow` 直接读写 `SessionStore`/`SettingsService`/`ChatRunner`，并通过 `SessionEventBus` 与主窗口同步。折叠态的右键菜单、打开日常/工作/设置/退出等通过构造时传入的回调转到 `App`。
