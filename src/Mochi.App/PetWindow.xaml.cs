@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
@@ -22,9 +23,9 @@ namespace Mochi.App;
 
 public sealed partial class PetWindow : Window
 {
-    private const int CollapsedLogical = 112;
-    private const int ExpandedWidthLogical = 384;
-    private const int ExpandedHeightLogical = 580;
+    private const int CollapsedLogical = 80;
+    private const int ExpandedWidthLogical = 300;
+    private const int ExpandedHeightLogical = 420;
 
     private readonly AppServices _services;
     private readonly Action<string?> _openDaily;
@@ -121,6 +122,18 @@ public sealed partial class PetWindow : Window
         }
 
         AppWindow.IsShownInSwitchers = false;
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
+            if (File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+            }
+        }
+        catch (Exception)
+        {
+        }
+
         var exStyle = GetWindowLongPtr(_hwnd, -20).ToInt64();
         exStyle = (exStyle & ~0x00040000L) | 0x80L;
         SetWindowLongPtr(_hwnd, -20, new IntPtr(exStyle));
@@ -159,7 +172,7 @@ public sealed partial class PetWindow : Window
         {
             width = (int)Math.Round(ExpandedWidthLogical * _scale);
             height = (int)Math.Round(ExpandedHeightLogical * _scale);
-            var radius = (int)Math.Round(18 * _scale);
+            var radius = (int)Math.Round(14 * _scale);
             region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
         }
         else

@@ -115,13 +115,13 @@
                 <StackPanel x:Name="MessagesPanel" Spacing="20" Margin="28,6,28,18" />
             </ScrollViewer>
             <Border Grid.Row="3" Margin="28,0,28,20" Padding="14,10,12,10" CornerRadius="18" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource CardStrokeBrush}" BorderThickness="1" AllowDrop="True" DragOver="Composer_DragOver" Drop="Composer_Drop">
-                <Grid RowSpacing="6">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <ScrollViewer Grid.Row="0" x:Name="ComposerChipsHost" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                    <ScrollViewer Grid.Row="0" x:Name="ComposerChipsHost" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed" Margin="0,0,0,6">
                         <StackPanel x:Name="ComposerChips" Orientation="Horizontal" Spacing="6" />
                     </ScrollViewer>
                     <Grid Grid.Row="1" ColumnSpacing="6">
@@ -142,10 +142,10 @@
                                 <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
                             </TextBox.Resources>
                         </TextBox>
-                        <Button Grid.Column="1" x:Name="AttachButton" Style="{StaticResource MochiIconButtonStyle}" Click="Attach_Click" VerticalAlignment="Bottom" AutomationProperties.Name="附件" ToolTipService.ToolTip="添加附件">
+                        <Button Grid.Column="1" x:Name="AttachButton" Style="{StaticResource MochiIconButtonStyle}" Click="Attach_Click" VerticalAlignment="Center" AutomationProperties.Name="附件" ToolTipService.ToolTip="添加附件">
                             <FontIcon Glyph="&#xE723;" FontSize="16" />
                         </Button>
-                        <Button Grid.Column="2" x:Name="SendButton" Style="{StaticResource BrandAccentButtonStyle}" Click="Send_Click" VerticalAlignment="Bottom" AutomationProperties.Name="发送">
+                        <Button Grid.Column="2" x:Name="SendButton" Style="{StaticResource BrandAccentButtonStyle}" Click="Send_Click" VerticalAlignment="Center" AutomationProperties.Name="发送">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE724;" FontSize="13" />
                                 <TextBlock Text="发送" />
@@ -155,7 +155,7 @@
                             <FontIcon Glyph="&#xE71A;" FontSize="15" />
                         </Button>
                     </Grid>
-                    <InfoBar Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
+                    <InfoBar Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" CornerRadius="10" Margin="0,6,0,0" />
                 </Grid>
             </Border>
         </Grid>

@@ -35,7 +35,7 @@
                     AutomationProperties.Name="麻薯桌宠"
                     ToolTipService.ToolTip="单击展开，双击打开主界面，右键更多，也可以拖动">
                 <Border Background="{ThemeResource BrandMarkBrush}">
-                    <FontIcon Glyph="&#xE76E;" FontSize="46" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="麻" FontSize="34" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Button>
         </Grid>
@@ -55,7 +55,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Width="34" Height="34" Padding="0" Background="{ThemeResource BrandMarkBrush}" Style="{StaticResource MochiIconButtonStyle}" Click="Collapse_Click" VerticalAlignment="Center" AutomationProperties.Name="收起桌宠" ToolTipService.ToolTip="收起">
-                    <FontIcon Glyph="&#xE76E;" FontSize="18" Foreground="#4A2430" />
+                    <TextBlock Text="麻" FontSize="16" FontWeight="SemiBold" Foreground="#4A2430" />
                 </Button>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
                     <TextBlock Text="Mochi 麻薯" FontSize="15" FontWeight="SemiBold" />
@@ -82,7 +82,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="和麻薯说点什么…（Enter 发送）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="88" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent">
+                    <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="和麻薯说点什么…" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="88" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent">
                         <TextBox.Resources>
                             <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
@@ -93,13 +93,13 @@
                             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
                         </TextBox.Resources>
                     </TextBox>
-                    <Button Grid.Column="1" x:Name="SendButton" Style="{StaticResource BrandAccentButtonStyle}" Click="Send_Click" VerticalAlignment="Bottom" AutomationProperties.Name="发送">
+                    <Button Grid.Column="1" x:Name="SendButton" Style="{StaticResource BrandAccentButtonStyle}" Click="Send_Click" VerticalAlignment="Center" AutomationProperties.Name="发送">
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <FontIcon Glyph="&#xE724;" FontSize="12" />
                             <TextBlock Text="发送" FontSize="12" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="2" x:Name="StopButton" Style="{StaticResource MochiIconButtonStyle}" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" AutomationProperties.Name="停止" ToolTipService.ToolTip="停止生成">
+                    <Button Grid.Column="2" x:Name="StopButton" Style="{StaticResource MochiIconButtonStyle}" Click="Stop_Click" VerticalAlignment="Center" IsEnabled="False" AutomationProperties.Name="停止" ToolTipService.ToolTip="停止生成">
                         <FontIcon Glyph="&#xE71A;" FontSize="14" />
                     </Button>
                 </Grid>

@@ -626,6 +626,7 @@ public sealed class MessageView : ContentControl
             IsExpanded = !_collapseTools,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            CornerRadius = new CornerRadius(14),
             Content = content,
         };
     }

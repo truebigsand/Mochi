@@ -1,8 +1,15 @@
+using System.IO;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Mochi.App.Services;
 using Mochi.App.Views;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace Mochi.App;
 
@@ -12,12 +19,28 @@ public sealed partial class MainWindow : Window
     private Action? _returnAction;
     private string _activePage = "home";
     private string _mode = "daily";
+    private readonly IntPtr _hwnd;
+    private long _lastAppBarClickTick;
+    private double _lastAppBarClickX;
+    private double _lastAppBarClickY;
 
     public MainWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         AppWindow.Title = "Mochi";
+        _hwnd = WindowNative.GetWindowHandle(this);
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
+            if (File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+            }
+        }
+        catch (Exception)
+        {
+        }
         ExtendsContentIntoTitleBar = true;
         Shell.Loaded += (_, _) => SetTitleBar(TitleBarBrand);
         ConfigureCaptionButtons();
@@ -38,6 +61,72 @@ public sealed partial class MainWindow : Window
         catch (Exception)
         {
         }
+    }
+
+    private void AppBar_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(AppBar);
+        if (!point.Properties.IsLeftButtonPressed || IsInteractiveSource(e.OriginalSource))
+        {
+            return;
+        }
+
+        // The system caption buttons sit above the AppBar at the top right. Do not
+        // turn their clicks into a window move; let Windows handle minimize/maximize/close.
+        if (point.Position.X >= AppBar.ActualWidth - 146)
+        {
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        var position = point.Position;
+        var isDoubleClick = now - _lastAppBarClickTick <= 450
+            && Math.Abs(position.X - _lastAppBarClickX) < 6
+            && Math.Abs(position.Y - _lastAppBarClickY) < 6;
+        _lastAppBarClickTick = now;
+        _lastAppBarClickX = position.X;
+        _lastAppBarClickY = position.Y;
+        e.Handled = true;
+        if (isDoubleClick)
+        {
+            _lastAppBarClickTick = 0;
+            ToggleMaximize();
+            return;
+        }
+
+        ReleaseCapture();
+        SendMessage(_hwnd, 0x00A1, new IntPtr(2), IntPtr.Zero);
+    }
+
+    private void ToggleMaximize()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            if (presenter.State == OverlappedPresenterState.Maximized)
+            {
+                presenter.Restore();
+            }
+            else
+            {
+                presenter.Maximize();
+            }
+        }
+    }
+
+    private bool IsInteractiveSource(object? source)
+    {
+        var current = source as DependencyObject;
+        while (current is not null && !ReferenceEquals(current, AppBar))
+        {
+            if (current is ButtonBase or TextBox or ComboBox)
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     private void UpdateNav(string page)
@@ -156,4 +245,10 @@ public sealed partial class MainWindow : Window
         RootHost.Children.Add(view);
         UpdateNav("settings");
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 }

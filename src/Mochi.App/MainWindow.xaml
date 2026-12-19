@@ -12,7 +12,7 @@
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0">
+        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0" PointerPressed="AppBar_PointerPressed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -28,10 +28,7 @@
                 <Border Width="32" Height="32" CornerRadius="11" Background="{ThemeResource BrandMarkBrush}" VerticalAlignment="Center">
                     <TextBlock Text="麻" FontSize="15" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-2">
-                    <TextBlock Text="Mochi" FontSize="19" FontWeight="SemiBold" />
-                    <TextBlock Text="麻薯 · 桌面 Harness" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+                <TextBlock Grid.Column="1" Text="Mochi" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
             </Grid>
             <ToggleButton Grid.Column="1" x:Name="HomeNav" Style="{StaticResource IconToggleStyle}" Click="HomeNav_Click" VerticalAlignment="Center" AutomationProperties.Name="首页" ToolTipService.ToolTip="首页">
                 <FontIcon Glyph="&#xE80F;" FontSize="16" />

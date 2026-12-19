@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace Mochi.App.Services;
@@ -24,6 +25,9 @@ public sealed class TrayHost : IDisposable
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
     private const uint ModNoRepeat = 0x4000;
+    private const uint ImageIcon = 1;
+    private const uint LrLoadFromFile = 0x10;
+    private const uint LrDefaultSize = 0x40;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -34,6 +38,8 @@ public sealed class TrayHost : IDisposable
     private readonly Action<string> _onMenu;
     private readonly string _className = "MochiTrayHostWindow";
     private IntPtr _hwnd;
+    private IntPtr _trayIcon;
+    private bool _ownsTrayIcon;
     private bool _disposed;
     private uint _hotkeyModifiers;
     private uint _hotkeyVirtualKey;
@@ -61,6 +67,7 @@ public sealed class TrayHost : IDisposable
             throw new InvalidOperationException("无法创建托盘消息窗口");
         }
 
+        _trayIcon = LoadTrayIcon(out _ownsTrayIcon);
         var data = new NOTIFYICONDATAW
         {
             cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
@@ -68,7 +75,7 @@ public sealed class TrayHost : IDisposable
             uID = TrayIconId,
             uFlags = NifMessage | NifIcon | NifTip,
             uCallbackMessage = TrayCallbackMessage,
-            hIcon = LoadIconW(IntPtr.Zero, new IntPtr(32512)),
+            hIcon = _trayIcon,
             szTip = "Mochi 麻薯",
             szInfo = "",
             szInfoTitle = "",
@@ -195,6 +202,13 @@ public sealed class TrayHost : IDisposable
                 szInfoTitle = "",
             };
             Shell_NotifyIconW(NimDelete, ref data);
+            if (_ownsTrayIcon && _trayIcon != IntPtr.Zero)
+            {
+                DestroyIcon(_trayIcon);
+            }
+
+            _trayIcon = IntPtr.Zero;
+            _ownsTrayIcon = false;
             UnregisterHotKey(_hwnd, HotKeyId);
             DestroyWindow(_hwnd);
             UnregisterClassW(_className, GetModuleHandleW(null));
@@ -276,6 +290,35 @@ public sealed class TrayHost : IDisposable
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImageW(IntPtr hInstance, string name, uint type, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    private static IntPtr LoadTrayIcon(out bool owned)
+    {
+        owned = false;
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
+            if (File.Exists(iconPath))
+            {
+                var icon = LoadImageW(IntPtr.Zero, iconPath, ImageIcon, 0, 0, LrLoadFromFile | LrDefaultSize);
+                if (icon != IntPtr.Zero)
+                {
+                    owned = true;
+                    return icon;
+                }
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return LoadIconW(IntPtr.Zero, new IntPtr(32512));
+    }
 
     [DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
