@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,255 字节，`SHA256 dc3827d828607a0aeee0a0d2d141fa5c9ca939b697807fc7a3db0c75c3a110b8`
-- `Mochi.msix`：108,009,481 字节，`SHA256 7bd715e6e0aded7ee941a0f7597dac8f7c2701784e2e7959224b3b03c7a66e60`
+- `Mochi-win-x64.zip`：122,488,392 字节，`SHA256 98e926129ac70350efd1e4a65c1708d694ae2b5f000db7c9aa47ac802b23095c`
+- `Mochi.msix`：108,009,638 字节，`SHA256 4180ffb6d8c1006043b04dd3aaa89db93f36cda8b7fbdd8974afcc9d58ae2b92`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -201,4 +201,5 @@
 - **桌宠停止生成与焦点恢复**：`PetWindow.Stop_Click` 同样设置 `_focusComposerOnIdle`，在 `UpdateUi` 检测到 `_busy=false` 且展开时聚焦输入框；`Collapse` 与新建对话清除标记。用延迟放大的模拟服务（`slow_mock18.py`）实测：展开桌宠发送「桌宠停止验证」后停止按钮可用、发送与输入框禁用；点击停止后输入框恢复启用且 `HasKeyboardFocus=True`，发送恢复，停止按钮隐藏，界面出现「已停止生成」；库中新助手消息 `Status=Interrupted`。
 - **提示栏与空状态实时区域**：为 17 个 `InfoBar`（桌宠、浏览器、日常/工作提示栏、首页无模型提示、记录/待办/笔记状态栏，以及模型、搜索、MCP、模板、斜杠、文件/技能/遥测、工具权限、桌宠启动设置栏）与笔记空状态 `EmptyText` 设置 `AutomationProperties.LiveSetting="Polite"`，使保存、错误、无模型或无笔记等提示成为礼貌实时区域。修改后 Debug 构建通过；用 UIA `TogglePattern` 切到笔记标签（空笔记数据）确认空状态文本「还没有笔记。点「新建笔记」，或让助手从记录里整理。」可见（`IsOffscreen=False`）。托管 UIAutomationClient 对属性 30135 返回「不支持的属性」，无法读取 `LiveSetting` 值，故屏幕阅读器端到端播报未实测，列入「尚未验证」。
 - **关闭窗口到托盘前自动保存笔记草稿**：`App.OnMainWindowClosing` 在持久化窗口位置后触发静态事件 `MainWindowClosing`；`NotesView` 加载时订阅、卸载时退订，收到事件即调用 `AutoSaveDraft`。实测用 UIA 切到笔记页并选择「Mochi 使用心得」，向正文追加 `EXIT-SAVE-999` 后停留本页：发送 `WM_CLOSE` 前测试库中带标记笔记 0 条；发送 `WM_CLOSE` 后应用进程仍存活（窗口隐藏到托盘），库中带标记笔记变为 1 条，为「Mochi 使用心得」，`ContentMd` 长度 50 且包含 `EXIT-SAVE-999`。
+- **首页最近会话实时刷新**：`HomeView` 加载时订阅 `SessionEventBus`，遇到 `SessionChangedEvent`、`SessionDeletedEvent`、`SessionResetEvent` 在 UI 线程刷新，卸载时退订。实测 `lastPage=home` 且桌宠可见：初始最近会话 3 条「整理今天的记录 | 桌宠对话 | 检查示例项目结构」；通过 UIA 在桌宠展开后点击「新对话」，首页无需切换页面即变为 4 条「新对话 | 整理今天的记录 | 桌宠对话 | 检查示例项目结构」。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

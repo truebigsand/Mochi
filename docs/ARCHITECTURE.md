@@ -96,7 +96,7 @@
 
 ### 会话级同步
 
-`SessionEventBus` 发布 `SessionChangedEvent`、`MessageUpsertedEvent`、`SessionDeletedEvent`、`SessionResetEvent`、`HarnessStateChangedEvent`。主窗口的 Daily/Work 视图与 PetWindow 都订阅事件，并在自己的 UI 线程 `DispatcherQueue.TryEnqueue` 处理；因此同一会话在桌宠和主窗口同时打开时，流式文本、审批、卡片和完成状态会同时更新。写入由会话锁串行化，一端在运行时另一端的发送按钮会被禁用。
+`SessionEventBus` 发布 `SessionChangedEvent`、`MessageUpsertedEvent`、`SessionDeletedEvent`、`SessionResetEvent`、`HarnessStateChangedEvent`。`HomeView` 加载时订阅事件总线，收到 `SessionChangedEvent`、`SessionDeletedEvent` 或 `SessionResetEvent` 后在 UI 线程刷新最近会话，卸载时退订。主窗口的 Daily/Work 视图与 PetWindow 都订阅事件，并在自己的 UI 线程 `DispatcherQueue.TryEnqueue` 处理；因此同一会话在桌宠和主窗口同时打开时，流式文本、审批、卡片和完成状态会同时更新。写入由会话锁串行化，一端在运行时另一端的发送按钮会被禁用。
 
 ## 系统集成（App）
 

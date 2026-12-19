@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Services;
 using Mochi.Core;
+using Mochi.Core.Agent;
 using Mochi.Core.Data;
 
 namespace Mochi.App.Views;
@@ -12,6 +13,7 @@ public sealed partial class HomeView : UserControl
     private readonly Action<string?> _onDaily;
     private readonly Action<string?> _onWork;
     private readonly Action _onSettings;
+    private bool _subscribed;
 
     public HomeView(AppServices services, Action<string?> onDaily, Action<string?> onWork, Action onSettings)
     {
@@ -20,7 +22,36 @@ public sealed partial class HomeView : UserControl
         _onWork = onWork;
         _onSettings = onSettings;
         InitializeComponent();
-        Loaded += (_, _) => Load();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_subscribed)
+        {
+            _services.Events.Published += OnSessionEvent;
+            _subscribed = true;
+        }
+
+        Load();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_subscribed)
+        {
+            _services.Events.Published -= OnSessionEvent;
+            _subscribed = false;
+        }
+    }
+
+    private void OnSessionEvent(SessionEvent sessionEvent)
+    {
+        if (sessionEvent is SessionChangedEvent or SessionDeletedEvent or SessionResetEvent)
+        {
+            DispatcherQueue.TryEnqueue(Load);
+        }
     }
 
     private void Load()
