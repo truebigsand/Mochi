@@ -828,6 +828,11 @@ public sealed partial class DailyView : UserControl
     private void NewSession_Click(object sender, RoutedEventArgs e)
     {
         var session = _services.Sessions.CreateSession("新对话", SessionOrigin.Daily);
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
         RefreshSessionList();
         SelectSession(session.Id);
         InputBox.Focus(FocusState.Programmatic);

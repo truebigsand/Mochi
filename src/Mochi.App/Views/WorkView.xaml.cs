@@ -1057,6 +1057,11 @@ public sealed partial class WorkView : UserControl
             DailySessionsToggle.IsChecked = false;
         }
 
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
         RefreshSessionList();
         SelectSession(session.Id);
         InputBox.Focus(FocusState.Programmatic);
