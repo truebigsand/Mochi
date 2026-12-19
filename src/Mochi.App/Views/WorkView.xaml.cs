@@ -744,6 +744,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -785,6 +786,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -830,6 +832,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -1117,6 +1120,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -1149,6 +1153,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -1227,6 +1232,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -1272,6 +1278,7 @@ public sealed partial class WorkView : UserControl
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;

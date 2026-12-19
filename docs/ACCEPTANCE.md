@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,480,345 字节，`SHA256 ae7568c40849b15f8d7c58ccbc7359b3073d1726363c9cbbb874fb4837201937`
-- `Mochi.msix`：108,003,136 字节，`SHA256 c422ad175d6788b8676a180f9b064f9ea1f9e8ec51b4143c19178b0a6d685502`
+- `Mochi-win-x64.zip`：122,481,636 字节，`SHA256 30e0e76c8901945c67f3f543e98cb28e35b9c3f71d04c653c22d3a340aba132a`
+- `Mochi.msix`：108,004,259 字节，`SHA256 17b90ca02a0e41944925650879fd1637c5387b957da2d362068b7bb723310a63`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -168,4 +168,5 @@
 - **首次启动空状态**：使用空数据目录启动时，首页模型配置提示条、hero 内容、两张模式卡片与页脚都落在同一个 940 逻辑像素宽的居中列内，提示条与卡片左右边缘对齐；最近会话显示自动创建的桌宠对话，无溢出或裁切。
 - **窗口尺寸与窄宽布局**：主窗口默认尺寸 1240×800，最小 1220×680。`SetWindowPos(900×560)` 与 UIA `TransformPattern.Resize(900,600)` 均被夹取到 1220×680；工作模式在 1220×680 下标题「检查示例项目结构」与副标题完整显示，不再出现 1100×640 时标题被截成「检…」的情况；空数据首次启动在 1240×800 下提示条、卡片与页脚仍同宽对齐。截图见 `work-min.png` 与更新的 `first-run.png`。
 - **下拉框与单选按钮焦点**：`ComboBoxBackgroundBorderBrushFocused` 覆盖为品牌粉（深 #F2A9BB、浅 #C54A6E），ComboBox 与 RadioButton 的焦点描边也套用品牌色；UIA 聚焦日常页模型下拉框后实拍可见粉色圆角边框，下拉内容保持可读；单选按钮 checked 资源已在已答提问卡的禁用态截图中不再呈系统蓝。
+- **内容对话框主题**：新增 `DialogSurfaceBrush`（深 #242730、浅 #FFFFFF）与隐式 `ContentDialog` 样式（1px 品牌描边、16px 圆角），22 处 `ContentDialog` 统一经 `DialogTheme.Apply` 在打开后套用按钮与焦点资源。实测笔记删除确认（`DefaultButton=Close`）的默认「取消」按钮、记录「＋ 记一条」新建对话框（`DefaultButton=Primary`）的默认「保存」按钮均为品牌粉（背景像素 #F2A9BB），另一按钮为中性圆角；对话框中聚焦的多行文本框显示品牌粉圆角边框（`标签（可选）` 未聚焦保持中性），连续两次复测填充色一致。此前默认按钮由 WinUI 模板硬编码的 `AccentButtonStyle` 渲染为系统亮蓝，弹层内文本框焦点也回退系统蓝。截图见 `delete-dialog.png`、`records-dialog.png`。
 - **尚未验证**：右键菜单展开、拖放、触摸/触控笔输入、真实系统窗口贴靠与最大化双击、浅色主题整体截图；这些项仍列在第三节，需要交互式桌面或对应环境。

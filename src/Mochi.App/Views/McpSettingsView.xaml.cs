@@ -215,6 +215,7 @@ public sealed partial class McpSettingsView : UserControl
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;
@@ -247,6 +248,7 @@ public sealed partial class McpSettingsView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
+        DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
             return;

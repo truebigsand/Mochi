@@ -13,7 +13,7 @@
 - **桌宠**：圆形麻薯桌宠常驻桌面，单击展开对话，双击打开日常主界面；支持托盘、全局快捷键、开机自启、拖放文本/文件记碎片、与主窗口实时同步。
 - **模型**：OpenAI 兼容端点（DeepSeek、通义千问、Kimi、智谱、OpenRouter、Ollama 兼容端点等）、Azure OpenAI、Anthropic、Gemini 与 Ollama 原生接入；支持常用预设与测试连接。
 - **交互**：`show_card` 卡片（单选、多选、确认）、审批（允许一次 / 本会话 / 始终 / 拒绝）、停止、撤销、重新生成、从消息分叉、会话导出 Markdown。
-- **界面**：跟随系统明暗的 Mica 背景与无边框标题栏；顶部 AppBar 集成首页、日常/工作双状态开关与设置，系统窗口按钮与 AppBar 等高对齐。
+- **界面**：跟随系统明暗的 Mica 背景与无边框标题栏；顶部 AppBar 集成首页、日常/工作双状态开关与设置，系统窗口按钮与 AppBar 等高对齐；内容对话框、输入框与按钮统一品牌粉与圆角，焦点描边与默认按钮不再使用系统蓝。
 - **数据**：SQLite 本地存储、附件目录、笔记与碎片、待办、模板、斜杠命令、MCP 配置；API Key 使用 Windows DPAPI 当前用户加密。
 
 发布包见 [GitHub Releases](https://github.com/truebigsand/Mochi/releases)。

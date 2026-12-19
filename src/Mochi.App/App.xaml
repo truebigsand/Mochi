@@ -64,6 +64,7 @@
                     <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C54A6E" />
                     <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#C54A6E" />
+                    <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -124,6 +125,7 @@
             <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F2A9BB" />
             <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#F2A9BB" />
+            <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F2242730" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />
@@ -567,6 +569,24 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <Style x:Key="MochiSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
+            </Style>
+
+            <Style TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
+                <Setter Property="Background" Value="{ThemeResource DialogSurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="PrimaryButtonStyle" Value="{StaticResource MochiSecondaryButtonStyle}" />
+                <Setter Property="SecondaryButtonStyle" Value="{StaticResource MochiSecondaryButtonStyle}" />
+                <Setter Property="CloseButtonStyle" Value="{StaticResource MochiSecondaryButtonStyle}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>
