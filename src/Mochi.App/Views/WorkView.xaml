@@ -135,7 +135,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="描述任务或提问…（Enter 发送，Ctrl+Enter 换行；/ 指令，@ 引用）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" Paste="InputBox_Paste" BorderThickness="0" Background="Transparent">
+                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="描述任务或提问…（Enter 发送，Ctrl+Enter 换行）" ToolTipService.ToolTip="Enter 发送，Ctrl+Enter 换行；/ 指令，@ 引用" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="34" Padding="4,6" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" Paste="InputBox_Paste" BorderThickness="0" Background="Transparent">
                             <TextBox.Resources>
                                 <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                                 <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
