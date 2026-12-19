@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core tests
+        run: dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Release
+      - name: Package
+        shell: pwsh
+        env:
+          MOCHI_PFX_BASE64: ${{ secrets.MOCHI_PFX_BASE64 }}
+          MOCHI_PFX_PASSWORD: ${{ secrets.MOCHI_PFX_PASSWORD }}
+        run: |
+          if ($env:MOCHI_PFX_BASE64 -and $env:MOCHI_PFX_PASSWORD) {
+            $pfxPath = Join-Path $env:RUNNER_TEMP 'mochi-signing.pfx'
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:MOCHI_PFX_BASE64))
+            & ./scripts/package.ps1 -CertificatePath $pfxPath -CertificatePassword $env:MOCHI_PFX_PASSWORD
+          }
+          else {
+            Write-Host 'Signing secrets are not configured; building an unsigned MSIX. Use the portable zip or sign the MSIX locally.'
+            & ./scripts/package.ps1 -Unsigned
+          }
+          if ($LASTEXITCODE -ne 0) { throw "package.ps1 failed ($LASTEXITCODE)" }
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item scripts/out/Mochi-win-x64.zip, scripts/out/Mochi.msix, scripts/out/SHA256SUMS.txt release-assets/
+          if (Test-Path scripts/out/Mochi-Dev.cer) { Copy-Item scripts/out/Mochi-Dev.cer release-assets/ }
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mochi-${{ github.ref_name }}
+          path: release-assets/
+          if-no-files-found: error
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $files = @(Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
+          $notes = @'
+          Mochi 发布包
+
+          - 绿色版：解压 Mochi-win-x64.zip 后运行 Mochi.exe（Windows 11 x64，自包含 .NET 与 Windows App SDK 运行时）。
+          - MSIX：单项目打包产物。若发布中附带 Mochi-Dev.cer，请先以管理员 PowerShell 将证书导入 Cert:\LocalMachine\TrustedPeople，再运行 Add-AppxPackage .\Mochi.msix；若未附带证书，则该 MSIX 未签名，请使用绿色版或按 README 在本地用 scripts/package.ps1 签名后安装。
+          - 校验与安装细节见仓库 README 与 docs/ACCEPTANCE.md。
+          '@
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          }
+          else {
+            gh release create $tag @files --title "Mochi $tag" --notes $notes --verify-tag
+          }

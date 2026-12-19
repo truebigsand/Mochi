@@ -1,0 +1,152 @@
+# Mochi 验收记录
+
+> 记录时间：2026-12-19（Asia/Shanghai）  
+> 环境：Windows 11 10.0.26300 x64、.NET SDK 10.0.301、Visual Studio Enterprise 2026 18.7、Windows App SDK 2.7.2。  
+> 说明：本次回归在自动化会话中完成，没有真实第三方模型/搜索/追踪服务的凭据；使用本机模拟 OpenAI SSE 服务、模拟 MCP stdio 服务、脚本化 `IChatClient` 与 UI Automation（UIA）操作 WinUI 界面。未打勾的项目在文末给出复验步骤，并不等同于功能缺失。
+
+## 一、构建与打包
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| Core 测试 | 通过 49 / 49 | 本地以 `dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Debug` 运行；CI 工作流使用 Release 配置，结果由 GitHub Actions 记录 |
+| App Debug 构建 | 成功，0 警告 0 错误 | `dotnet build src/Mochi.App/Mochi.App.csproj -c Debug -p:Platform=x64 -p:WindowsPackageType=None -p:EnableMsixTooling=false` |
+| App Release 无打包构建 | 成功，0 错误 | `scripts/package.ps1` 内部执行 |
+| 绿色版 | 产出并可运行 | `scripts/out/Mochi-win-x64.zip`；解压到 `_scratch\zip-test` 后启动，窗口 `Mochi` 与 `Mochi 麻薯` 出现 |
+| MSIX | 已产出并签名 | `scripts/out/Mochi.msix`，`signtool` 返回 Successfully signed；证书 `CN=truebigsand`，Thumbprint `316834B9832307D7D831A62A92BEBC44EA473A93` |
+| MSIX 安装 | 未完成 | `Add-AppxPackage` 返回 `0x80073CF0` / `0x800B0109`：根证书必须受信任；当前用户不是管理员，无法写入 `Cert:\LocalMachine\TrustedPeople/Root`（`LocalMachine` 存储 Open 报「拒绝访问」），CurrentUser 信任不被部署服务接受 |
+| GitHub Actions CI | 待首次运行确认 | 工作流已加入 `.github/workflows/ci.yml`；本次提交后由 GitHub 运行 |
+| GitHub Actions Release | 未运行 | 需要推送 `v*` tag；工作流已加入 `.github/workflows/release.yml`，无 Secrets 时产出未签名 MSIX |
+
+构建产物校验（本机打包）：
+
+- `Mochi-win-x64.zip`：108,639,156 字节，`SHA256 9df12abc3884c7a17facda85613edfe120798408a9d109f47d80610f3a9c2de6`
+- `Mochi.msix`：107,719,770 字节，`SHA256 be9434a180c60449c93b37bc67bbb474d9e98b988314424edb13e1b4f00376a7`
+- `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
+
+产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
+
+## 二、阶段验收
+
+### 阶段 0 — 仓库与工具链
+
+- [x] 解决方案包含 Core、App、测试三个项目；最小 WinUI 应用可启动（Debug/Release 均验证过窗口出现）。
+- [x] 单项目 MSIX 与 WindowsPackageType=None 两种构建路径可用；绿色版 zip 产出并可运行。
+- [x] `.gitignore`、`LICENSE`、`docs/PLAN.md`、README 与打包脚本就位。
+- [ ] MSIX 安装（受证书信任/管理员权限限制，见上表）。
+
+### 阶段 1 — Core 基础与 Agent 运行
+
+- [x] SQLite 迁移与各 Store、DPAPI 保护、审批日志、工具策略、路径策略、设置存储。
+- [x] `ChatRunner` 流式文本、工具调用与结果、四类审批决策、拒绝、取消、失败回滚、快照保存与恢复、审批暂停后重启恢复。
+- [x] `AgentFactory` 的 Harness 组合、Todo/Mode provider、后台代理、技能来源、hosted search 开关、OTel 开关测试/构建。
+- [x] 相应的 xUnit 测试（详见 `tests/Mochi.Core.Tests`）通过。
+
+### 阶段 2 — 日常模式主界面
+
+- [x] 首页三种入口（首页/日常/工作），首次启动与上次页面恢复；`lastPage` 实测。
+- [x] 日常布局：会话列表、搜索、会话重命名/删除、新建对话；UIA 实测。
+- [x] 流式文本、Markdown 渲染、工具轨迹折叠、审批条及四种决策、停止、错误提示、模型切换；通过本地模拟服务与 UIA 实测（审批、停止与完成状态均验证）。
+- [x] 会话级自动标题、每个会话的模型记忆。
+- [x] 主窗口关闭进托盘、桌宠常驻、托盘退出；UIA/Win32 实测。
+
+### 阶段 3 — Mochi 数据闭环
+
+- [x] 记录（碎片）新增、编辑、删除、标签、来源显示、搜索；UIA 实测（演示数据截图见 `docs/images/records.png`）。
+- [x] 笔记、待办的增删改查、标签筛选、导出 Markdown、完成/取消完成；阶段 3 走查通过，相关 Core 测试通过。
+- [x] 剪贴板新增：实现并验证了环境限制下的错误提示；本会话环境 Win32 `OpenClipboard` 被拒绝，未能做真实剪贴板成功路径。
+- [x] 斜杠命令菜单与设置页管理；`@` 引用（会话、笔记、待办、碎片、工作区文件）；附件选择器与文本附件内容发送。
+- [x] 日常模式里的文件读写与 Shell 工具（与工具权限联动）。
+
+### 阶段 4 — 工作模式
+
+- [x] 工作区自动绑定、添加/重命名/移除、工作会话与日常/桌宠会话互通；UIA 实测。
+- [x] 文件目录树、文本/图片预览、在资源管理器打开、`read_file` 根内自动放行、根外读取弹出审批。
+- [x] 「始终允许」读取后白名单生效，后续根外读取不再询问；UIA 实测。
+- [x] `write_file`、`run_shell`、`git_status`、`git_commit` 审批后执行与工具轨迹；UIA 实测（本地 Git 仓库）。
+- [x] Harness 待办、计划/执行模式指示与状态刷新；UIA 实测（`ModeBadge` 与 `TodoSummary`）。
+- [x] 文件面板与 WebView2 浏览器面板；浏览器通过模拟页面 GET 验证了 CoreWebView2 初始化与导航。
+- [ ] `web_fetch` 的真实成功抓取与符号链接越界：仅有代码/参数校验和 `file://` 拒绝测试；本次未做真实 HTTP 成功回归与 symlink 测试。
+- [x] 不做终端面板（符合范围）。
+
+### 阶段 5 — 扩展能力
+
+- [x] 设置页：五种模型类型、预设、测试连接、HostedSearch 开关（表单与关联字段）。OpenAI 兼容用本地模拟服务测试连接成功；其余四种只验证构造与 UI 保存。
+- [x] 搜索配置页与 `web_search` 工具的启用/隐藏（按模式与 Enabled）；Unit 测试通过。真实 Tavily/Brave/Serper 调用未验证。
+- [x] MCP stdio：通过模拟 MCP 服务器验证 `initialize` / `tools/list` / `tools/call`；工具名 `mcp__mcp-mock__echo` 进入请求；首次调用弹审批，允许一次后返回 `ECHO: MCP-OK`；退出时子进程清理。
+- [x] MCP 设置页 JSON 导入、服务器保存、刷新连接；UIA 实测。HTTP 传输未做端到端验证。
+- [x] Agent Skills：工作模式下发现 `SKILL.md` 并通过 `load_skill` 加载（审批条 → 工具结果含技能正文标记）；日常模式不出现技能工具。
+- [x] 后台子代理：默认模板「资料调研」作为后台任务启动，经过等待与取回结果，父回合得到回传并显示在工具轨迹；UIA 与模拟服务日志验证。
+- [x] OTel 代码与开关；未用真实 OTLP collector 验证导出。
+
+### 阶段 6 — 桌宠与轻量模式
+
+- [x] `PetWindow` 无边框、置顶（可在设置里切换并用扩展样式验证）、WS_EX_TOOLWINDOW、不进入任务栏/Alt-Tab；`SetWindowRgn` 区域设置（折叠椭圆/展开圆角矩形；Win32 查询区域类型为 3）。
+- [x] 启动即显示桌宠（设置 `petVisible=true`）、隐藏后重开恢复隐藏、托盘与热键可重新显示；UIA + 设置 + Win32 实测。
+- [x] 单击展开、双击打开日常主界面（用 UIA 连续触发两次按钮的 Click 验证同一处理路径）、头部按钮收起、展开/折叠窗口尺寸与区域切换；UIA 实测。
+- [x] 展开后流式对话、隐藏工具轨迹、紧凑审批条（四种决策按钮可见并可用）、停止后恢复、新对话创建 `Origin=Pet` 的会话、在主窗口打开并选中当前会话；UIA 实测。
+- [x] 主窗口与桌宠同一会话实时同步（主窗口发消息，桌宠立即出现相同消息与回答）；主窗口新建会话后桌宠侧列表可见；UIA 实测。
+- [x] 会话级互斥：`ChatRunner` 用会话锁阻止并发发送；界面禁用另一侧发送按钮。Core 测试覆盖锁冲突。
+- [x] 托盘菜单切换桌宠显隐、打开日常、打开工作、设置、退出；通过 UIA 驱动原生托盘菜单逐项验证。
+- [x] 全局快捷键：启动读取设置并注册；设置页修改修饰键/字母后实时重新注册、旧热键释放、占用失败回滚；通过 UIA 修改 + Win32 `RegisterHotKey` 冲突检测验证。默认 Ctrl+Alt+M 在本测试机上被其他程序占用，故用 Q 等替代键验证了成功路径，设置页会显示未注册状态。
+- [x] 单实例：启动第二个进程后它退出，已有实例显示主窗口；UIA 实测。
+- [x] 关闭主窗口隐藏（进程与桌宠继续）、关闭桌宠只隐藏（Alt+F4/WM_CLOSE 拦截）、托盘退出后进程与 MCP 子进程均结束；实测。
+- [x] 开机自启：设置页勾选后 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Mochi` 写入带引号的 exe 路径，取消后删除；实测（未重启系统）。
+- [x] 发送键设置可写入/读取（enter / ctrlenter 两种），Daily/Work/Pet 的按键处理共用该设置；本次未用真实键盘验证按键行为。
+- [x] 桌宠位置在启动时恢复（在数据库中设置 `petX/petY` 后启动窗口位于该位置）；拖动后的位置回写因鼠标注入限制未自动验证。
+- [x] 截图：`docs/images/pet.png`、`docs/images/pet-collapsed.png`。
+- [ ] 真实鼠标拖拽移动并记忆位置、桌宠左键单击/双击/拖动阈值、右键菜单、拖放文本/文件到桌宠、动画视觉逐项检查：需要真实交互式桌面；本环境注入的真实/消息鼠标未被 WinUI 接受，故留作手动复验（步骤见第三节）。
+
+### 阶段 7 — 进阶交互
+
+- [x] `show_card` 工具：题目规范化、单选题/多选题/确认题；卡片在消息中展示、作答后作为工具结果回传模型、最终回答继续；卡片答案块与工具结果同时落库。Core 测试 + UIA 实测（主窗口与桌宠各做了一张卡片）。
+- [ ] 必答校验与提交失败后的重试交互：代码已实现（未回答必答题时阻止提交；提交失败恢复按钮），本次自动化只验证了完整作答的成功路径。
+- [x] 撤销：删除该用户消息及之后的消息/turns，恢复之前快照，文本放回输入框；Core 测试与 UIA 实测，随后继续对话使用恢复后的快照。
+- [x] 重新生成：按用户消息重新截断并恢复快照，保留引用与附件，重新调用同一轮；Core 测试确认消息/快照一致；UIA 实测了消息操作菜单与确认对话框，模拟服务日志确认重新请求。
+- [x] 分叉：从用户消息与已完成助手消息创建新会话，复制消息、turns、快照；Core 测试与 UIA 实测（新会话标题带「· 分支」，消息数与 turns 数正确）。
+- [x] 用户消息上的「回到这里（撤销）/重新生成这一轮/从这里分叉」菜单与确认框；助手消息的「重新生成这一轮/从这里分叉」菜单只在消息 Complete 时构建并通过编译，本次未单独用 UIA 操作助手消息菜单。
+- [x] 会话导出 Markdown：Core 导出器测试；UIA 实测保存对话框并确认文件内容包含标题、来源与消息正文。
+- [x] 设置页收尾：模型配置（含测试连接、预设）、工具权限、搜索、MCP、模板、斜杠、文件技能遥测、桌宠快捷键启动、数据；UIA 验证各页可加载并操作主要控件。
+- [x] 数据备份：设置页「备份数据库」通过保存对话框导出，生成文件可被 SQLite 打开（会话/消息计数与原库一致）。
+- [x] 主窗口位置/大小跨启动恢复（DB 写入 900×600@(200,150)，启动后窗口匹配）；关闭主窗口时保存位置。
+
+### 阶段 8 — 打包、CI、文档与终验
+
+- [x] `scripts/package.ps1` 产出 `Mochi-win-x64.zip` 与 `Mochi.msix`，支持证书/签名/未签名/校验文件；绿色版解压可运行。
+- [x] `scripts/release.ps1`、开发证书说明、`.github/workflows/ci.yml`、`.github/workflows/release.yml` 已编写。
+- [x] README（中文、安装、使用、权限边界、构建、打包、已知限制）、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、截图 `docs/images/*.png`。
+- [ ] GitHub Actions 实际运行结果（等待推送后确认；若无 WinUI 组件导致构建失败，将在 CI 日志与 README 中记录本地产物说明）。
+- [ ] Release 工作流的 tag 构建与附件上传（未触发 tag）。
+- [ ] 新机器按 README 安装验证（仅在本机验证了绿色版；MSIX 安装受当前用户权限限制）。
+
+## 三、待手动/真实凭据复验清单
+
+### 1. 桌宠交互（真实桌面会话）
+
+1. 启动 Mochi，确认右下角出现圆形麻薯；按住拖动后关闭并重开应用，位置应保持。
+2. 单击桌宠应展开圆角对话框；单击头部小麻薯应收起；双击桌宠应打开日常主界面并进入该轻量会话；拖动距离小于阈值时应仍视为单击。
+3. 右键桌宠，逐项验证：打开日常主界面、打开工作模式、新建对话、置顶/取消置顶、设置、隐藏桌宠、退出。
+4. 在记事本里选中一段文字拖到桌宠上，确认弹出「已记下 1 条碎片」提示，并且记录视图出现一条来源为「拖放」的碎片。
+5. 从资源管理器拖一个文件到桌宠，确认碎片中出现「文件：名称」，并且 `<数据目录>\attachments\<当前桌宠会话>\` 下出现对应附件文件。
+6. 观察待机呼吸与眨眼、思考、完成、待审批、出错五种状态动画。
+7. 用真实键盘验证发送键设置：默认 Enter 发送、Ctrl+Enter 换行；切换到 Ctrl+Enter 发送后行为相反。
+
+### 2. 真实模型、搜索与遥测
+
+1. 在设置 → 模型配置中分别添加 Azure OpenAI、Anthropic、Gemini、Ollama（本地 Ollama 服务）并点击「测试连接」；每种提供方至少真实完成一轮带工具调用的对话。
+2. 在设置 → 联网搜索里用真实 Tavily/Brave/Serper Key 点击「测试搜索」，在工作模式确认 `web_search` 出现在工具列表并返回真实结果。
+3. 在某个模型配置中开启「服务端联网搜索」，确认仅工作模式启用且提供方支持时生效。
+4. 在设置 → 文件、技能与遥测中开启 OTel，配置本地 OTLP collector 端点，重启后检查工作模式回合产生 span。
+5. 配置一个 Streamable HTTP MCP 服务器，刷新连接并调用其工具，确认审批与结果回传。
+6. 使用真实模型端点重复「日常模式文件读写 — Shell — Git」流程与审批/白名单检查。
+
+### 3. MSIX 与 CI
+
+1. 以管理员 PowerShell 执行：`Import-Certificate -FilePath .\Mochi-Dev.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`，再执行 `Add-AppxPackage .\Mochi.msix`；从开始菜单启动 Mochi，检查日常/工作/桌宠可用后卸载。
+2. 推送 `main` 后查看 GitHub Actions 的 CI 结果；若 `windows-latest` 缺少 WinUI 组件，按 PLAN 第 8 节与 README 记录并使用本地产物。
+3. 推送 `v*` tag 验证 Release：没有 Secrets 时检查未签名 MSIX 与说明；配置 `MOCHI_PFX_BASE64`/`MOCHI_PFX_PASSWORD` 后检查已签名 MSIX 与 `Mochi-Dev.cer` 附件。
+
+## 四、证据索引
+
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）。
+- Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
+- 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。

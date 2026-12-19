@@ -1,0 +1,172 @@
+# Mochi 架构说明
+
+本文说明当前实现的结构与数据流，面向需要继续维护或扩展 Mochi 的开发者。行为与使用说明见 [README](../README.md)，阶段计划与验收范围见 [PLAN.md](PLAN.md) 与 [ACCEPTANCE.md](ACCEPTANCE.md)。
+
+## 工程结构
+
+| 项目 | 目标框架 | 职责 |
+| --- | --- | --- |
+| `src/Mochi.Core` | `net10.0-windows` | SQLite、设置、Provider 适配器、Agent 组合、工具、审批、卡片、会话运行时、会话导出、MCP、搜索、遥测；不引用 WinUI |
+| `src/Mochi.App` | `net10.0-windows10.0.26100.0`，x64 | WinUI 3 应用：主窗口（首页/日常/工作/设置）、桌宠窗口、托盘与全局热键、文件与浏览器面板、Markdown 与消息视图、卡片与审批控件、系统集成 |
+| `tests/Mochi.Core.Tests` | `net10.0-windows` | xUnit；用脚本化 `IChatClient` 与临时 SQLite 验证 Core |
+| `scripts/package.ps1` | PowerShell 7 | 生成绿色版 zip 与 MSIX；签名与校验文件 |
+| `scripts/release.ps1` | PowerShell 7 | 带版本标记包装打包 |
+| `.github/workflows` | GitHub Actions | CI 构建/测试与 tag 触发的 Release |
+
+依赖保持在：Windows App SDK 2.7.2、Microsoft Agent Framework 1.29、Microsoft.Extensions.AI 11.1、Microsoft.Data.Sqlite、Markdig、WebView2、Microsoft Agent Framework Anthropic 适配器、Azure.AI.OpenAI、Google.GenAI、OllamaSharp、ModelContextProtocol、OpenTelemetry 与 xUnit。没有 MVVM 框架、DI 容器或额外抽象层。
+
+## 应用启动与生命周期
+
+入口是 `App.xaml.cs` 的 `OnLaunched`：
+
+1. 用命名 Mutex（`Local\Mochi.SingleInstance`）判断是否已有实例；第二个实例设置命名事件后退出，第一个实例通过后台等待线程把主窗口重新显示出来。
+2. `AppServices` 初始化数据目录、SQLite（`MochiDb.Initialize`，执行幂等 DDL）、存储与服务；启动时调用 `Sessions.RecoverStreamingMessages()` 把上次异常中断的 Streaming 消息标记为 Interrupted。
+3. 创建主窗口并显示初始页面（`lastPage`：home / daily / work）。
+4. 创建 `PetWindow`，如果设置里 `petVisible` 为真则显示；创建 `TrayHost`（隐藏的消息窗口 + `Shell_NotifyIcon` + `RegisterHotKey`）。
+5. 主窗口 `AppWindow.Closing` 被拦截：未在退出时取消关闭并隐藏窗口，同时保存位置与大小；桌宠窗口的关闭同样被拦截并改为隐藏。
+6. 托盘「退出」调用 `ExitApplication`：释放 MCP 子进程（`McpManager.DisposeAsync` 最多等 2 秒）、释放遥测、移除托盘图标、关闭两个窗口、释放事件/互斥量后退出进程。
+
+`AppServices` 是整个 App 的单例服务容器，包含：`Sessions`、`Approvals`、`Settings`、`Providers`、`Workspaces`、`Data`、`SlashCommands`、`Templates`、`McpServers`、`Mcp`、`Attachments`、`Clipboard`、`PolicyStore`/`ToolPolicies`、`Events`、`Telemetry` 与 `Runner`（`ChatRunner`）。
+
+主窗口通过 `ShowHome`、`ShowDaily`、`ShowWork`、`ShowSettings` 替换 `RootHost` 内容；`DailyView`、`WorkView` 与 `SettingsView` 都是 UserControl。
+
+## 存储
+
+`MochiDb` 使用 SQLite WAL 与幂等建表，数据库位于 `<数据目录>\mochi.db`。主要表：
+
+- `sessions`（Id、Title、Origin、WorkspaceId、时间戳、LastModelProfileId、Pinned、CurrentSnapshotJson）
+- `messages`（Id、SessionId、Seq、Role、BlocksJson、Status、ModelProfileId、MetaJson）
+- `turns`（Id、SessionId、UserMessageSeq、CompletedAt、SnapshotJson）
+- `approvals`（审批日志；RequestId、ToolName、ArgsJson、RequestJson、Decision/Scope、Mode 等）
+- `fragments`、`notes`、`todos`
+- `agent_templates`、`slash_commands`、`provider_profiles`、`tool_policies`、`mcp_servers`、`settings`、`workspaces`、`subagent_tasks`（建表但当前未作为界面数据源）
+
+`settings` 是键值表，保存默认模型、工作区选择、默认工作目录、白名单、搜索配置（DPAPI 加密的 Key）、技能目录、桌宠状态与位置、快捷键、发送键、窗口位置、主窗口上次页面等。`ProviderStore` 与 `McpServerStore` 对 API Key、MCP 请求头/环境变量使用 `SecretProtector`（DPAPI CurrentUser）。
+
+附件文件位于 `<数据目录>\attachments\<会话 ID>\<附件 ID><扩展名>`；技能位于 `<数据目录>\skills\<技能名>\SKILL.md`。Fork 时会把被复制消息引用到的附件文件复制到新会话目录。
+
+## Agent 构建与会话运行
+
+`ChatRunner` 负责一轮会话的完整生命周期：
+
+1. 获取会话级 `SemaphoreSlim`；如果已有回合在运行则抛出「该会话正在运行」。同一锁也被审批、撤销、分叉、重新生成等入口使用，保证主窗口与桌宠不会同时推进同一会话。
+2. 若会话有待审批操作则拒绝开启新回合。
+3. 解析模型配置（会话上次模型 → 默认模型），插入用户消息与 Streaming 状态的助手消息，自动标题（仅标题为「新对话」时）。
+4. `BuildAgentAsync` 组装 `AgentBuildContext`：工作区根/默认工作根、`PathPolicy`、`TodoProvider`/`AgentModeProvider`、MCP 工具与自动允许列表、后台子代理模板、技能目录、自建搜索服务、`RequestCard` 委托与 `PathPolicy` 白名单。
+5. `AgentFactory.Create` 调用 `ProviderFactory.CreateChatClient` 得到 `IChatClient`，再由 `AsHarnessAgent` 组合 `HarnessAgentOptions`：工具（带审批包装）、自定义上下文提供者、Skills、HostedWebSearch、OTel、序列化、最大迭代次数等。
+6. 加载或反序列化 `AgentSession` 快照，再调用 `RunStreamingAsync` 消费 `AgentResponseUpdate`。
+
+`AgentFactory` 的关键配置：
+
+- 工作模式启用自定义 `TodoProvider` 与 `AgentModeProvider`，并关闭框架默认的同类提供者，避免重复；通过 `AIContextProviders` 注入，同时可加入 `BackgroundAgentsProvider`（按子代理模板）。
+- 工作模式且存在技能目录时启用 `AgentFileSkillsSource`；否则关闭 Agent Skills Provider。
+- 仅工作模式且模型配置开启 `HostedSearch` 时启用 HostedWebSearch；仅工作模式启用 OTel。
+- 工具审批通过 `ToolApprovalAgentOptions.AutoApprovalRules` 与 `ShouldAutoApprove` 判断：策略为 Allow，且路径敏感工具的所有路径都在允许根内；否则工具被 `ApprovalRequiredAIFunction` 包装，由框架产生 `ToolApprovalRequestContent`。
+- 工具默认策略在 `ToolCatalog`；`ToolFactory.Build` 按模式过滤、按 Deny 跳过、按 Ask 包装；MCP 工具在 `ToolFactory` 里按策略或服务器自动允许列表包装；第 5 阶段加入的 `show_card` 属于只读自动工具。
+
+`ChatRunner.ProcessUpdate` 把更新归并成 `MessageBlock`：文本增量（节流发布）、`tool_call`、`tool_result`、`approval_request`、`error`；每次变化写入数据库并通过 `SessionEventBus` 发布 `MessageUpsertedEvent`。回合结束（无待审批）时序列化 `AgentSession`，更新 `messages`、`turns`、`sessions.CurrentSnapshotJson`，并发布会话/工具状态事件。
+
+### 审批暂停与恢复
+
+当模型请求需要审批的工具时，Harness 返回 `ToolApprovalRequestContent` 而不是执行工具；`ChatRunner` 将助手消息置为 `WaitingApproval`，写入 `approvals`（含序列化请求），保存当前 AgentSession 快照并结束本次 `RunStreamingAsync`。
+
+用户决定时 `ResolveApprovalAsync` 在会话锁内：读取暂存请求，应用「始终允许/拒绝」到工具策略（读文件类允许还会计算并加入白名单目录），创建模型能理解的 `CreateResponse`/`CreateAlwaysApproveToolResponse`，重建 agent 并恢复快照，然后以一条包含审批响应的用户消息调用 `DriveAsync`；模型据此继续或放弃工具调用。撤销/分叉/重新生成会拒绝在有 pending 审批时执行。
+
+### 卡片（show_card）
+
+`show_card` 是普通工具：模型调用时进入 `MochiToolSet.ShowCard`，经 `CardSpecCodec.Normalize` 规范化为 `CardSpec` JSON（问题最多 10 个、每个选项有 label/description、单选/多选至少两个选项、确认题默认「确认/取消」），再等待 `ChatRunner.RequestCardAsync`。
+
+`RequestCardAsync` 在当前助手消息里追加一个 `card` 块（Decision=pending），先登记 `PendingCard` 再持久化并发布事件；工具在 `TaskCompletionSource` 上等待。界面上的卡片按钮调用 `ChatRunner.AnswerCardAsync(sessionId, requestId, answerJson)`：它更新卡片块（Decision=answered，Result 为答案 JSON），持久化并发布，然后完成 TCS，工具返回答案 JSON，模型在同一回合继续。
+
+取消回合时 `CancelTurnAsync` 会取消该会话所有 `PendingCard`，`RollBackTurn` 把未作答的卡片标记为 expired，并恢复最近完成快照。应用重启时 `RecoverStreamingMessages` 把 Streaming 消息改为 Interrupted；界面仅在助手消息仍为 Streaming 时允许作答，因此重启后残留的 pending 卡片显示为已过期。
+
+### 快照、撤销、重新生成与分叉
+
+- `turns` 以 `UserMessageSeq` 为键保存每轮完成的 AgentSession 快照；`sessions.CurrentSnapshotJson` 是下次构建 agent 时恢复的当前快照。
+- `UndoToBeforeUserMessageAsync`：在会话锁内删除该用户消息及之后的消息与 turns，恢复最近完成快照，发布 `SessionResetEvent`，返回该用户文本。
+- `RegenerateFromUserMessageAsync`：在锁内校验模型配置，取出该用户消息的文本、引用块与附件（从附件目录还原 `AttachmentInput`），删除该消息及之后的消息/turns，恢复快照并发布 Reset 事件，然后按传入的模式与模型重新调用 `RunTurnAsync`。
+- `ForkFromMessageAsync`：从用户消息分叉时复制它之前的消息，从已完成助手消息分叉时复制到该助手消息为止；复制对应的 turns 与附件文件，新会话沿用原 Origin、WorkspaceId、LastModelProfileId，并把快照设为最后一个被复制 turn 的快照。
+- 所有入口都拒绝会话正在运行或存在 pending 审批时执行；成功后通过 `SessionResetEvent` / `SessionChangedEvent` 让所有视图重新加载。
+
+### 会话级同步
+
+`SessionEventBus` 发布 `SessionChangedEvent`、`MessageUpsertedEvent`、`SessionDeletedEvent`、`SessionResetEvent`、`HarnessStateChangedEvent`。主窗口的 Daily/Work 视图与 PetWindow 都订阅事件，并在自己的 UI 线程 `DispatcherQueue.TryEnqueue` 处理；因此同一会话在桌宠和主窗口同时打开时，流式文本、审批、卡片和完成状态会同时更新。写入由会话锁串行化，一端在运行时另一端的发送按钮会被禁用。
+
+## 系统集成（App）
+
+### 桌宠窗口
+
+`PetWindow` 是无边框、置顶、不进任务栏/Alt-Tab 的 WinUI 窗口：
+
+- 构造时设置 `OverlappedPresenter.SetBorderAndTitleBar(false, false)`、不可调整大小/最大化/最小化，`AppWindow.IsShownInSwitchers = false`，并设置 WS_EX_TOOLWINDOW。
+- 折叠态窗口尺寸 112 逻辑像素，`SetWindowRgn` 用椭圆区域；展开态 384×580 逻辑像素，用圆角矩形区域；按 `GetDpiForWindow` 缩放。
+- 折叠面是一个自定义样式的 Button（`AutomationProperties.Name = 麻薯桌宠`），有单击展开、双击打开日常主界面、拖动移动、右键菜单和拖放事件。单击/双击通过 Click 时间戳区分；拖动通过 `UIElement.PointerPressed/Moved/Released` 的 handledEventsToo 处理，读取 `GetCursorPos` 计算窗口位移，拖动结束后把 `petX/petY` 写入设置。
+- 位置在展开时按显示器工作区调整，收起时回到保存的折叠位置；位置记忆在 `petX/petY`，置顶状态在 `petTopmost`，显隐状态在 `petVisible`。
+- 折叠与展开头部都使用 `MochiPetVisual`：纯 XAML 矢量形状（身体、耳朵、眼睛、腮红、嘴巴、状态徽标）+ Storyboard 动画；状态由 `PetViewState` 驱动——Idle（呼吸）、Thinking（上下浮动）、WaitingApproval（徽标脉冲）、Done（弹跳+勾）、Error（晃动+红色感叹号），眼睛有独立定时器进行眨眼。
+- 展开对话复用 `MessageView`（`hideTools: true`），使用紧凑卡片与审批条；每条消息视图的文字与操作控件都是原生 XAML。
+- `PetWindow` 直接读写 `SessionStore`/`SettingsService`/`ChatRunner`，并通过 `SessionEventBus` 与主窗口同步。折叠态的右键菜单、打开日常/工作/设置/退出等通过构造时传入的回调转到 `App`。
+
+### 托盘、热键与单实例
+
+`TrayHost`（`Services/TrayHost.cs`）创建一个隐藏的顶层 Win32 窗口（注册自定义 `WNDCLASSEXW`），用于：
+
+- `Shell_NotifyIconW` 添加托盘图标，响应左键切换桌宠对话框、右键通过 `TrackPopupMenuEx` 弹出原生菜单（显示/隐藏桌宠、打开日常、打开工作、设置、退出）。
+- `RegisterHotKey` 注册全局快捷键（默认 Ctrl+Alt+M，带 MOD_NOREPEAT）；`UpdateHotkey` 在设置页应用新组合，失败时恢复旧组合并通过 `App.IsHotkeyRegistered` 显示状态。
+- `WM_HOTKEY` 和托盘回调都在 UI 线程上触发；`App` 的回调负责显示/隐藏桌宠、切换展开状态、打开主窗口页面或退出。
+- `App` 用命名 Mutex + EventWaitHandle 实现单实例；第二实例只设置事件并退出，第一实例显示主窗口。
+
+### 设置页
+
+`SettingsView` 是外壳 + 左侧导航 + 右侧内容区；各分区是独立的 UserControl：`ModelsSettingsView`、`SearchSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView`、`GeneralSettingsView`、`ToolPoliciesSettingsView`、`PetStartupSettingsView`、`DataSettingsView`。设置写入 `SettingsService`（SQLite `settings` 表）或对应的 Store。
+
+- 模型区支持预设、五种 ProviderKind、HostedSearch 开关、测试连接（构造临时 `IChatClient` 调用 `GetResponseAsync`，25 秒超时）。
+- 工具权限区直接遍历 `ToolCatalog.All` 并读取 `ToolPolicyStore` 的覆盖项；新 MCP 工具首次「始终允许」后也会出现在那里。
+- 数据区用 `VACUUM INTO` 备份 SQLite 数据库。
+- 桌宠、快捷键与启动区通过 `App` 的公开方法即时应用桌宠显隐、置顶与热键；开机自启写入当前用户 Run 项。
+
+### 消息渲染与卡片
+
+`MessageView` 是一个 ContentControl，依据 `MessageRecord` 构造 XAML：用户气泡、助手 Markdown（`MarkdownView`，Markdig）、工具轨迹 Expander（可按视图折叠/隐藏）、审批卡片、交互卡片、错误与附件标签。它在 `Update` 中比较块签名，只有结构变化才重建；流式文本通过直接更新 TextBlock 或整体重建渲染。`MessageViewActions` 允许 Daily/Work 视图注入用户消息与已完成助手消息的撤销/重新生成/分叉操作。
+
+`BuildCard` 将 `CardSpec` 渲染为 RadioButton/CheckBox 与「提交」按钮；提交时校验必答题、收集答案 JSON 并调用 `OnCardAnswer`，成功后不立即改本地 UI，而是等待 `AnswerCardAsync` 触发的数据更新重建为已回答状态；失败则恢复按钮并显示错误。`hideTools` 同时用于桌宠的紧凑样式与隐藏工具轨迹。
+
+### Markdown、文件与浏览器面板
+
+`MarkdownView` 用 Markdig 解析后映射为 XAML 元素（标题、段落、列表、任务列表、引用、代码块、表格、链接）；不渲染公式、Mermaid 与内嵌 HTML。`FilePanel` 提供目录树与文本/图片预览；`BrowserPanel` 嵌入 WebView2。
+
+## 工具与扩展
+
+- 工具按会话构建：`MochiToolSet`（应用数据工具）、`FileToolSet`、`ShellToolSet`、`WebToolSet`、`GitToolSet`（仅工作）、`WebSearchToolSet`（仅工作且已配置搜索）、`show_card` 与 `get_current_time`。
+- 审批粒度与路径策略：`ToolPolicyService.GetEffective` 读取默认策略 + 用户覆盖；`PathPolicy` 负责根内/根外判断，`ExtractPaths` 给路径敏感工具做参数解析；读文件审批选择「始终允许」会计算白名单目录。
+- Shell：`ProcessRunner` 启动 PowerShell，安装超时与取消回调，终止进程树，输出截断。
+- MCP：`McpManager` 为每个启用的服务器创建 `StdioClientTransport` 或 `HttpClientTransport` 的 `McpClient`，列出工具并按 `mcp__<server>__<tool>` 重命名；启动时异步刷新，设置页保存/导入/刷新时 `AppServices.RefreshMcpAsync`，退出时等待释放。自动允许工具由 `AutoAllowTools` 决定，其余默认询问并在首次「始终允许」后写入工具策略。
+- Skills 与后台子代理：由 `AgentFactory` 根据工作模式和目录/模板状态启用；模板保存于 `agent_templates`。
+- Provider：`ProviderFactory` 把五种 Kind 映射到各自 SDK 的 `IChatClient`；OpenAI 兼容用 OpenAI SDK 自定义 Endpoint，Azure OpenAI 用 `AzureOpenAIClient`，Anthropic 用 `AnthropicClient`，Gemini 用 `Google.GenAI.Client`，Ollama 用 `OllamaApiClient`。
+- 自建搜索：`WebSearchService` 调用 Tavily/Brave/Serper 的 REST API，`WebSearchToolSet` 暴露 `web_search`。
+- OTel：`TelemetryService.TryStart` 在 `otelEnabled` 时创建 `TracerProvider` 并添加 OTLP exporter；`AgentFactory` 在工作模式启用 Harness 的 OpenTelemetry 源「Mochi」。
+
+## 测试策略
+
+`TestSupport.cs` 提供 `TempDb`、`ScriptedChatClient`（队列化响应，可返回文本/工具调用/审批/异常）、`HangingChatClient`、`TestTools` 与 `AgentTestHost`。`AgentTestHost` 用 `TestTools.BuildAgent` 组装 Harness，用真实的 `ChatRunner` 驱动，因此测试覆盖真实的 SQLite 读写、审批存储、事件、工具循环与序列化，而不访问网络。
+
+Stage7Tests 进一步覆盖：卡片（规范化、暂停/继续、取消、过期、MochiToolSet）、Undo（删除后续消息/快照并继续）、Fork（用户边界、助手边界、空分叉）、Regenerate（复用引用与附件并重建）、导出器。所有测试共 49 个。
+
+应用层回归使用本地 mock OpenAI SSE 服务（可脚本化工具调用与流式文本）、mock MCP stdio 服务、演示数据根目录与 UIA 自动化；截图使用演示数据生成。
+
+## 打包
+
+`scripts/package.ps1`：
+
+1. 以 `WindowsPackageType=None`、`SelfContained=true`、`WindowsAppSDKSelfContained=true` 构建 Release；直接复制 build 输出（包含 `Mochi.pri`、XBF、Assets）作为绿色版，压缩为 `Mochi-win-x64.zip`。不使用 `dotnet publish`，因为 WinUI 的 PRI/XBF 在该路径下会缺失。
+2. 以单项目 MSIX 构建 `Mochi.msix`（先不签名），再用 Windows SDK 的 `signtool` 签名；`-Unsigned` 时跳过签名。
+3. 如果未指定 PFX，会生成一次性自签证书（Subject 必须为 `CN=truebigsand`）并导出公钥 `.cer`；若 `scripts/certs/Mochi-Dev.pfx` 存在且设置了 `MOCHI_PFX_PASSWORD`，优先使用它。
+4. 输出 `SHA256SUMS.txt`。
+
+GitHub Actions 的 `CI` 在 push/PR 时运行 Core 测试与 App 无打包构建；`Release` 在 `v*` tag 时运行测试、打包、上传构建产物并创建 Release。配置 `MOCHI_PFX_BASE64`/`MOCHI_PFX_PASSWORD` 时签名；否则产出未签名 MSIX。
+
+## 已知缺口
+
+- `subagent_tasks` 表尚未被 MAF 后台代理写入；子代理结果只出现在工具轨迹中，且后台任务不跨进程重启持久化。
+- `show_card` 的待作答卡片在重启后显示为过期；`RecoverStreamingMessages` 只把 Streaming 消息标记为 Interrupted，不清理数据库里残留的 pending 卡片块（界面按状态禁用）。
+- WebView2 内容、部分第三方提供方、真实搜索、OTel 导出、MCP HTTP 以及桌宠的鼠标拖放未在本次环境中完整端到端验证；见验收文档。
+- 目前 `settings` 键没有集中 schema 或迁移版本管理，新增键采用「缺失时使用默认值」策略；重命名键需要兼容处理。
