@@ -445,6 +445,13 @@
                 <Setter Property="SelectionHighlightColor" Value="{ThemeResource BrandAccentBrush}" />
             </Style>
 
+            <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="SelectionHighlightColor" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
+            </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="MinHeight" Value="34" />
