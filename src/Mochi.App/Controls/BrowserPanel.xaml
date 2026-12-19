@@ -24,6 +24,6 @@
             <Button Grid.Column="4" Content="前往" Click="Go_Click" Padding="8,4" />
         </Grid>
         <WebView2 Grid.Row="1" x:Name="Web" />
-        <InfoBar Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
     </Grid>
 </UserControl>

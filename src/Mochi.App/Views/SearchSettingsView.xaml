@@ -13,7 +13,7 @@
             <TextBlock Text="API Key（DPAPI 加密保存；编辑时留空表示不修改）" FontSize="12" Opacity="0.65" Margin="0,8,0,0" />
             <PasswordBox x:Name="KeyBox" AutomationProperties.Name="搜索 API Key" />
             <CheckBox x:Name="EnabledBox" Content="启用自建 web_search 工具" />
-            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
             <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />
                 <Button x:Name="TestButton" Content="测试搜索" Click="Test_Click" />

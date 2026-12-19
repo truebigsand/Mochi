@@ -3,7 +3,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
             <TextBlock Text="桌宠、快捷键与启动" FontSize="18" FontWeight="SemiBold" />
-            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
             <TextBlock Text="桌宠" FontWeight="SemiBold" Margin="0,6,0,0" />
             <CheckBox x:Name="PetVisibleBox" Content="显示桌宠（关闭后仍驻留托盘，可用托盘菜单或快捷键重新显示）" />
             <CheckBox x:Name="PetTopmostBox" Content="桌宠始终置顶" />

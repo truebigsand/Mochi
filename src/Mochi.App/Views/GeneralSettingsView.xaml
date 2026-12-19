@@ -3,7 +3,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="10" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="文件、技能与遥测" FontSize="18" FontWeight="SemiBold" />
-            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
             <TextBlock Text="默认工作目录" FontWeight="SemiBold" Margin="0,6,0,0" />
             <TextBlock Text="未绑定工作区的会话（日常与桌宠）的文件、Shell 工具以此目录为根；默认是「文档\Mochi」。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <Grid ColumnSpacing="6">

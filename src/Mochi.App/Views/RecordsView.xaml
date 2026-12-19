@@ -15,7 +15,7 @@
             <Button Content="从剪贴板记一条" Click="Clipboard_Click" Style="{StaticResource MochiSubtleButtonStyle}" />
             <TextBox x:Name="SearchBox" PlaceholderText="搜索记录" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索记录" />
         </StackPanel>
-        <InfoBar Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
+        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ItemsPanel" Spacing="10" Padding="0,4,0,12" />
         </ScrollViewer>

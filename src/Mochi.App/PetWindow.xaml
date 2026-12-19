@@ -74,7 +74,7 @@
             <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto" Margin="12,2,12,8">
                 <StackPanel x:Name="MessagesPanel" Spacing="12" Margin="0,0,0,4" />
             </ScrollViewer>
-            <InfoBar Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" Margin="12,0,12,6" CornerRadius="10" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" Margin="12,0,12,6" CornerRadius="10" />
             <Border Grid.Row="3" Margin="12,0,12,12" Padding="10,6,6,6" CornerRadius="16" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource CardStrokeBrush}" BorderThickness="1">
                 <Grid ColumnSpacing="4">
                     <Grid.ColumnDefinitions>

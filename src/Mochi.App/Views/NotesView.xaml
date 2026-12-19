@@ -20,7 +20,7 @@
             </Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
                 <ListView x:Name="NotesList" SelectionChanged="NotesList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="笔记列表" />
-                <TextBlock x:Name="EmptyText" Text="还没有笔记。点「新建笔记」，或让助手从记录里整理。" TextWrapping="Wrap" TextAlignment="Center" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
+                <TextBlock x:Name="EmptyText" AutomationProperties.LiveSetting="Polite" Text="还没有笔记。点「新建笔记」，或让助手从记录里整理。" TextWrapping="Wrap" TextAlignment="Center" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
             </Grid>
             <Grid Grid.Column="1" RowSpacing="8">
                 <Grid.RowDefinitions>
@@ -33,7 +33,7 @@
                 <TextBox Grid.Row="0" x:Name="TitleBox" PlaceholderText="标题" FontSize="16" TextChanged="Editor_TextChanged" AutomationProperties.Name="笔记标题" />
                 <TextBox Grid.Row="1" x:Name="TagsBox" PlaceholderText="标签（可选）" TextChanged="Editor_TextChanged" AutomationProperties.Name="笔记标签" />
                 <TextBox Grid.Row="2" x:Name="ContentBox" PlaceholderText="Markdown 正文…" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" ScrollViewer.VerticalScrollBarVisibility="Auto" TextChanged="Editor_TextChanged" AutomationProperties.Name="笔记正文" />
-                <InfoBar Grid.Row="3" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
+                <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="3" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
                 <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
                         <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" ToolTipService.ToolTip="保存（Ctrl+S）">
                             <Button.KeyboardAccelerators>

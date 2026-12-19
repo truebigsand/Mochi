@@ -45,7 +45,7 @@
                 <TextBlock Text="自动允许的工具名（每行一个，不填则每次询问）" FontSize="12" Opacity="0.65" />
                 <TextBox x:Name="AutoAllowBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90" FontFamily="Consolas" AutomationProperties.Name="自动允许的工具" />
                 <CheckBox x:Name="EnabledBox" Content="启用此服务" IsChecked="True" />
-                <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+                <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />
                     <Button Content="取消" Click="Cancel_Click" />

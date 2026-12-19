@@ -10,7 +10,7 @@
             <TextBlock Text="工具权限" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="只读工具默认允许，写入与系统操作默认询问。路径类工具即使在「允许」下也会在允许根之外再次询问。MCP 等动态工具在首次审批选「始终允许」后会出现在这里。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
         </StackPanel>
-        <InfoBar Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="RowsPanel" Spacing="8" MaxWidth="720" HorizontalAlignment="Left" />
         </ScrollViewer>

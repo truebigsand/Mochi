@@ -3,7 +3,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
             <TextBlock Text="数据" FontSize="18" FontWeight="SemiBold" />
-            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
             <TextBlock Text="数据目录" FontWeight="SemiBold" Margin="0,6,0,0" />
             <TextBlock x:Name="DataRootText" FontSize="12" Opacity="0.75" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
