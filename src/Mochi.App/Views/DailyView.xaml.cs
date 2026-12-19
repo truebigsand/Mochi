@@ -77,6 +77,7 @@ public sealed partial class DailyView : UserControl
         _initialized = true;
         LoadProviders();
         InitializeContent();
+        DispatcherQueue.TryEnqueue(() => InputBox.Focus(FocusState.Programmatic));
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -812,6 +813,7 @@ public sealed partial class DailyView : UserControl
         var session = _services.Sessions.CreateSession("新对话", SessionOrigin.Daily);
         RefreshSessionList();
         SelectSession(session.Id);
+        InputBox.Focus(FocusState.Programmatic);
     }
 
     private void SessionList_SelectionChanged(object sender, SelectionChangedEventArgs e)

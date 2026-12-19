@@ -84,6 +84,7 @@ public sealed partial class WorkView : UserControl
         LoadProviders();
         LoadWorkspaces();
         InitializeContent();
+        DispatcherQueue.TryEnqueue(() => InputBox.Focus(FocusState.Programmatic));
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -1041,6 +1042,7 @@ public sealed partial class WorkView : UserControl
 
         RefreshSessionList();
         SelectSession(session.Id);
+        InputBox.Focus(FocusState.Programmatic);
     }
 
     private void SessionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
