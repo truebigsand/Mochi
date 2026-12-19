@@ -76,6 +76,15 @@ public sealed partial class NotesView : UserControl
             }
         }
 
+        var isEmpty = NotesList.Items.Count == 0;
+        EmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        if (isEmpty)
+        {
+            EmptyText.Text = query.Length == 0
+                ? "还没有笔记。点「新建笔记」，或让助手从记录里整理。"
+                : "没有找到匹配的笔记。";
+        }
+
         if (selected is null && NotesList.Items.Count > 0)
         {
             selected = (ListViewItem)NotesList.Items[0];

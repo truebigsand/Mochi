@@ -62,6 +62,7 @@
                     <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#B3FFFFFF" />
                     <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#C54A6E" />
                     <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C54A6E" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -120,6 +121,7 @@
             <SolidColorBrush x:Key="RadioButtonCheckGlyphFillDisabled" Color="#992F1319" />
             <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#F2A9BB" />
             <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F2A9BB" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />

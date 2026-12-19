@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,479,771 字节，`SHA256 d39b7e7c6dc45a9d033b9a6e960d8f27a07ee6b66e2b9e49e590ce5d6cf8b657`
-- `Mochi.msix`：108,002,490 字节，`SHA256 841d82cd63aad9ecf1c1530f2643e2c991ebfc0ccf5af50f3f2c91ad55c8c707`
+- `Mochi-win-x64.zip`：122,480,127 字节，`SHA256 0cbe59fee2c6506533991d16a5cfb96316c2e024f75ddddf1e465648cee0f204`
+- `Mochi.msix`：108,002,891 字节，`SHA256 778cacbf4e9fbc45fb896732e707985b58757e34c13f2410080e980c84eb5a16`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -163,6 +163,7 @@
 - **应用图标与桌宠**：新增由代码生成的「麻」字渐变图标，写出 `Assets/Mochi.ico`、`Mochi-256.png`、全部 MSIX 磁贴/锁屏/启动 PNG 资源；`ApplicationIcon` 写入 exe，主窗口与桌宠调用 `AppWindow.SetIcon`，托盘从同一 ico 加载。`WM_GETICON` 和 `ExtractAssociatedIcon` 取到的图标均为 32×32 且与源文件一致。删除 `MochiPetVisual.xaml/.xaml.cs`；桌宠折叠态为 80×80 圆形，窗口内使用同一图标；展开态为 300×420；展开头部显示标识、状态文字与新对话 / 打开主界面 / 收起按钮。UIA 点击收起后从 300×420 回到 80×80 并位于保存位置。删除 AppBar 的「麻薯 · 桌面 Harness」副标题，品牌区只保留图标与「Mochi」。
 - **会话与工具卡片**：助手消息增加头像标记，桌宠模式下助手消息使用圆角气泡；用户气泡为 16px 圆角；卡片/审批卡片圆角为 14（桌宠 12）；消息操作按钮改为图标按钮。
 - **标题栏系统按钮**：`WM_NCHITTEST` 在最小化/最大化/关闭位置分别返回 HTMINBUTTON / HTMAXBUTTON / HTCLOSE；注入鼠标后单击最小化得到 `iconic=True`，单击最大化得到 `zoomed=True`，不再需要多次点击。根因是 AppBar 的拖动处理器接管了右上角点击；现在处理器跳过右侧 146 逻辑像素，系统按钮恢复原本的单击处理。AppBar 空白区域拖动从 (127,90) 移到 (47,50)，用户已确认真实拖动可用。
-- **主题一致性**：复选框、单选按钮选中态在深、浅主题资源中都覆盖为品牌粉与对比色内部标记（`CheckBoxCheck*`、`RadioButtonOuterEllipseChecked*`、`RadioButtonCheckGlyphFill*`）；InfoBar 信息级图标使用品牌粉底与对比色前景（`InfoBarInformationalSeverityIconBackground/Foreground`）。本机深色主题下实测设置页已勾选的「桌宠始终置顶」由系统蓝变为品牌粉，未勾选态保持中性描边；空数据目录首次启动首页的提示条信息徽标也由系统蓝变为品牌粉。单选按钮的激活态配色来自同一组资源替换，本轮未单独截取激活提问卡。自定义按钮与 Toggle 样式的键盘焦点描边使用 `BrandAccentBrush` 与 `PetBackgroundBrush`；窗口加载后焦点落在 Shell 中 0×0 的 `InitialFocusSink`，启动首页不再出现首页按钮的焦点框；文本框选区高亮也改为 `BrandAccentBrush`。
+- **主题一致性**：复选框、单选按钮选中态在深、浅主题资源中都覆盖为品牌粉与对比色内部标记（`CheckBoxCheck*`、`RadioButtonOuterEllipseChecked*`、`RadioButtonCheckGlyphFill*`）；InfoBar 信息级图标使用品牌粉底与对比色前景（`InfoBarInformationalSeverityIconBackground/Foreground`）。本机深色主题下实测设置页已勾选的「桌宠始终置顶」由系统蓝变为品牌粉，未勾选态保持中性描边；空数据目录首次启动首页的提示条信息徽标也由系统蓝变为品牌粉。单选按钮的激活态配色来自同一组资源替换，本轮未单独截取激活提问卡。
+- **笔记空状态与输入框聚焦**：空数据目录下笔记左列显示「还没有笔记。点「新建笔记」，或让助手从记录里整理。」，保存一条笔记后列表出现、提示消失；在笔记搜索框输入无匹配关键词时显示「没有找到匹配的笔记。」并清空列表。输入框聚焦边线（`TextControlBorderBrushFocused`）由系统蓝改为品牌粉，实拍侧栏搜索与笔记搜索框可见粉色圆角描边；聊天输入框因局部资源覆盖仍保持透明边框。截图见 `notes-empty.png` 与 `notes-no-match.png`。自定义按钮与 Toggle 样式的键盘焦点描边使用 `BrandAccentBrush` 与 `PetBackgroundBrush`；窗口加载后焦点落在 Shell 中 0×0 的 `InitialFocusSink`，启动首页不再出现首页按钮的焦点框；文本框选区高亮也改为 `BrandAccentBrush`。
 - **首次启动空状态**：使用空数据目录启动时，首页模型配置提示条、hero 内容、两张模式卡片与页脚都落在同一个 940 逻辑像素宽的居中列内，提示条与卡片左右边缘对齐；最近会话显示自动创建的桌宠对话，无溢出或裁切。
 - **尚未验证**：右键菜单展开、拖放、触摸/触控笔输入、真实系统窗口贴靠与最大化双击、浅色主题整体截图；这些项仍列在第三节，需要交互式桌面或对应环境。

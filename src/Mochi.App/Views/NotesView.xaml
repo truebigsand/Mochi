@@ -18,7 +18,10 @@
                 <ColumnDefinition Width="260" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <ListView Grid.Column="0" x:Name="NotesList" SelectionChanged="NotesList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+            <Grid Grid.Column="0">
+                <ListView x:Name="NotesList" SelectionChanged="NotesList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+                <TextBlock x:Name="EmptyText" Text="还没有笔记。点「新建笔记」，或让助手从记录里整理。" TextWrapping="Wrap" TextAlignment="Center" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
+            </Grid>
             <Grid Grid.Column="1" RowSpacing="8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
