@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,482,583 字节，`SHA256 d416fb245c1231c3346b856422608a8d55ad84dad4604a5bc69ebcf57f003403`
-- `Mochi.msix`：108,004,072 字节，`SHA256 b934ea741842e9ea7a9ba6bdcb41699e6345cbc7a443a942ea7bdb982515b853`
+- `Mochi-win-x64.zip`：122,482,816 字节，`SHA256 afab442e1c1d747a546888727593b92083c27c54b52109d72779753c418234d5`
+- `Mochi.msix`：108,004,303 字节，`SHA256 d64e688310a2228a5e71f3680ddd38cb7814be53a0d08c41b3ca82090d93585b`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页；`password-field.png` 是模型配置页聚焦 API Key 密码框时的界面；`tree-selection.png` 是工作页文件树选中 README.md 时的界面；`text-selection-before.png`、`text-selection.png`、`text-selection-light.png` 分别是记录页文本选区修复前（系统蓝）与修复后深、浅主题的局部截图。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页；`password-field.png` 是模型配置页聚焦 API Key 密码框时的界面；`tree-selection.png` 是工作页文件树选中 README.md 时的界面；`text-selection-before.png`、`text-selection.png`、`text-selection-light.png` 分别是记录页文本选区修复前（系统蓝）与修复后深、浅主题的局部截图；`tooltip.png` 是附件按钮提示浮层主题化后的截图，`combo-dropdown-selected.png` 是下拉选中背景改为品牌柔粉叠加后的模型下拉面板。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -177,4 +177,5 @@
 - **浅色主题修复与验证**：以临时 `RequestedTheme="Light"` 构建验证浅色主题时发现，深色根画刷遮蔽了 `Light` 主题字典，且根级系统资源覆盖对内置控件不生效，导致浅色下主区域变亮而侧栏/AppBar/卡片仍为深色、部分按钮黑字深底、复选框与单选按钮回退系统蓝、标题栏系统按钮的白色字形在浅色 AppBar 上不可见。修复方式：把全部主题画刷移入 `XamlControlsResources` 之后合并的 ResourceDictionary 的 `Light`/`Default` 主题字典（`BrandMarkBrush` 保留在根资源），使应用画刷与 WinUI 内置控件（勾选框、单选按钮、焦点边线、菜单、下拉面板）都按当前主题解析；`MainWindow` 按 `Shell.ActualTheme` 设置系统标题栏按钮前景（深色 #FFFFFF、浅色 #1B1E26），并在 `ActualThemeChanged` 与 `Loaded` 时刷新。临时浅色构建下遍历首页、日常、记录、笔记、待办、工作、设置 9 个分区、内容对话框、菜单/下拉浮层与桌宠展开/收起：卡片与页面均为浅色表面、文字对比正常，勾选的「桌宠始终置顶」复选框为品牌 #C54A6E（设置分区抽样像素 330，不再出现系统蓝 (0,103,192)），禁用单选按钮使用浅品牌粉（#F9EDF1 等），弹层为浅色表面与 #C54A6E 焦点/提示条，标题栏按钮深色可见；恢复默认构建后再次核对深色首页、设置勾选框、内容对话框、菜单与下拉浮层保持原样。浅色截图见 `light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png`。
 - **文件树选中态品牌化**：工作页右侧文件树（`FilePanel`）原选中行使用 WinUI 默认灰色背景与系统青蓝指示条；在主题字典中覆盖 `TreeViewItemBackgroundSelected` / `...PointerOver` / `...Pressed`（深 `#24F2A9BB`、`#38F2A9BB`；浅 `#24C54A6E`、`#33C54A6E`）与 `TreeViewItemSelectionIndicatorForeground*`（深 `#F2A9BB`、浅 `#C54A6E`）。选中 README.md 实拍：选中行背景由灰色 `(44,46,54)` 变为品牌柔粉叠加后的 `(61,53,62)`，左侧指示条由系统青蓝 `(76,194,255)` 38 像素变为 `#F2A9BB` 38 像素；区域统计青蓝 0、品牌粉 40 像素，文件名保持白色可读。截图见 `tree-selection.png`。
 - **文本选区高亮与可读性**：`TextBlock` 增加隐式样式，把 `SelectionHighlightColor` 绑定到 `TextSelectionHighlightBrush`；`TextBox` 与 `PasswordBox` 的选区高亮同步改用该资源，深浅主题均设为深玫红 `#9B3E5E`。修复前实测：记录页可选中文本块选中时使用系统蓝 `(0,120,212)`（选中区域 2,472 像素）；记录页搜索框使用浅粉 `(242,169,187)` 作选区背景，系统仍以白字绘制选中文本，对比度约 1.88:1。修复后深色记录文本选区、深色与浅色搜索框选区的背景均为 `(155,62,94)`（分别 2,472 / 985 / 985 像素），选中文字保持白色；浅色主题记录文本选区背景同为 `(155,62,94)`，白字对比度 6.47:1。截图见 `text-selection-before.png`、`text-selection.png`、`text-selection-light.png`。
+- **提示浮层与下拉选中背景**：新增隐式 `ToolTip` 样式（`DialogSurfaceBrush` 背景、1px `CardStrokeBrush` 边框、8px 圆角、Padding 10,6），并在深浅主题字典中覆盖 `ComboBoxItemBackgroundSelected` / `...SelectedUnfocused` / `...SelectedPointerOver` / `...SelectedPressed`（深 `#24F2A9BB` / `#38F2A9BB`，浅 `#24C54A6E` / `#33C54A6E`）。实测悬停「附件」按钮：提示浮层背景像素由 `(45,45,45)` 变为 `(34,37,46)`（`DialogSurfaceBrush` #F2242730），尺寸 76×41→78×39，白字保持可读；展开模型下拉框：同名选中行背景像素由 `(47,50,58)` 变为 `(63,56,66)`，面板保持深色表面、品牌粉提示条与焦点边框。截图见 `tooltip.png`、`combo-dropdown-selected.png`。
 - **尚未验证**：右键菜单展开（含桌宠）、拖放、触摸/触控笔输入、真实系统窗口贴靠与最大化双击、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。
