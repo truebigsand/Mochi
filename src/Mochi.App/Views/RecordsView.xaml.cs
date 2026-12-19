@@ -92,6 +92,14 @@ public sealed partial class RecordsView : UserControl
         var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
         var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
+        var snippet = fragment.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (snippet.Length > 18)
+        {
+            snippet = snippet[..18] + "…";
+        }
+
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑记录：" + snippet);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "删除记录：" + snippet);
         edit.Click += async (_, _) => await EditAsync(fragment);
         delete.Click += async (_, _) => await DeleteAsync(fragment);
         actions.Children.Add(edit);

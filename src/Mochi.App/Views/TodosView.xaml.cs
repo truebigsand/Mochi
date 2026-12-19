@@ -106,6 +106,8 @@ public sealed partial class TodosView : UserControl
         var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
         var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑待办：" + todo.Title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "删除待办：" + todo.Title);
         edit.Click += async (_, _) => await EditAsync(todo);
         delete.Click += async (_, _) => await DeleteAsync(todo);
         actions.Children.Add(edit);
