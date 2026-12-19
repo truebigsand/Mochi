@@ -88,7 +88,7 @@
                     <TextBlock Text="工作会话 · 文件、命令与工具调用" FontSize="12" Opacity="0.5" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <ComboBox x:Name="ModelPicker" MinWidth="170" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" FontSize="12" MaxDropDownHeight="360" />
+                    <ComboBox x:Name="ModelPicker" PlaceholderText="未配置模型" MinWidth="170" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" FontSize="12" MaxDropDownHeight="360" />
                     <Button Grid.Column="2" x:Name="BindWorkspaceButton" Content="绑定当前工作区" Style="{StaticResource MochiSubtleButtonStyle}" Click="BindWorkspace_Click" Visibility="Collapsed" VerticalAlignment="Center" FontSize="12" AutomationProperties.Name="绑定当前工作区" />
                     <Button Style="{StaticResource MochiIconButtonStyle}" Click="Rename_Click" AutomationProperties.Name="重命名" ToolTipService.ToolTip="重命名">
                         <FontIcon Glyph="&#xE70F;" FontSize="15" />

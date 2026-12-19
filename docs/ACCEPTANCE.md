@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,485,368 字节，`SHA256 81091fcd981067259666193e3e589f426990171d0d89f3c2fcfe939d92526ab1`
-- `Mochi.msix`：108,007,563 字节，`SHA256 1e42273800b3220bf516679ccfe1cd722e4dc38bb568295428111e822d7e236a`
+- `Mochi-win-x64.zip`：122,485,405 字节，`SHA256 798e0a2ba77653e319047b4a6c6cb6a73b53e7c5303b72c4eca5f7c09c6001bb`
+- `Mochi.msix`：108,007,601 字节，`SHA256 432af247ec2bb2f6b73ec50e6aa2b42a4a534e6b33d721403bc5f7a903424298`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -184,5 +184,5 @@
 - **标题栏拖动与双击最大化**：重写 `AppBar` 手势处理：按下时捕获指针并记录光标与窗口位置，`PointerMoved` 超过 4px 后通过 `AppWindow.Move` 跟随光标，`PointerReleased`/`PointerCaptureLost` 结束拖动；`DoubleTapped` 处理空白区域双击最大化/还原，继续跳过右侧 146px 系统按钮区与内部控件。鼠标注入实测（窗口初始 `120,90,1280×820`）：单击空白区后矩形与 `IsZoomed=False` 均不变；拖动空白区后移到 `171,117`（尺寸保持 `1280×820`），随后鼠标点击设置按钮可打开设置页并出现「模型配置」项（`modelSectionFound=True`）；双击空白区后 `IsZoomed=True`、窗口矩形 `-8,-8,2576×1408`；再双击还原为 `120,90,1280×820`、`IsZoomed=False`。截图见 `titlebar-maximized.png`、`titlebar-restored.png`。
 - **工作页输入框占位适配**：工作页对话列较窄，原占位文案「描述任务或提问…（Enter 发送，Ctrl+Enter 换行；/ 指令，@ 引用）」在 1280 宽窗口下换成两行，使输入框高 50px。现缩短为「描述任务或提问…（Enter 发送，Ctrl+Enter 换行）」，完整发送键、`/` 指令与 `@` 引用提示移到输入框的 `ToolTipService.ToolTip`。同一窗口与数据实测 `InputBox` 矩形由 `435,815,402×50` 变为 `435,831,402×34`（高度 50→34），附件按钮保持 34×34 并垂直居中，占位保持单行。截图见 `work-composer-before.png`、`work-composer-after.png`。
 - **桌宠右键菜单与弹出方向**：折叠桌宠的右键菜单包含「打开日常主界面 / 打开工作模式 / 新建对话 / 取消置顶（置顶显示）/ 设置 / 隐藏桌宠 / 退出」7 项并沿用品牌 `MenuFlyout` 样式；按桌宠中心位于工作区上半区或下半区选择向下（`BottomEdgeAlignedLeft`）或向上（`TopEdgeAlignedLeft`）展开。实测（工作区 2560×1408）：桌宠位于 `300,250` 时菜单弹窗矩形 `290,332`、`150×253`（原先默认向上弹出会被夹到 `265,11` 并压住桌宠）；桌宠位于 `2300,1250` 时菜单弹窗矩形 `2290,1011`、`150×253`，屏幕截屏确认菜单完整显示在桌宠上方并留有间距。UIA 读到全部 7 个菜单项；`FlyoutPlacementMode.Auto` 在本机 WinUI 3 上触发 0xc000027b 崩溃，因此改用显式上下半区判断。截图见 `pet-menu.png`。
-- **无模型提示栏直达设置**：首页 `SetupBar` 增加 `ActionButton`「打开设置」；日常与工作页的 `NoticeBar` 在「还没有模型配置」分支挂载 `MochiSubtleButtonStyle` 的「打开设置」按钮，错误提示与正常状态会清除该按钮。使用删除全部模型配置的演示数据实测：三个页面均显示提示标题「还没有模型配置」与按钮，按钮矩形分别为首页 `749,180,82×35`、日常 `834,830,74×34`、工作 `482,818,74×34`；UIA 触发按钮后均打开设置页并找到「模型配置」项（`settingsPage=True`）。截图见 `home-no-model.png`、`daily-no-model.png`、`work-no-model.png`。
+- **无模型提示栏直达设置**：首页 `SetupBar` 增加 `ActionButton`「打开设置」；日常与工作页的 `NoticeBar` 在「还没有模型配置」分支挂载 `MochiSubtleButtonStyle` 的「打开设置」按钮，错误提示与正常状态会清除该按钮；两页的 `ModelPicker` 同时设置 `PlaceholderText="未配置模型"`，无模型时不再显示空白选择框。使用删除全部模型配置的演示数据实测：三个页面均显示提示标题「还没有模型配置」与按钮，按钮矩形分别为首页 `749,180,82×35`、日常 `834,830,74×34`、工作 `482,818,74×34`；UIA 触发按钮后均打开设置页并找到「模型配置」项（`settingsPage=True`）；重新截图确认日常与工作页的选择器显示「未配置模型」。截图见 `home-no-model.png`、`daily-no-model.png`、`work-no-model.png`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图；这些项仍列在第三节，需要交互式桌面或对应环境。

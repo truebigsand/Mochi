@@ -64,7 +64,7 @@
                     <TextBlock Text="日常会话 · 随手记录与对话" FontSize="12" Opacity="0.5" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <ComboBox x:Name="ModelPicker" MinWidth="190" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" FontSize="12" MaxDropDownHeight="360" />
+                    <ComboBox x:Name="ModelPicker" PlaceholderText="未配置模型" MinWidth="190" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" FontSize="12" MaxDropDownHeight="360" />
                     <Button Style="{StaticResource MochiIconButtonStyle}" Click="Rename_Click" AutomationProperties.Name="重命名" ToolTipService.ToolTip="重命名">
                         <FontIcon Glyph="&#xE70F;" FontSize="15" />
                     </Button>
