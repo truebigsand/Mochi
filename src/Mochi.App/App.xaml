@@ -63,6 +63,7 @@
                     <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#C54A6E" />
                     <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#C54A6E" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#C54A6E" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -122,6 +123,7 @@
             <SolidColorBrush x:Key="InfoBarInformationalSeverityIconBackground" Color="#F2A9BB" />
             <SolidColorBrush x:Key="InfoBarInformationalSeverityIconForeground" Color="#2F1319" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F2A9BB" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#F2A9BB" />
 
             <Style x:Key="BrandAccentButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource BrandAccentBrush}" />
@@ -433,6 +435,8 @@
             <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="MinHeight" Value="34" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
             </Style>
 
             <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
@@ -444,6 +448,11 @@
             </Style>
 
             <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
+            </Style>
+
+            <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
                 <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource BrandAccentBrush}" />
                 <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource PetBackgroundBrush}" />
             </Style>

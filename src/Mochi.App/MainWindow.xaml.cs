@@ -15,6 +15,10 @@ namespace Mochi.App;
 
 public sealed partial class MainWindow : Window
 {
+    private const int MinWindowWidth = 1220;
+    private const int MinWindowHeight = 680;
+    private const int DefaultWindowWidth = 1240;
+    private const int DefaultWindowHeight = 800;
     private readonly AppServices _services;
     private Action? _returnAction;
     private string _activePage = "home";
@@ -48,6 +52,7 @@ public sealed partial class MainWindow : Window
             InitialFocusSink.Focus(FocusState.Programmatic);
         };
         ConfigureCaptionButtons();
+        ConfigureMinimumSize();
         RestorePlacement();
     }
 
@@ -133,6 +138,15 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
+    private void ConfigureMinimumSize()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = MinWindowWidth;
+            presenter.PreferredMinimumHeight = MinWindowHeight;
+        }
+    }
+
     private void UpdateNav(string page)
     {
         _activePage = page;
@@ -155,7 +169,7 @@ public sealed partial class MainWindow : Window
         {
             var width = _services.Settings.Get("mainW", 0);
             var height = _services.Settings.Get("mainH", 0);
-            if (width >= 720 && height >= 520)
+            if (width >= MinWindowWidth && height >= MinWindowHeight)
             {
                 var x = _services.Settings.Get<int?>("mainX", null);
                 var y = _services.Settings.Get<int?>("mainY", null);
@@ -169,15 +183,15 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                AppWindow.Resize(new SizeInt32(width, height));
+                AppWindow.Resize(new SizeInt32(Math.Max(width, MinWindowWidth), Math.Max(height, MinWindowHeight)));
                 return;
             }
 
-            AppWindow.Resize(new SizeInt32(1180, 780));
+            AppWindow.Resize(new SizeInt32(DefaultWindowWidth, DefaultWindowHeight));
         }
         catch (Exception)
         {
-            AppWindow.Resize(new SizeInt32(1180, 780));
+            AppWindow.Resize(new SizeInt32(DefaultWindowWidth, DefaultWindowHeight));
         }
     }
 
