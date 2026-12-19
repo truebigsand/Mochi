@@ -75,9 +75,12 @@
                     </Button>
                 </StackPanel>
             </Grid>
-            <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto" ViewChanged="MessagesScroll_ViewChanged">
                 <StackPanel x:Name="MessagesPanel" Spacing="20" Margin="28,6,28,18" />
             </ScrollViewer>
+            <Button Grid.Row="1" x:Name="ScrollToBottomButton" Canvas.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,40,14" Style="{StaticResource ScrollToBottomButtonStyle}" Visibility="Collapsed" Click="ScrollToBottom_Click" AutomationProperties.Name="回到底部" ToolTipService.ToolTip="回到底部">
+                <FontIcon Glyph="&#xE70D;" FontSize="13" />
+            </Button>
             <Border Grid.Row="2" Margin="28,0,28,20" Padding="14,10,12,10" CornerRadius="18" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource CardStrokeBrush}" BorderThickness="1" AllowDrop="True" DragOver="Composer_DragOver" Drop="Composer_Drop">
                 <Grid>
                     <Grid.RowDefinitions>

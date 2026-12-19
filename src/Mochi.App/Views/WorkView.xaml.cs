@@ -45,6 +45,8 @@ public sealed partial class WorkView : UserControl
     private bool _suppressInputChanged;
     private string? _errorText;
     private FrameworkElement? _welcome;
+    private bool _stickToBottom = true;
+    private double _lastVerticalOffset;
 
     private sealed class ModelChoice
     {
@@ -285,6 +287,8 @@ public sealed partial class WorkView : UserControl
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
         _welcome = null;
+        _stickToBottom = true;
+        ScrollToBottomButton.Visibility = Visibility.Collapsed;
         _pendingReferences.Clear();
         _pendingAttachments.Clear();
         RebuildComposerChips();
@@ -318,6 +322,9 @@ public sealed partial class WorkView : UserControl
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
         _welcome = null;
+        _stickToBottom = true;
+        _lastVerticalOffset = 0;
+        ScrollToBottomButton.Visibility = Visibility.Collapsed;
         _pendingReferences.Clear();
         _pendingAttachments.Clear();
         RebuildComposerChips();
@@ -622,6 +629,53 @@ public sealed partial class WorkView : UserControl
 
     private void ScrollToBottom()
     {
+        if (!_stickToBottom)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_stickToBottom)
+            {
+                MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true);
+            }
+        });
+    }
+
+    private void MessagesScroll_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        var offset = MessagesScroll.VerticalOffset;
+        var atBottom = MessagesScroll.ScrollableHeight - offset <= 24;
+        var movedUp = offset < _lastVerticalOffset - 1;
+        _lastVerticalOffset = offset;
+        if (atBottom)
+        {
+            _stickToBottom = true;
+            ScrollToBottomButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (movedUp)
+        {
+            _stickToBottom = false;
+        }
+
+        if (_stickToBottom)
+        {
+            ScrollToBottom();
+            ScrollToBottomButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            ScrollToBottomButton.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void ScrollToBottom_Click(object sender, RoutedEventArgs e)
+    {
+        _stickToBottom = true;
+        ScrollToBottomButton.Visibility = Visibility.Collapsed;
         DispatcherQueue.TryEnqueue(() => MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true));
     }
 
@@ -648,6 +702,7 @@ public sealed partial class WorkView : UserControl
         var sessionId = _currentSessionId;
         var references = _pendingReferences.ToList();
         var attachments = _pendingAttachments.ToList();
+        _stickToBottom = true;
         InputBox.Text = "";
         _pendingReferences.Clear();
         _pendingAttachments.Clear();
