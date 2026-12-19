@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Mochi.App.PetWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Mochi.App.Controls"
+    Title="Mochi 麻薯">
+    <Grid x:Name="Root" Background="Transparent">
+        <Grid.Resources>
+            <Style x:Key="PetSurfaceButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Grid.Resources>
+        <Grid x:Name="CollapsedRoot" Background="Transparent">
+            <Button x:Name="PetButton"
+                    Style="{StaticResource PetSurfaceButtonStyle}"
+                    Click="PetButton_Click"
+                    AllowDrop="True"
+                    AutomationProperties.Name="麻薯桌宠"
+                    ToolTipService.ToolTip="单击展开，双击打开主界面，右键更多，也可以拖动">
+                <Border CornerRadius="60" BorderBrush="#DDA995" BorderThickness="1.5" Padding="4">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
+                            <GradientStop Color="#FFF9F0" Offset="0" />
+                            <GradientStop Color="#F8E3D4" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <controls:MochiPetVisual x:Name="CollapsedPet" Margin="2" />
+                </Border>
+            </Button>
+        </Grid>
+        <Grid x:Name="ExpandedRoot" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="12,10,10,6" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0"
+                        Style="{StaticResource PetSurfaceButtonStyle}"
+                        Click="Collapse_Click"
+                        Width="42" Height="42"
+                        AutomationProperties.Name="收起桌宠"
+                        ToolTipService.ToolTip="单击收起">
+                    <controls:MochiPetVisual x:Name="ExpandedPet" Width="42" Height="42" />
+                </Button>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Mochi 麻薯" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock x:Name="StatusText" Text="待机中" FontSize="11" Opacity="0.6" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="新对话" Click="NewConversation_Click" FontSize="11" Padding="8,4" VerticalAlignment="Center" />
+                <Button Grid.Column="3" Content="打开主界面" Click="OpenMain_Click" FontSize="11" Padding="8,4" VerticalAlignment="Center" />
+            </Grid>
+            <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto" Margin="10,2,10,4">
+                <StackPanel x:Name="MessagesPanel" Spacing="10" Margin="0,0,0,6" />
+            </ScrollViewer>
+            <InfoBar Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" Margin="8,0,8,4" />
+            <Border Grid.Row="3" Margin="10,0,10,10" Padding="6" CornerRadius="10" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="和麻薯说点什么…（Enter 发送）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="88" MinHeight="38" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent" />
+                    <Button Grid.Column="1" x:Name="SendButton" Content="发送" Click="Send_Click" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" />
+                    <Button Grid.Column="2" x:Name="StopButton" Content="停止" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,857 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Mochi.App.Controls;
+using Mochi.App.Services;
+using Mochi.Core;
+using Mochi.Core.Agent;
+using Mochi.Core.Data;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Foundation;
+using Windows.Graphics;
+using Windows.Storage;
+using Windows.UI.Core;
+using WinRT.Interop;
+
+namespace Mochi.App;
+
+public sealed partial class PetWindow : Window
+{
+    private const int CollapsedLogical = 112;
+    private const int ExpandedWidthLogical = 384;
+    private const int ExpandedHeightLogical = 580;
+
+    private readonly AppServices _services;
+    private readonly Action<string?> _openDaily;
+    private readonly Action _openWork;
+    private readonly Action _openSettings;
+    private readonly Action _exitApp;
+    private readonly Dictionary<string, MessageView> _messageViews = new();
+    private readonly HashSet<string> _resolving = new();
+    private readonly DispatcherQueueTimer _clickTimer;
+    private readonly DispatcherQueueTimer _transientTimer;
+    private readonly IntPtr _hwnd;
+    private readonly double _scale;
+    private string? _currentSessionId;
+    private bool _expanded;
+    private bool _visible;
+    private bool _topmost;
+    private bool _busy;
+    private bool _pendingApproval;
+    private bool _subscribed;
+    private bool _dragging;
+    private bool _dragMoved;
+    private DateTime _lastClickUtc;
+    private string? _errorText;
+    private POINT _dragStartCursor;
+    private PointInt32 _dragStartWindow;
+    private int _collapsedX;
+    private int _collapsedY;
+    private int _collapsedSize;
+
+    public PetWindow(AppServices services, Action<string?> openDaily, Action openWork, Action openSettings, Action exitApp)
+    {
+        _services = services;
+        _openDaily = openDaily;
+        _openWork = openWork;
+        _openSettings = openSettings;
+        _exitApp = exitApp;
+        InitializeComponent();
+        _hwnd = WindowNative.GetWindowHandle(this);
+        _scale = Math.Max(1.0, GetDpiForWindow(_hwnd) / 96.0);
+        _clickTimer = DispatcherQueue.CreateTimer();
+        _clickTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _clickTimer.IsRepeating = false;
+        _clickTimer.Tick += (_, _) =>
+        {
+            _clickTimer.Stop();
+            ToggleExpanded();
+        };
+        _transientTimer = DispatcherQueue.CreateTimer();
+        _transientTimer.IsRepeating = false;
+        _transientTimer.Tick += (_, _) =>
+        {
+            _transientTimer.Stop();
+            RefreshState();
+        };
+        ConfigureWindow();
+        _topmost = _services.Settings.Get("petTopmost", true);
+        Topmost(_topmost);
+        _currentSessionId = EnsurePetSession();
+        LoadPetChat(_currentSessionId);
+        UpdateUi();
+        PetButton.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(PetButton_PointerPressed), true);
+        PetButton.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(PetButton_PointerMoved), true);
+        PetButton.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(PetButton_PointerReleased), true);
+        PetButton.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(PetButton_PointerCaptureLost), true);
+        PetButton.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(PetButton_RightTapped), true);
+        PetButton.DragOver += PetButton_DragOver;
+        PetButton.Drop += PetButton_Drop;
+        _services.Events.Published += OnSessionEvent;        _subscribed = true;
+        Closed += (_, _) =>
+        {
+            if (_subscribed)
+            {
+                _services.Events.Published -= OnSessionEvent;
+                _subscribed = false;
+            }
+
+            _clickTimer.Stop();
+            _transientTimer.Stop();
+        };
+    }
+
+    public bool IsPetVisible => _visible;
+
+    public bool IsExpanded => _expanded;
+
+    private void ConfigureWindow()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.SetBorderAndTitleBar(false, false);
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
+            presenter.IsMinimizable = false;
+        }
+
+        AppWindow.IsShownInSwitchers = false;
+        var style = GetWindowLongPtr(_hwnd, -20).ToInt64();
+        style = (style & ~0x40000L) | 0x80L;
+        SetWindowLongPtr(_hwnd, -20, new IntPtr(style));
+        _collapsedSize = (int)Math.Round(CollapsedLogical * _scale);
+        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var work = display.WorkArea;
+        var margin = (int)Math.Round(28 * _scale);
+        var savedX = _services.Settings.Get<int?>("petX", null);
+        var savedY = _services.Settings.Get<int?>("petY", null);
+        if (savedX is not null && savedY is not null)
+        {
+            _collapsedX = Math.Clamp(savedX.Value, work.X, Math.Max(work.X, work.X + work.Width - _collapsedSize));
+            _collapsedY = Math.Clamp(savedY.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - _collapsedSize));
+        }
+        else
+        {
+            _collapsedX = work.X + work.Width - _collapsedSize - margin;
+            _collapsedY = work.Y + work.Height - _collapsedSize - margin;
+        }
+
+        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, _collapsedSize, _collapsedSize));
+        ApplyRegion();
+    }
+
+    private void ApplyRegion()
+    {
+        int width;
+        int height;
+        IntPtr region;
+        if (_expanded)
+        {
+            width = (int)Math.Round(ExpandedWidthLogical * _scale);
+            height = (int)Math.Round(ExpandedHeightLogical * _scale);
+            var radius = (int)Math.Round(18 * _scale);
+            region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
+        }
+        else
+        {
+            width = _collapsedSize;
+            height = _collapsedSize;
+            region = CreateEllipticRgn(0, 0, width + 1, height + 1);
+        }
+
+        if (region != IntPtr.Zero)
+        {
+            SetWindowRgn(_hwnd, region, true);
+        }
+    }
+
+    private void Topmost(bool value)
+    {
+        _topmost = value;
+        SetWindowPos(_hwnd, value ? new IntPtr(-1) : new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+    }
+
+    public void ShowPet(bool persist = true)
+    {
+        try
+        {
+            if (!_visible)
+            {
+                AppWindow.Show();
+                _visible = true;
+            }
+
+            AppWindow.IsShownInSwitchers = false;
+            Topmost(_topmost);
+            ApplyRegion();
+            if (persist)
+            {
+                _services.Settings.Set("petVisible", true);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    public void HidePet(bool persist = true)
+    {
+        try
+        {
+            if (_visible)
+            {
+                AppWindow.Hide();
+                _visible = false;
+            }
+
+            if (persist)
+            {
+                _services.Settings.Set("petVisible", false);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    public void ToggleExpanded()
+    {
+        if (_expanded)
+        {
+            Collapse();
+        }
+        else
+        {
+            Expand();
+        }
+    }
+
+    public void Expand()
+    {
+        if (!_visible)
+        {
+            ShowPet();
+        }
+
+        if (_expanded)
+        {
+            return;
+        }
+
+        _expanded = true;
+        CollapsedRoot.Visibility = Visibility.Collapsed;
+        ExpandedRoot.Visibility = Visibility.Visible;
+        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var work = display.WorkArea;
+        var width = (int)Math.Round(ExpandedWidthLogical * _scale);
+        var height = (int)Math.Round(ExpandedHeightLogical * _scale);
+        var x = Math.Clamp(_collapsedX, work.X, Math.Max(work.X, work.X + work.Width - width));
+        var y = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - height));
+        AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
+        ApplyRegion();
+        Topmost(_topmost);
+        LoadPetChat(_currentSessionId);
+        UpdateUi();
+        InputBox.Focus(FocusState.Programmatic);
+    }
+
+    public void Collapse()
+    {
+        if (!_expanded)
+        {
+            return;
+        }
+
+        _expanded = false;
+        ExpandedRoot.Visibility = Visibility.Collapsed;
+        CollapsedRoot.Visibility = Visibility.Visible;
+        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, _collapsedSize, _collapsedSize));
+        ApplyRegion();
+        Topmost(_topmost);
+    }
+
+    private string EnsurePetSession()
+    {
+        var id = _services.Settings.Get<string?>("petSessionId", null);
+        var session = id is null ? null : _services.Sessions.GetSession(id);
+        if (session is null)
+        {
+            session = _services.Sessions.CreateSession("新对话", SessionOrigin.Pet);
+            _services.Settings.Set("petSessionId", session.Id);
+            _services.Events.Publish(new SessionChangedEvent(session));
+        }
+
+        return session.Id;
+    }
+
+    private void LoadPetChat(string? sessionId)
+    {
+        if (sessionId is null)
+        {
+            return;
+        }
+
+        _currentSessionId = sessionId;
+        MessagesPanel.Children.Clear();
+        _messageViews.Clear();
+        var messages = _services.Sessions.GetMessages(sessionId);
+        if (messages.Count == 0)
+        {
+            MessagesPanel.Children.Add(new TextBlock
+            {
+                Text = "我是麻薯。可以直接让我记事、查文件或执行命令；双击我打开主界面，拖文本或文件到我身上可以记下来。",
+                FontSize = 12,
+                Opacity = 0.65,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 10, 2, 0),
+            });
+        }
+
+        foreach (var message in messages)
+        {
+            AddMessageView(message);
+        }
+
+        var last = messages.Count > 0 ? messages[^1] : null;
+        var lastAssistant = messages.LastOrDefault(message => message.Role == MessageRole.Assistant);
+        _busy = last is not null && last.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
+        _pendingApproval = lastAssistant is { Status: MessageStatus.WaitingApproval } && lastAssistant.Blocks.Any(block => block.Kind == BlockKind.ApprovalRequest && block.Decision == "pending");
+        _errorText = null;
+        RefreshState();
+        ScrollToBottom();
+    }
+
+    private void AddMessageView(MessageRecord message)
+    {
+        var view = new MessageView(message, collapseTools: true, HandleApprovalAsync, hideTools: true);
+        _messageViews[message.Id] = view;
+        MessagesPanel.Children.Add(view);
+    }
+
+    private void ScrollToBottom()
+    {
+        DispatcherQueue.TryEnqueue(() => MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true));
+    }
+
+    private void OnSessionEvent(SessionEvent sessionEvent)
+    {
+        if (!_subscribed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() => HandleEvent(sessionEvent));
+    }
+
+    private void HandleEvent(SessionEvent sessionEvent)
+    {
+        if (!_subscribed)
+        {
+            return;
+        }
+
+        switch (sessionEvent)
+        {
+            case MessageUpsertedEvent message:
+                if (message.Message.SessionId == _currentSessionId)
+                {
+                    ApplyMessage(message.Message);
+                }
+
+                break;
+            case SessionDeletedEvent deleted:
+                if (deleted.SessionId == _currentSessionId)
+                {
+                    _currentSessionId = EnsurePetSession();
+                    LoadPetChat(_currentSessionId);
+                    UpdateUi();
+                }
+
+                break;
+        }
+    }
+
+    private void ApplyMessage(MessageRecord message)
+    {
+        if (message.SessionId != _currentSessionId)
+        {
+            return;
+        }
+
+        var wasBusy = _busy;
+        if (_messageViews.TryGetValue(message.Id, out var view))
+        {
+            view.Update(message);
+        }
+        else
+        {
+            AddMessageView(message);
+        }
+
+        if (message.Role == MessageRole.Assistant)
+        {
+            _pendingApproval = message.Status == MessageStatus.WaitingApproval && message.Blocks.Any(block => block.Kind == BlockKind.ApprovalRequest && block.Decision == "pending");
+        }
+
+        _busy = message.Role == MessageRole.User || message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
+        if (wasBusy && message.Role == MessageRole.Assistant && message.Status == MessageStatus.Complete && !_busy)
+        {
+            TriggerTransient(PetVisualState.Done, 1600);
+        }
+        else if (wasBusy && message.Role == MessageRole.Assistant && message.Status == MessageStatus.Failed)
+        {
+            TriggerTransient(PetVisualState.Error, 2000);
+        }
+        else
+        {
+            RefreshState();
+        }
+
+        UpdateUi();
+        ScrollToBottom();
+    }
+
+    private void RefreshState()
+    {
+        if (_pendingApproval)
+        {
+            SetVisualState(PetVisualState.WaitingApproval);
+        }
+        else if (_busy)
+        {
+            SetVisualState(PetVisualState.Thinking);
+        }
+        else
+        {
+            SetVisualState(PetVisualState.Idle);
+        }
+    }
+
+    private void TriggerTransient(PetVisualState state, int milliseconds)
+    {
+        SetVisualState(state);
+        _transientTimer.Stop();
+        _transientTimer.Interval = TimeSpan.FromMilliseconds(milliseconds);
+        _transientTimer.Start();
+    }
+
+    private void SetVisualState(PetVisualState state)
+    {
+        CollapsedPet.SetState(state);
+        ExpandedPet.SetState(state);
+        StatusText.Text = state switch
+        {
+            PetVisualState.Thinking => "思考中…",
+            PetVisualState.WaitingApproval => "等待你的授权",
+            PetVisualState.Done => "完成",
+            PetVisualState.Error => "出错了",
+            _ => "待机中",
+        };
+    }
+
+    private void UpdateUi()
+    {
+        SendButton.IsEnabled = !_busy;
+        StopButton.IsEnabled = _busy;
+        InputBox.IsEnabled = !_busy;
+        if (_errorText is not null)
+        {
+            NoticeBar.Severity = InfoBarSeverity.Error;
+            NoticeBar.Title = "";
+            NoticeBar.Message = _errorText;
+            NoticeBar.IsOpen = true;
+        }
+        else
+        {
+            NoticeBar.IsOpen = false;
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (_busy || _currentSessionId is null)
+        {
+            return;
+        }
+
+        var text = InputBox.Text.Trim();
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        var sessionId = _currentSessionId;
+        InputBox.Text = "";
+        _errorText = null;
+        _busy = true;
+        _pendingApproval = false;
+        UpdateUi();
+        SetVisualState(PetVisualState.Thinking);
+        try
+        {
+            await _services.Runner.RunTurnAsync(sessionId, AgentMode.Daily, text);
+        }
+        catch (Exception exception)
+        {
+            _busy = false;
+            _errorText = exception.Message;
+            UpdateUi();
+            TriggerTransient(PetVisualState.Error, 2000);
+        }
+    }
+
+    private void Send_Click(object sender, RoutedEventArgs e) => _ = SendAsync();
+
+    private async void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Runner.CancelTurnAsync(_currentSessionId);
+        }
+        catch (Exception exception)
+        {
+            _errorText = exception.Message;
+            UpdateUi();
+        }
+    }
+
+    private void InputBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Enter)
+        {
+            return;
+        }
+
+        var shift = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+        var control = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (shift || control)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!_busy)
+        {
+            _ = SendAsync();
+        }
+    }
+
+    private async Task HandleApprovalAsync(MessageRecord record, MessageBlock block, ApprovalDecision decision, ApprovalScope scope)
+    {
+        var requestId = block.RequestId;
+        if (string.IsNullOrEmpty(requestId) || _currentSessionId is null || !_resolving.Add(requestId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Runner.ResolveApprovalAsync(_currentSessionId, requestId, decision, scope);
+        }
+        catch (Exception exception)
+        {
+            _errorText = exception.Message;
+            UpdateUi();
+            if (_currentSessionId is not null)
+            {
+                LoadPetChat(_currentSessionId);
+                UpdateUi();
+            }
+        }
+        finally
+        {
+            _resolving.Remove(requestId);
+        }
+    }
+
+    private async void NewConversation_Click(object sender, RoutedEventArgs e) => await NewConversationAsync();
+
+    private async Task NewConversationAsync()
+    {
+        if (_busy && _currentSessionId is not null)
+        {
+            try
+            {
+                await _services.Runner.CancelTurnAsync(_currentSessionId);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        var session = _services.Sessions.CreateSession("新对话", SessionOrigin.Pet);
+        _services.Settings.Set("petSessionId", session.Id);
+        _services.Events.Publish(new SessionChangedEvent(session));
+        _currentSessionId = session.Id;
+        _busy = false;
+        _pendingApproval = false;
+        _errorText = null;
+        LoadPetChat(session.Id);
+        UpdateUi();
+        InputBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OpenMain_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSessionId is not null)
+        {
+            _openDaily(_currentSessionId);
+        }
+
+        Collapse();
+    }
+
+    private void Collapse_Click(object sender, RoutedEventArgs e) => Collapse();
+
+    private void PetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dragMoved)
+        {
+            _dragMoved = false;
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if ((now - _lastClickUtc).TotalMilliseconds <= 450)
+        {
+            _lastClickUtc = DateTime.MinValue;
+            _clickTimer.Stop();
+            Collapse();
+            if (_currentSessionId is not null)
+            {
+                _openDaily(_currentSessionId);
+            }
+
+            return;
+        }
+
+        _lastClickUtc = now;
+        _clickTimer.Stop();
+        _clickTimer.Start();
+    }
+
+    private void PetButton_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(PetButton);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _dragging = true;
+        _dragMoved = false;
+        GetCursorPos(out _dragStartCursor);
+        _dragStartWindow = AppWindow.Position;
+        _clickTimer.Stop();
+    }
+
+    private void PetButton_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(PetButton);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            EndDrag();
+            return;
+        }
+
+        GetCursorPos(out var cursor);
+        var dx = cursor.X - _dragStartCursor.X;
+        var dy = cursor.Y - _dragStartCursor.Y;
+        if (!_dragMoved && Math.Abs(dx) + Math.Abs(dy) < 5)
+        {
+            return;
+        }
+
+        if (!_dragMoved)
+        {
+            _lastClickUtc = DateTime.MinValue;
+            _clickTimer.Stop();
+        }
+
+        _dragMoved = true;
+        var newX = _dragStartWindow.X + dx;
+        var newY = _dragStartWindow.Y + dy;
+        AppWindow.Move(new PointInt32(newX, newY));
+        _collapsedX = newX;
+        _collapsedY = newY;
+    }
+
+    private void PetButton_PointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag();
+
+    private void PetButton_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        _dragging = false;
+    }
+
+    private void EndDrag()
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        _dragging = false;
+        if (_dragMoved)
+        {
+            _clickTimer.Stop();
+            _services.Settings.Set("petX", _collapsedX);
+            _services.Settings.Set("petY", _collapsedY);
+        }
+    }
+
+    private void PetButton_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        var openDaily = new MenuFlyoutItem { Text = "打开日常主界面" };
+        openDaily.Click += (_, _) =>
+        {
+            if (_currentSessionId is not null)
+            {
+                _openDaily(_currentSessionId);
+            }
+        };
+        var openWork = new MenuFlyoutItem { Text = "打开工作模式" };
+        openWork.Click += (_, _) => _openWork();
+        var newChat = new MenuFlyoutItem { Text = "新建对话" };
+        newChat.Click += async (_, _) => await NewConversationAsync();
+        var topmostItem = new MenuFlyoutItem { Text = _topmost ? "取消置顶" : "置顶显示" };
+        topmostItem.Click += (_, _) =>
+        {
+            Topmost(!_topmost);
+            _services.Settings.Set("petTopmost", _topmost);
+        };
+        var settingsItem = new MenuFlyoutItem { Text = "设置" };
+        settingsItem.Click += (_, _) => _openSettings();
+        var hideItem = new MenuFlyoutItem { Text = "隐藏桌宠" };
+        hideItem.Click += (_, _) => HidePet();
+        var exitItem = new MenuFlyoutItem { Text = "退出" };
+        exitItem.Click += (_, _) => _exitApp();
+        flyout.Items.Add(openDaily);
+        flyout.Items.Add(openWork);
+        flyout.Items.Add(newChat);
+        flyout.Items.Add(topmostItem);
+        flyout.Items.Add(settingsItem);
+        flyout.Items.Add(hideItem);
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(exitItem);
+        flyout.ShowAt(PetButton);
+    }
+
+    private void PetButton_DragOver(object sender, DragEventArgs e) => Pet_DragOver(sender, e);
+
+    private async void PetButton_Drop(object sender, DragEventArgs e)
+    {
+        await HandleDropAsync(e);
+    }
+
+    private void Pet_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems) || e.DataView.Contains(StandardDataFormats.Text))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            if (e.DragUIOverride is not null)
+            {
+                e.DragUIOverride.Caption = "记一条";
+            }
+        }
+    }
+
+    private async Task HandleDropAsync(DragEventArgs e)
+    {
+        try
+        {
+            if (_currentSessionId is null)
+            {
+                return;
+            }
+
+            var added = 0;
+            if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+                foreach (var file in items.OfType<StorageFile>())
+                {
+                    try
+                    {
+                        var attachment = await _services.Attachments.SaveFileAsync(_currentSessionId, file.Path);
+                        _services.Data.AddFragment(FragmentSource.Drop, $"文件：{attachment.FileName}", attachment.StoredPath, "拖放");
+                        added++;
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+            else if (e.DataView.Contains(StandardDataFormats.Text))
+            {
+                var text = (await e.DataView.GetTextAsync()).Trim();
+                if (text.Length > 0)
+                {
+                    _services.Data.AddFragment(FragmentSource.Drop, text, tags: "拖放");
+                    added++;
+                }
+            }
+
+            if (added > 0)
+            {
+                var hint = new Flyout
+                {
+                    Content = new TextBlock { Text = $"已记下 {added} 条碎片。", TextWrapping = TextWrapping.Wrap },
+                };
+                hint.ShowAt(PetButton);
+            }
+        }
+        catch (Exception exception)
+        {
+            _errorText = "拖入失败：" + exception.Message;
+            UpdateUi();
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateEllipticRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT lpPoint);
+}

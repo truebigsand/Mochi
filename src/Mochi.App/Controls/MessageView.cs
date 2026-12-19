@@ -20,6 +20,7 @@ public sealed class MessageView : ContentControl
     };
 
     private readonly bool _collapseTools;
+    private readonly bool _hideTools;
     private readonly Func<MessageRecord, MessageBlock, ApprovalDecision, ApprovalScope, Task> _onApproval;
     private readonly List<(int Index, TextBlock Block)> _plainTexts = [];
     private MessageRecord _record;
@@ -29,10 +30,12 @@ public sealed class MessageView : ContentControl
     public MessageView(
         MessageRecord record,
         bool collapseTools,
-        Func<MessageRecord, MessageBlock, ApprovalDecision, ApprovalScope, Task> onApproval)
+        Func<MessageRecord, MessageBlock, ApprovalDecision, ApprovalScope, Task> onApproval,
+        bool hideTools = false)
     {
         _record = record;
         _collapseTools = collapseTools;
+        _hideTools = hideTools;
         _onApproval = onApproval;
         _signature = BuildSignature(record);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -171,7 +174,11 @@ public sealed class MessageView : ContentControl
             var block = record.Blocks[index];
             if (block.Kind is BlockKind.ToolCall or BlockKind.ToolResult)
             {
-                trace.Add((index, block));
+                if (!_hideTools)
+                {
+                    trace.Add((index, block));
+                }
+
                 continue;
             }
 
@@ -335,35 +342,53 @@ public sealed class MessageView : ContentControl
 
     private Border BuildApproval(MessageBlock block, MessageRecord record, bool dark)
     {
-        var panel = new StackPanel { Spacing = 6 };
+        var compact = _hideTools;
+        var panel = new StackPanel { Spacing = compact ? 4 : 6 };
         panel.Children.Add(new TextBlock
         {
             Text = "需要授权 · " + (block.ToolName ?? "工具"),
             FontWeight = FontWeights.SemiBold,
-            FontSize = 13,
+            FontSize = compact ? 12.5 : 13,
         });
-        panel.Children.Add(new TextBlock
+        if (compact)
         {
-            Text = FormatArgs(block.ArgsJson),
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 11.5,
-            TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true,
-            Foreground = MochiPalette.SecondaryText(dark),
-        });
+            panel.Children.Add(new TextBlock
+            {
+                Text = FormatArgsCompact(block.ArgsJson),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = 3,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = MochiPalette.SecondaryText(dark),
+            });
+        }
+        else
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = FormatArgs(block.ArgsJson),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Foreground = MochiPalette.SecondaryText(dark),
+            });
+        }
 
         if (block.Decision == "pending")
         {
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            var allowOnce = new Button { Content = "允许一次", FontSize = 12, Padding = new Thickness(10, 4, 10, 4) };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = compact ? 4 : 6 };
+            var buttonFont = compact ? 11 : 12;
+            var buttonPadding = compact ? new Thickness(7, 3, 7, 3) : new Thickness(10, 4, 10, 4);
+            var allowOnce = new Button { Content = "允许一次", FontSize = buttonFont, Padding = buttonPadding };
             if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accentStyle)
             {
                 allowOnce.Style = accentStyle;
             }
 
-            var allowSession = new Button { Content = "本会话允许", FontSize = 12, Padding = new Thickness(10, 4, 10, 4) };
-            var allowAlways = new Button { Content = "始终允许", FontSize = 12, Padding = new Thickness(10, 4, 10, 4) };
-            var deny = new Button { Content = "拒绝", FontSize = 12, Padding = new Thickness(10, 4, 10, 4) };
+            var allowSession = new Button { Content = "本会话允许", FontSize = buttonFont, Padding = buttonPadding };
+            var allowAlways = new Button { Content = "始终允许", FontSize = buttonFont, Padding = buttonPadding };
+            var deny = new Button { Content = "拒绝", FontSize = buttonFont, Padding = buttonPadding };
             var all = new[] { allowOnce, allowSession, allowAlways, deny };
             void Decide(ApprovalDecision decision, ApprovalScope scope)
             {
@@ -406,8 +431,8 @@ public sealed class MessageView : ContentControl
             Background = MochiPalette.Card(dark),
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(compact ? 8 : 10),
+            Padding = compact ? new Thickness(9, 7, 9, 7) : new Thickness(12, 10, 12, 10),
             Child = panel,
         };
     }
@@ -434,6 +459,37 @@ public sealed class MessageView : ContentControl
         catch (JsonException)
         {
             return Truncate(json, 700);
+        }
+    }
+
+    private static string FormatArgsCompact(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return "（无参数）";
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in document.RootElement.EnumerateObject())
+                {
+                    var raw = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : property.Value.GetRawText();
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        var flat = raw.Replace("\r", " ").Replace("\n", " ").Trim();
+                        return Truncate(property.Name + "：" + flat, 140);
+                    }
+                }
+            }
+
+            return Truncate(document.RootElement.GetRawText().Replace("\r", " ").Replace("\n", " "), 140);
+        }
+        catch (JsonException)
+        {
+            return Truncate(json, 140);
         }
     }
 
