@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -13,6 +14,8 @@ public sealed class ChatRunner(
     SettingsService settings,
     ProviderStore providers,
     WorkspaceStore workspaces,
+    MochiDataStore data,
+    ClipboardService clipboard,
     ToolPolicyService toolPolicies,
     Func<AgentBuildContext, AIAgent> agentBuilder,
     SessionEventBus events)
@@ -21,7 +24,7 @@ public sealed class ChatRunner(
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _active = new();
 
-    public async Task RunTurnAsync(string sessionId, AgentMode mode, string text, string? profileId = null, CancellationToken cancellationToken = default)
+    public async Task RunTurnAsync(string sessionId, AgentMode mode, string text, string? profileId = null, IReadOnlyList<MessageReference>? references = null, IReadOnlyList<AttachmentInput>? attachments = null, CancellationToken cancellationToken = default)
     {
         var gate = _locks.GetOrAdd(sessionId, _ => new SemaphoreSlim(1, 1));
         if (!await gate.WaitAsync(0, cancellationToken))
@@ -46,13 +49,15 @@ public sealed class ChatRunner(
             var profile = providers.Get(profileId) ?? throw new InvalidOperationException("模型配置不存在");
             var now = SessionStore.NowMs();
             var userSeq = sessions.GetNextSeq(sessionId);
+            var referenceList = references ?? [];
+            var attachmentList = attachments ?? [];
             var userMessage = new MessageRecord
             {
                 Id = NewId(),
                 SessionId = sessionId,
                 Seq = userSeq,
                 Role = MessageRole.User,
-                Blocks = [new MessageBlock { Kind = BlockKind.Text, Text = text }],
+                Blocks = BuildUserBlocks(text, referenceList, attachmentList),
                 Status = MessageStatus.Complete,
                 CreatedAt = now,
             };
@@ -95,11 +100,12 @@ public sealed class ChatRunner(
             }
 
             var state = new TurnState(session, assistant, agent, agentSession, userSeq, mode, profileId);
+            var userChatMessage = BuildUserChatMessage(text, referenceList, attachmentList);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _active[sessionId] = linked;
             try
             {
-                await DriveAsync(state, new ChatMessage(ChatRole.User, text), linked.Token);
+                await DriveAsync(state, userChatMessage, linked.Token);
             }
             catch (OperationCanceledException)
             {
@@ -266,6 +272,9 @@ public sealed class ChatRunner(
             WorkingRoot = workspace?.RootPath ?? settings.GetDefaultWorkingDirectory(),
             DataRoot = settings.DataRoot,
             ToolPolicies = toolPolicies,
+            Data = data,
+            Sessions = sessions,
+            Clipboard = clipboard,
         };
         var agent = agentBuilder(context);
         var snapshot = sessions.GetSnapshot(session.Id);
@@ -493,6 +502,127 @@ public sealed class ChatRunner(
     }
 
     private void Publish(SessionEvent sessionEvent) => events.Publish(sessionEvent);
+
+    private static List<MessageBlock> BuildUserBlocks(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments)
+    {
+        var blocks = new List<MessageBlock> { new() { Kind = BlockKind.Text, Text = text } };
+        foreach (var reference in references)
+        {
+            blocks.Add(new MessageBlock { Kind = BlockKind.Reference, RefKind = reference.Kind, RefId = reference.Id, Text = reference.Title });
+        }
+
+        foreach (var attachment in attachments)
+        {
+            blocks.Add(new MessageBlock { Kind = BlockKind.Attachment, AttachmentId = attachment.Id, FileName = attachment.FileName, MediaType = attachment.MediaType });
+        }
+
+        return blocks;
+    }
+
+    private ChatMessage BuildUserChatMessage(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments)
+    {
+        var builder = new StringBuilder();
+        foreach (var reference in references)
+        {
+            builder.AppendLine(ResolveReference(reference));
+            builder.AppendLine();
+        }
+
+        var extraContents = new List<AIContent>();
+        foreach (var attachment in attachments)
+        {
+            if (attachment.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var bytes = File.ReadAllBytes(attachment.StoredPath);
+                    extraContents.Add(new DataContent(bytes, attachment.MediaType) { Name = attachment.FileName });
+                    builder.AppendLine($"[图片附件：{attachment.FileName}]").AppendLine();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    builder.AppendLine($"[图片附件 {attachment.FileName} 无法读取：{exception.Message}]").AppendLine();
+                }
+            }
+            else if (attachment.MediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase) || attachment.MediaType is "application/json")
+            {
+                try
+                {
+                    var content = File.ReadAllText(attachment.StoredPath);
+                    builder.AppendLine($"【附件 {attachment.FileName}】").AppendLine(Truncate(content, 20000)).AppendLine();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    builder.AppendLine($"[附件 {attachment.FileName} 无法读取：{exception.Message}]").AppendLine();
+                }
+            }
+            else
+            {
+                builder.AppendLine($"[文件附件：{attachment.FileName}，保存路径 {attachment.StoredPath}]").AppendLine();
+            }
+        }
+
+        var contents = new List<AIContent> { new TextContent((builder.Length > 0 ? builder + "【用户问题】\n" : "") + text) };
+        contents.AddRange(extraContents);
+        return new ChatMessage(ChatRole.User, contents);
+    }
+
+    private string ResolveReference(MessageReference reference)
+    {
+        switch (reference.Kind)
+        {
+            case "note":
+                var note = data.GetNote(reference.Id);
+                return note is null ? $"[引用笔记 {reference.Title} 已不存在]" : $"【引用笔记：{note.Title}（id={note.Id}，标签={note.Tags}）】\n{Truncate(note.ContentMd, 4000)}";
+            case "fragment":
+                var fragment = data.GetFragment(reference.Id);
+                return fragment is null ? $"[引用碎片 {reference.Title} 已不存在]" : $"【引用碎片：{fragment.Id}（标签={fragment.Tags}）】\n{Truncate(fragment.Text, 2000)}";
+            case "todo":
+                var todo = data.GetTodo(reference.Id);
+                return todo is null ? $"[引用待办 {reference.Title} 已不存在]" : $"【引用待办：{todo.Title}（状态={todo.Status}，备注={todo.Notes}）】";
+            case "session":
+                var session = sessions.GetSession(reference.Id);
+                if (session is null)
+                {
+                    return $"[引用会话 {reference.Title} 已不存在]";
+                }
+
+                var messages = sessions.GetMessages(session.Id);
+                var lines = new List<string>();
+                var used = 0;
+                foreach (var message in messages.Skip(Math.Max(0, messages.Count - 8)))
+                {
+                    var messageText = string.Join("\n", message.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
+                    if (string.IsNullOrWhiteSpace(messageText))
+                    {
+                        continue;
+                    }
+
+                    var line = $"{(message.Role == MessageRole.User ? "用户" : "助手")}：{Truncate(messageText, 600)}";
+                    if (used + line.Length > 3000)
+                    {
+                        break;
+                    }
+
+                    used += line.Length;
+                    lines.Add(line);
+                }
+
+                return $"【引用会话：{session.Title}】\n" + string.Join("\n", lines);
+            default:
+                return $"[引用 {reference.Kind}:{reference.Title}]";
+        }
+    }
+
+    private static string Truncate(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return "";
+        }
+
+        return text.Length <= maxLength ? text : text[..maxLength] + "…";
+    }
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 

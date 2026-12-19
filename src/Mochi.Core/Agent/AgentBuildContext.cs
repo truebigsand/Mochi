@@ -12,4 +12,7 @@ public sealed class AgentBuildContext
     public required string WorkingRoot { get; init; }
     public required string DataRoot { get; init; }
     public required ToolPolicyService ToolPolicies { get; init; }
+    public required MochiDataStore Data { get; init; }
+    public required SessionStore Sessions { get; init; }
+    public required ClipboardService Clipboard { get; init; }
 }

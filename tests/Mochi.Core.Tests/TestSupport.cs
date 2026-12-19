@@ -151,6 +151,9 @@ public sealed class AgentTestHost : IDisposable
         Settings = new SettingsService(Temp.Db, Temp.Root);
         Providers = new ProviderStore(Temp.Db);
         Workspaces = new WorkspaceStore(Temp.Db);
+        Data = new MochiDataStore(Temp.Db);
+        Attachments = new AttachmentStore(Temp.Root);
+        Clipboard = new ClipboardService();
         PolicyStore = new ToolPolicyStore(Temp.Db);
         Policies = new ToolPolicyService(PolicyStore);
         Profile = Providers.Add("测试模型", ProviderKind.OpenAICompatible, "https://example.invalid/v1", "test-model", "sk-test");
@@ -167,6 +170,9 @@ public sealed class AgentTestHost : IDisposable
     public SettingsService Settings { get; }
     public ProviderStore Providers { get; }
     public WorkspaceStore Workspaces { get; }
+    public MochiDataStore Data { get; }
+    public AttachmentStore Attachments { get; }
+    public ClipboardService Clipboard { get; }
     public ToolPolicyStore PolicyStore { get; }
     public ToolPolicyService Policies { get; }
     public SessionEventBus Events { get; } = new();
@@ -183,6 +189,8 @@ public sealed class AgentTestHost : IDisposable
             Settings,
             Providers,
             Workspaces,
+            Data,
+            Clipboard,
             Policies,
             context => TestTools.BuildAgent(context, chat, tools ?? Tools),
             Events);

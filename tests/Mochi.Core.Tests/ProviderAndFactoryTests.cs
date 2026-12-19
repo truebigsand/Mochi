@@ -18,6 +18,9 @@ public class ProviderAndFactoryTests
         WorkingRoot = host.Temp.Root,
         DataRoot = host.Temp.Root,
         ToolPolicies = host.Policies,
+        Data = host.Data,
+        Sessions = host.Sessions,
+        Clipboard = host.Clipboard,
     };
 
     [Fact]
@@ -43,16 +46,17 @@ public class ProviderAndFactoryTests
         using var host = new AgentTestHost();
         var context = CreateContext(host);
         var tools = ToolFactory.Build(context);
-        var function = Assert.IsAssignableFrom<AIFunction>(Assert.Single(tools));
-        Assert.Equal("get_current_time", function.Name);
+        var time = tools.OfType<AIFunction>().Single(tool => tool.Name == "get_current_time");
+        Assert.IsNotType<ApprovalRequiredAIFunction>(time);
+        Assert.Contains(tools.OfType<AIFunction>(), tool => tool.Name == "notes_list");
+        Assert.Contains(tools, tool => tool is ApprovalRequiredAIFunction && ((AIFunction)tool).Name == "notes_create");
 
         host.Policies.SetOverride("get_current_time", ToolPolicyKind.Ask);
         var wrapped = ToolFactory.Build(context);
-        Assert.Single(wrapped);
-        Assert.IsType<ApprovalRequiredAIFunction>(wrapped[0]);
+        Assert.Contains(wrapped, tool => tool is ApprovalRequiredAIFunction && ((AIFunction)tool).Name == "get_current_time");
 
         host.Policies.SetOverride("get_current_time", ToolPolicyKind.Deny);
-        Assert.Empty(ToolFactory.Build(context));
+        Assert.DoesNotContain(ToolFactory.Build(context), tool => ((AIFunction)tool).Name == "get_current_time");
     }
 
     [Fact]

@@ -264,6 +264,38 @@ public class AgentRuntimeTests
     }
 
     [Fact]
+    public async Task ReferencesAndAttachmentsAreIncludedInPrompt()
+    {
+        using var host = new AgentTestHost();
+        var session = host.Sessions.CreateSession("新对话", SessionOrigin.Daily);
+        var note = host.Data.AddNote("参考笔记", "参考内容 ABC");
+        var textAttachment = await host.Attachments.SaveBytesAsync(session.Id, "a.txt", System.Text.Encoding.UTF8.GetBytes("附件内容 XYZ"), "text/plain");
+        var imageAttachment = await host.Attachments.SaveBytesAsync(session.Id, "b.png", [1, 2, 3, 4], "image/png");
+        host.Chat.RespondText("收到");
+
+        await host.Runner.RunTurnAsync(
+            session.Id,
+            AgentMode.Daily,
+            "总结一下",
+            profileId: null,
+            references: [new MessageReference("note", note.Id, note.Title)],
+            attachments: [textAttachment, imageAttachment]);
+
+        Assert.Equal(1, host.Chat.Calls);
+        var seen = host.Chat.Seen[0];
+        var userMessage = seen.Last(message => message.Role == ChatRole.User);
+        Assert.Contains("参考内容 ABC", userMessage.Text);
+        Assert.Contains("附件内容 XYZ", userMessage.Text);
+        Assert.Contains("总结一下", userMessage.Text);
+        Assert.Contains(userMessage.Contents, content => content is DataContent data && data.MediaType == "image/png");
+        var persisted = host.Sessions.GetMessages(session.Id).First(message => message.Role == MessageRole.User);
+        Assert.Contains(persisted.Blocks, block => block.Kind == BlockKind.Reference && block.RefId == note.Id && block.Text == "参考笔记");
+        Assert.Equal(2, persisted.Blocks.Count(block => block.Kind == BlockKind.Attachment));
+        Assert.Contains(persisted.Blocks, block => block.Kind == BlockKind.Text && block.Text == "总结一下");
+        Assert.Equal(MessageStatus.Complete, host.AssistantMessage(session.Id).Status);
+    }
+
+    [Fact]
     public async Task CancellingActiveRunMarksInterrupted()
     {
         using var host = new AgentTestHost();

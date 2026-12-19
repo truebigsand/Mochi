@@ -8,6 +8,11 @@ public static class ToolFactory
     public static IList<AITool> Build(AgentBuildContext context)
     {
         var tools = new List<AITool>();
+        foreach (var function in new MochiToolSet(context).CreateFunctions())
+        {
+            Add(tools, context, function);
+        }
+
         var time = AIFunctionFactory.Create((Func<string>)(() => DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")), "get_current_time", "获取当前本地日期、时间和时区");
         Add(tools, context, time);
         return tools;

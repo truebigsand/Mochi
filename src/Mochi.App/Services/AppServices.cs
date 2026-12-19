@@ -17,11 +17,16 @@ public sealed class AppServices
         Settings = new SettingsService(Db, DataRoot);
         Providers = new ProviderStore(Db);
         Workspaces = new WorkspaceStore(Db);
+        Data = new MochiDataStore(Db);
+        SlashCommands = new SlashCommandStore(Db);
+        SlashCommands.EnsureBuiltins();
+        Attachments = new AttachmentStore(DataRoot);
+        Clipboard = new ClipboardService();
         PolicyStore = new ToolPolicyStore(Db);
         ToolPolicies = new ToolPolicyService(PolicyStore);
         Events = new SessionEventBus();
         Sessions.RecoverStreamingMessages();
-        Runner = new ChatRunner(Sessions, Approvals, Settings, Providers, Workspaces, ToolPolicies, AgentFactory.Create, Events);
+        Runner = new ChatRunner(Sessions, Approvals, Settings, Providers, Workspaces, Data, Clipboard, ToolPolicies, AgentFactory.Create, Events);
     }
 
     public string DataRoot { get; }
@@ -31,6 +36,10 @@ public sealed class AppServices
     public SettingsService Settings { get; }
     public ProviderStore Providers { get; }
     public WorkspaceStore Workspaces { get; }
+    public MochiDataStore Data { get; }
+    public SlashCommandStore SlashCommands { get; }
+    public AttachmentStore Attachments { get; }
+    public ClipboardService Clipboard { get; }
     public ToolPolicyStore PolicyStore { get; }
     public ToolPolicyService ToolPolicies { get; }
     public SessionEventBus Events { get; }

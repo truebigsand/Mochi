@@ -2,11 +2,16 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Mochi.App.Controls;
 using Mochi.App.Services;
 using Mochi.Core;
 using Mochi.Core.Agent;
 using Mochi.Core.Data;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -30,6 +35,10 @@ public sealed partial class DailyView : UserControl
     private bool _suppressModelChange;
     private string? _errorText;
     private FrameworkElement? _welcome;
+    private readonly List<MessageReference> _pendingReferences = [];
+    private readonly List<AttachmentInput> _pendingAttachments = [];
+    private bool _suppressInputChanged;
+    private string _dataView = "";
 
     private sealed class ModelChoice
     {
@@ -159,6 +168,7 @@ public sealed partial class DailyView : UserControl
 
     private void SelectSession(string id)
     {
+        ShowChatView();
         _currentSessionId = id;
         _suppressSelection = true;
         SessionList.SelectedItem = SessionList.Items
@@ -180,6 +190,9 @@ public sealed partial class DailyView : UserControl
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
         _welcome = null;
+        _pendingReferences.Clear();
+        _pendingAttachments.Clear();
+        RebuildComposerChips();
         var messages = _services.Sessions.GetMessages(id);
         if (messages.Count == 0)
         {
@@ -329,6 +342,7 @@ public sealed partial class DailyView : UserControl
         StopButton.IsEnabled = _busy;
         ModelPicker.IsEnabled = !_busy && _modelChoices.Count > 0;
         InputBox.IsEnabled = !_busy;
+        AttachButton.IsEnabled = !_busy && _currentSessionId is not null;
         if (_errorText is not null)
         {
             NoticeBar.Severity = InfoBarSeverity.Error;
@@ -381,12 +395,17 @@ public sealed partial class DailyView : UserControl
         }
 
         var sessionId = _currentSessionId;
+        var references = _pendingReferences.ToList();
+        var attachments = _pendingAttachments.ToList();
         InputBox.Text = "";
+        _pendingReferences.Clear();
+        _pendingAttachments.Clear();
+        RebuildComposerChips();
         _errorText = null;
         UpdateUi();
         try
         {
-            await _services.Runner.RunTurnAsync(sessionId, AgentMode.Daily, text, choice.Id);
+            await _services.Runner.RunTurnAsync(sessionId, AgentMode.Daily, text, choice.Id, references, attachments);
         }
         catch (Exception exception)
         {
@@ -579,6 +598,342 @@ public sealed partial class DailyView : UserControl
         var id = _currentSessionId;
         _services.Sessions.DeleteSession(id);
         _services.Events.Publish(new SessionDeletedEvent(id));
+    }
+
+    private void ChatNav_Click(object sender, RoutedEventArgs e) => ShowChatView();
+
+    private void RecordsNav_Click(object sender, RoutedEventArgs e) => ShowDataView("records");
+
+    private void NotesNav_Click(object sender, RoutedEventArgs e) => ShowDataView("notes");
+
+    private void TodosNav_Click(object sender, RoutedEventArgs e) => ShowDataView("todos");
+
+    private void ShowChatView()
+    {
+        _dataView = "";
+        ChatArea.Visibility = Visibility.Visible;
+        DataHost.Visibility = Visibility.Collapsed;
+        DataHost.Content = null;
+    }
+
+    private void ShowDataView(string key)
+    {
+        if (_dataView == key)
+        {
+            return;
+        }
+
+        _dataView = key;
+        ChatArea.Visibility = Visibility.Collapsed;
+        DataHost.Visibility = Visibility.Visible;
+        DataHost.Content = key switch
+        {
+            "records" => new RecordsView(_services),
+            "notes" => new NotesView(_services),
+            "todos" => new TodosView(_services),
+            _ => null,
+        };
+    }
+
+    private void RebuildComposerChips()
+    {
+        ComposerChips.Children.Clear();
+        var dark = ActualTheme == ElementTheme.Dark;
+        foreach (var reference in _pendingReferences)
+        {
+            var current = reference;
+            ComposerChips.Children.Add(BuildChip("引用：" + current.Title, () =>
+            {
+                _pendingReferences.Remove(current);
+                RebuildComposerChips();
+            }, dark));
+        }
+
+        foreach (var attachment in _pendingAttachments)
+        {
+            var current = attachment;
+            ComposerChips.Children.Add(BuildChip("附件：" + current.FileName, () =>
+            {
+                _pendingAttachments.Remove(current);
+                RebuildComposerChips();
+            }, dark));
+        }
+
+        ComposerChipsHost.Visibility = ComposerChips.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static Border BuildChip(string text, Action onRemove, bool dark)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            MaxWidth = 200,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = MochiPalette.UserText(dark),
+        };
+        var remove = new Button
+        {
+            Content = "×",
+            FontSize = 11,
+            Padding = new Thickness(4, 0, 4, 0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+        };
+        remove.Click += (_, _) => onRemove();
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        row.Children.Add(label);
+        row.Children.Add(remove);
+        return new Border
+        {
+            Background = MochiPalette.Card(dark),
+            BorderBrush = MochiPalette.CardStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(8, 2, 2, 2),
+            Child = row,
+        };
+    }
+
+    private void InputBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressInputChanged)
+        {
+            return;
+        }
+
+        var text = InputBox.Text;
+        if (text == "/")
+        {
+            ShowSlashMenu();
+        }
+        else if (text.EndsWith('@') && (text.Length == 1 || char.IsWhiteSpace(text[^2])))
+        {
+            ShowReferenceMenu();
+        }
+    }
+
+    private void ShowSlashMenu()
+    {
+        var flyout = new MenuFlyout();
+        foreach (var command in _services.SlashCommands.List())
+        {
+            var item = new MenuFlyoutItem { Text = command.Name };
+            ToolTipService.SetToolTip(item, command.Description);
+            item.Click += (_, _) =>
+            {
+                _suppressInputChanged = true;
+                InputBox.Text = command.Prompt;
+                InputBox.SelectionStart = InputBox.Text.Length;
+                _suppressInputChanged = false;
+                InputBox.Focus(FocusState.Programmatic);
+            };
+            flyout.Items.Add(item);
+        }
+
+        if (flyout.Items.Count > 0)
+        {
+            flyout.ShowAt(InputBox);
+        }
+    }
+
+    private void ShowReferenceMenu()
+    {
+        var flyout = new MenuFlyout();
+        var added = 0;
+        void AddItem(string label, string kind, string id, string title)
+        {
+            var item = new MenuFlyoutItem { Text = label };
+            item.Click += (_, _) => SelectReference(new MessageReference(kind, id, title));
+            flyout.Items.Add(item);
+            added++;
+        }
+
+        foreach (var note in _services.Data.ListNotes().Take(8))
+        {
+            AddItem("笔记｜" + note.Title, "note", note.Id, note.Title);
+        }
+
+        foreach (var fragment in _services.Data.ListFragments().Take(8))
+        {
+            var snippet = fragment.Text.Replace("\n", " ").Trim();
+            if (snippet.Length > 24)
+            {
+                snippet = snippet[..24] + "…";
+            }
+
+            AddItem("记录｜" + snippet, "fragment", fragment.Id, snippet);
+        }
+
+        foreach (var todo in _services.Data.ListTodos(TodoStatuses.Open).Take(8))
+        {
+            AddItem("待办｜" + todo.Title, "todo", todo.Id, todo.Title);
+        }
+
+        foreach (var session in _services.Sessions.ListSessions().Where(item => item.Id != _currentSessionId).Take(8))
+        {
+            AddItem("会话｜" + session.Title, "session", session.Id, session.Title);
+        }
+
+        if (added == 0)
+        {
+            flyout.Items.Add(new MenuFlyoutItem { Text = "没有可引用的内容", IsEnabled = false });
+        }
+
+        flyout.ShowAt(InputBox);
+    }
+
+    private void SelectReference(MessageReference reference)
+    {
+        if (!_pendingReferences.Any(item => item.Kind == reference.Kind && item.Id == reference.Id))
+        {
+            _pendingReferences.Add(reference);
+        }
+
+        _suppressInputChanged = true;
+        if (InputBox.Text.EndsWith('@'))
+        {
+            InputBox.Text = InputBox.Text[..^1];
+            InputBox.SelectionStart = InputBox.Text.Length;
+        }
+
+        _suppressInputChanged = false;
+        RebuildComposerChips();
+        InputBox.Focus(FocusState.Programmatic);
+    }
+
+    private async void Attach_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var picker = new FileOpenPicker { ViewMode = PickerViewMode.List };
+            picker.FileTypeFilter.Add("*");
+            var handle = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, handle);
+            var files = await picker.PickMultipleFilesAsync();
+            foreach (var file in files)
+            {
+                await AddAttachmentFileAsync(file.Path);
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowError("选择附件失败：" + exception.Message);
+        }
+    }
+
+    private async Task AddAttachmentFileAsync(string path)
+    {
+        if (_currentSessionId is null || string.IsNullOrEmpty(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var attachment = await _services.Attachments.SaveFileAsync(_currentSessionId, path);
+            _pendingAttachments.Add(attachment);
+            RebuildComposerChips();
+        }
+        catch (Exception exception)
+        {
+            ShowError("添加附件失败：" + exception.Message);
+        }
+    }
+
+    private async void InputBox_Paste(object sender, TextControlPasteEventArgs e)
+    {
+        try
+        {
+            var package = Clipboard.GetContent();
+            var hasBitmap = package.Contains(StandardDataFormats.Bitmap);
+            var hasFiles = package.Contains(StandardDataFormats.StorageItems);
+            if ((!hasBitmap && !hasFiles) || _currentSessionId is null)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (hasBitmap)
+            {
+                var reference = await package.GetBitmapAsync();
+                using var stream = await reference.OpenReadAsync();
+                var length = (int)stream.Size;
+                var bytes = new byte[length];
+                using (var reader = new DataReader(stream.GetInputStreamAt(0)))
+                {
+                    await reader.LoadAsync((uint)length);
+                    reader.ReadBytes(bytes);
+                }
+
+                var attachment = await _services.Attachments.SaveBytesAsync(_currentSessionId, "剪贴板图片.png", bytes, "image/png");
+                _pendingAttachments.Add(attachment);
+            }
+
+            if (hasFiles)
+            {
+                var items = await package.GetStorageItemsAsync();
+                foreach (var file in items.OfType<StorageFile>())
+                {
+                    await AddAttachmentFileAsync(file.Path);
+                }
+            }
+
+            RebuildComposerChips();
+        }
+        catch (Exception exception)
+        {
+            ShowError("读取剪贴板失败：" + exception.Message);
+        }
+    }
+
+    private void Composer_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems) || e.DataView.Contains(StandardDataFormats.Text))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+        }
+    }
+
+    private async void Composer_Drop(object sender, DragEventArgs e)
+    {
+        try
+        {
+            if (_currentSessionId is null)
+            {
+                return;
+            }
+
+            if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+                foreach (var file in items.OfType<StorageFile>())
+                {
+                    await AddAttachmentFileAsync(file.Path);
+                }
+            }
+            else if (e.DataView.Contains(StandardDataFormats.Text))
+            {
+                var dropped = await e.DataView.GetTextAsync();
+                if (!string.IsNullOrEmpty(dropped))
+                {
+                    InputBox.Text = InputBox.Text.Length == 0 ? dropped : InputBox.Text + "\n" + dropped;
+                    InputBox.SelectionStart = InputBox.Text.Length;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowError("拖入失败：" + exception.Message);
+        }
     }
 
     private void Home_Click(object sender, RoutedEventArgs e) => _onHome();

@@ -68,6 +68,10 @@ public enum FragmentSource
     Agent,
 }
 
+public sealed record MessageReference(string Kind, string Id, string Title);
+
+public sealed record AttachmentInput(string Id, string FileName, string MediaType, string StoredPath);
+
 public static class BlockKind
 {
     public const string Text = "text";
@@ -77,6 +81,13 @@ public static class BlockKind
     public const string Card = "card";
     public const string Attachment = "attachment";
     public const string Error = "error";
+    public const string Reference = "reference";
+}
+
+public static class TodoStatuses
+{
+    public const string Open = "open";
+    public const string Done = "done";
 }
 
 public static class JsonDefaults

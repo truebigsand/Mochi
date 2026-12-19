@@ -1,0 +1,190 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Mochi.App.Controls;
+using Mochi.App.Services;
+using Mochi.Core;
+using Mochi.Core.Data;
+using Windows.UI.Text;
+using FontWeights = Microsoft.UI.Text.FontWeights;
+
+namespace Mochi.App.Views;
+
+public sealed partial class TodosView : UserControl
+{
+    private readonly AppServices _services;
+    private bool _subscribed;
+
+    public TodosView(AppServices services)
+    {
+        _services = services;
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_subscribed)
+        {
+            _services.Data.Changed += OnDataChanged;
+            _subscribed = true;
+        }
+
+        Reload();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_subscribed)
+        {
+            _services.Data.Changed -= OnDataChanged;
+            _subscribed = false;
+        }
+    }
+
+    private void OnDataChanged(string kind)
+    {
+        if (!_subscribed || kind != "todos")
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(Reload);
+    }
+
+    private void Reload()
+    {
+        var query = SearchBox.Text.Trim();
+        var todos = query.Length == 0 ? _services.Data.ListTodos() : _services.Data.SearchTodos(query);
+        var dark = ActualTheme == ElementTheme.Dark;
+        ItemsPanel.Children.Clear();
+        foreach (var todo in todos)
+        {
+            ItemsPanel.Children.Add(BuildCard(todo, dark));
+        }
+
+        EmptyText.Visibility = todos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private Border BuildCard(TodoRecord todo, bool dark)
+    {
+        var done = todo.Status == TodoStatuses.Done;
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var check = new CheckBox { IsChecked = done, VerticalAlignment = VerticalAlignment.Top, MinWidth = 0 };
+        check.Click += (_, _) => _services.Data.SetTodoStatus(todo.Id, check.IsChecked == true ? TodoStatuses.Done : TodoStatuses.Open);
+        Grid.SetColumn(check, 0);
+        grid.Children.Add(check);
+
+        var content = new StackPanel { Spacing = 4 };
+        content.Children.Add(new TextBlock
+        {
+            Text = todo.Title,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            TextDecorations = done ? TextDecorations.Strikethrough : TextDecorations.None,
+            Opacity = done ? 0.6 : 1.0,
+        });
+        if (!string.IsNullOrWhiteSpace(todo.Notes))
+        {
+            content.Children.Add(new TextBlock { Text = todo.Notes, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, IsTextSelectionEnabled = true });
+        }
+
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(todo.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+        var meta = time + (string.IsNullOrWhiteSpace(todo.Tags) ? "" : $" · {todo.Tags}");
+        content.Children.Add(new TextBlock { Text = meta, FontSize = 11, Opacity = 0.55 });
+        Grid.SetColumn(content, 1);
+        grid.Children.Add(content);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Top };
+        var edit = new Button { Content = "编辑", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
+        var delete = new Button { Content = "删除", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
+        edit.Click += async (_, _) => await EditAsync(todo);
+        delete.Click += async (_, _) => await DeleteAsync(todo);
+        actions.Children.Add(edit);
+        actions.Children.Add(delete);
+        Grid.SetColumn(actions, 2);
+        grid.Children.Add(actions);
+
+        return new Border
+        {
+            Background = MochiPalette.Card(dark),
+            BorderBrush = MochiPalette.CardStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(10, 8, 12, 8),
+            Child = grid,
+        };
+    }
+
+    private async void Add_Click(object sender, RoutedEventArgs e) => await EditAsync(null);
+
+    private async Task EditAsync(TodoRecord? todo)
+    {
+        var titleBox = new TextBox { Text = todo?.Title ?? "", PlaceholderText = "要做什么" };
+        var notesBox = new TextBox { Text = todo?.Notes ?? "", PlaceholderText = "备注（可选）", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80, MaxHeight = 200 };
+        var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(titleBox);
+        panel.Children.Add(notesBox);
+        panel.Children.Add(tagsBox);
+        var dialog = new ContentDialog
+        {
+            Title = todo is null ? "新建待办" : "编辑待办",
+            Content = panel,
+            PrimaryButtonText = "保存",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var title = titleBox.Text.Trim();
+        if (title.Length == 0)
+        {
+            return;
+        }
+
+        var notes = notesBox.Text.Trim();
+        var tags = tagsBox.Text.Trim();
+        if (todo is null)
+        {
+            _services.Data.AddTodo(title, notes.Length == 0 ? null : notes, tags.Length == 0 ? null : tags);
+        }
+        else
+        {
+            _services.Data.UpdateTodo(todo with
+            {
+                Title = title,
+                Notes = notes.Length == 0 ? null : notes,
+                Tags = tags.Length == 0 ? null : tags,
+            });
+        }
+    }
+
+    private async Task DeleteAsync(TodoRecord todo)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "删除待办",
+            Content = $"确定删除「{todo.Title}」吗？",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            _services.Data.DeleteTodo(todo.Id);
+        }
+    }
+
+    private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload();
+}

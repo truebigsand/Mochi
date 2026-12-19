@@ -33,6 +33,8 @@ public sealed class MessageBlock
     public string? FileName { get; set; }
     public string? MediaType { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? RefKind { get; set; }
+    public string? RefId { get; set; }
 }
 
 public sealed class MessageRecord

@@ -1,0 +1,204 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Mochi.App.Controls;
+using Mochi.App.Services;
+using Mochi.Core;
+using Mochi.Core.Data;
+using Windows.UI.Text;
+using FontWeights = Microsoft.UI.Text.FontWeights;
+
+namespace Mochi.App.Views;
+
+public sealed partial class RecordsView : UserControl
+{
+    private readonly AppServices _services;
+    private bool _subscribed;
+
+    public RecordsView(AppServices services)
+    {
+        _services = services;
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_subscribed)
+        {
+            _services.Data.Changed += OnDataChanged;
+            _subscribed = true;
+        }
+
+        Reload();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_subscribed)
+        {
+            _services.Data.Changed -= OnDataChanged;
+            _subscribed = false;
+        }
+    }
+
+    private void OnDataChanged(string kind)
+    {
+        if (!_subscribed || kind != "fragments")
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(Reload);
+    }
+
+    private void Reload()
+    {
+        var query = SearchBox.Text.Trim();
+        var fragments = query.Length == 0 ? _services.Data.ListFragments() : _services.Data.SearchFragments(query);
+        var dark = ActualTheme == ElementTheme.Dark;
+        ItemsPanel.Children.Clear();
+        foreach (var fragment in fragments)
+        {
+            ItemsPanel.Children.Add(BuildCard(fragment, dark));
+        }
+
+        EmptyText.Visibility = fragments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private Border BuildCard(FragmentRecord fragment, bool dark)
+    {
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = fragment.Text,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            FontSize = 14,
+        });
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(fragment.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+        var source = fragment.Source switch
+        {
+            FragmentSource.Drop => "拖放",
+            FragmentSource.Clipboard => "剪贴板",
+            FragmentSource.Agent => "助手",
+            _ => "手动",
+        };
+        var metaText = $"{time} · {source}" + (string.IsNullOrWhiteSpace(fragment.Tags) ? "" : $" · {fragment.Tags}");
+        panel.Children.Add(new TextBlock { Text = metaText, FontSize = 11, Opacity = 0.6 });
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+        var edit = new Button { Content = "编辑", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
+        var delete = new Button { Content = "删除", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
+        edit.Click += async (_, _) => await EditAsync(fragment);
+        delete.Click += async (_, _) => await DeleteAsync(fragment);
+        actions.Children.Add(edit);
+        actions.Children.Add(delete);
+        panel.Children.Add(actions);
+
+        return new Border
+        {
+            Background = MochiPalette.Card(dark),
+            BorderBrush = MochiPalette.CardStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(12, 10, 12, 10),
+            Child = panel,
+        };
+    }
+
+    private async void Add_Click(object sender, RoutedEventArgs e) => await EditAsync(null);
+
+    private async Task EditAsync(FragmentRecord? fragment)
+    {
+        var textBox = new TextBox
+        {
+            Text = fragment?.Text ?? "",
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 140,
+            MaxHeight = 360,
+            PlaceholderText = "写点什么…",
+        };
+        var tagsBox = new TextBox { Text = fragment?.Tags ?? "", PlaceholderText = "标签（可选）" };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(textBox);
+        panel.Children.Add(tagsBox);
+        var dialog = new ContentDialog
+        {
+            Title = fragment is null ? "记一条" : "编辑记录",
+            Content = panel,
+            PrimaryButtonText = "保存",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var text = textBox.Text.Trim();
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        var tags = tagsBox.Text.Trim();
+        if (fragment is null)
+        {
+            _services.Data.AddFragment(FragmentSource.Manual, text, tags: tags.Length == 0 ? null : tags);
+        }
+        else
+        {
+            _services.Data.UpdateFragment(fragment with { Text = text, Tags = tags.Length == 0 ? null : tags });
+        }
+    }
+
+    private async Task DeleteAsync(FragmentRecord fragment)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "删除记录",
+            Content = "确定删除这条记录吗？",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            _services.Data.DeleteFragment(fragment.Id);
+        }
+    }
+
+    private void Clipboard_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var text = _services.Clipboard.ReadText();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowStatus("剪贴板里没有文本。", InfoBarSeverity.Warning);
+                return;
+            }
+
+            _services.Data.AddFragment(FragmentSource.Clipboard, text);
+            ShowStatus("已从剪贴板记下一条。");
+        }
+        catch (Exception exception)
+        {
+            ShowStatus(exception.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
+    {
+        StatusBar.Severity = severity;
+        StatusBar.Title = "";
+        StatusBar.Message = message;
+        StatusBar.IsOpen = true;
+    }
+
+    private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload();
+}

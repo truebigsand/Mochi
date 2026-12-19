@@ -14,6 +14,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -24,9 +25,21 @@
                     <TextBlock Text="Mochi · 日常" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
                 <Button Grid.Row="1" HorizontalAlignment="Stretch" Content="＋ 新对话" Click="NewSession_Click" Margin="0,0,0,8" />
-                <TextBox Grid.Row="2" x:Name="SearchBox" PlaceholderText="搜索会话" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
-                <ListView Grid.Row="3" x:Name="SessionList" SelectionChanged="SessionList_SelectionChanged" SelectionMode="Single" />
-                <StackPanel Grid.Row="4" Spacing="6" Margin="0,10,0,0">
+                <Grid Grid.Row="2" ColumnSpacing="4" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" HorizontalAlignment="Stretch" Content="对话" Click="ChatNav_Click" Padding="0,6" />
+                    <Button Grid.Column="1" HorizontalAlignment="Stretch" Content="记录" Click="RecordsNav_Click" Padding="0,6" />
+                    <Button Grid.Column="2" HorizontalAlignment="Stretch" Content="笔记" Click="NotesNav_Click" Padding="0,6" />
+                    <Button Grid.Column="3" HorizontalAlignment="Stretch" Content="待办" Click="TodosNav_Click" Padding="0,6" />
+                </Grid>
+                <TextBox Grid.Row="3" x:Name="SearchBox" PlaceholderText="搜索会话" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
+                <ListView Grid.Row="4" x:Name="SessionList" SelectionChanged="SessionList_SelectionChanged" SelectionMode="Single" />
+                <StackPanel Grid.Row="5" Spacing="6" Margin="0,10,0,0">
                     <Grid ColumnSpacing="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -39,7 +52,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <Grid Grid.Column="1">
+        <Grid x:Name="ChatArea" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -60,25 +73,32 @@
             <ScrollViewer Grid.Row="1" x:Name="MessagesScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="MessagesPanel" Spacing="16" Margin="24,4,24,16" />
             </ScrollViewer>
-            <Border Grid.Row="2" Margin="24,0,24,18" Padding="12" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Border Grid.Row="2" Margin="24,0,24,18" Padding="12" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" AllowDrop="True" DragOver="Composer_DragOver" Drop="Composer_Drop">
                 <Grid RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" ColumnSpacing="8">
+                    <ScrollViewer Grid.Row="0" x:Name="ComposerChipsHost" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                        <StackPanel x:Name="ComposerChips" Orientation="Horizontal" Spacing="6" />
+                    </ScrollViewer>
+                    <Grid Grid.Row="1" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="问点什么…（Enter 发送，Shift+Enter 换行）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="44" PreviewKeyDown="InputBox_PreviewKeyDown" BorderThickness="0" Background="Transparent" />
-                        <Button Grid.Column="1" x:Name="SendButton" Content="发送" Click="Send_Click" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" />
-                        <Button Grid.Column="2" x:Name="StopButton" Content="停止" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" />
+                        <TextBox Grid.Column="0" x:Name="InputBox" PlaceholderText="问点什么…（Enter 发送，Shift+Enter 换行；/ 指令，@ 引用）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" MinHeight="44" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" Paste="InputBox_Paste" BorderThickness="0" Background="Transparent" />
+                        <Button Grid.Column="1" x:Name="AttachButton" Content="附件" Click="Attach_Click" VerticalAlignment="Bottom" />
+                        <Button Grid.Column="2" x:Name="SendButton" Content="发送" Click="Send_Click" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" />
+                        <Button Grid.Column="3" x:Name="StopButton" Content="停止" Click="Stop_Click" VerticalAlignment="Bottom" IsEnabled="False" />
                     </Grid>
-                    <InfoBar Grid.Row="1" x:Name="NoticeBar" IsOpen="False" IsClosable="True" />
+                    <InfoBar Grid.Row="2" x:Name="NoticeBar" IsOpen="False" IsClosable="True" />
                 </Grid>
             </Border>
         </Grid>
+        <ContentControl x:Name="DataHost" Grid.Column="1" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

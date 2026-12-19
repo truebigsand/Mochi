@@ -104,6 +104,41 @@ public sealed class MessageView : ContentControl
     private static Border BuildUser(MessageRecord record, bool dark)
     {
         var text = string.Join("\n", record.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
+        var references = record.Blocks.Where(block => block.Kind == BlockKind.Reference).Select(block => block.Text ?? "引用").ToList();
+        var attachments = record.Blocks.Where(block => block.Kind == BlockKind.Attachment).Select(block => block.FileName ?? "附件").ToList();
+        var panel = new StackPanel { Spacing = 6 };
+        if (references.Count > 0)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "引用：" + string.Join("、", references.Select(title => $"「{title}」")),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = MochiPalette.UserText(dark),
+                Opacity = 0.7,
+            });
+        }
+
+        if (attachments.Count > 0)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "附件：" + string.Join("、", attachments),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = MochiPalette.UserText(dark),
+                Opacity = 0.7,
+            });
+        }
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = text,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            FontSize = 14,
+            Foreground = MochiPalette.UserText(dark),
+        });
         return new Border
         {
             Background = MochiPalette.UserBubble(dark),
@@ -111,14 +146,7 @@ public sealed class MessageView : ContentControl
             Padding = new Thickness(12, 9, 12, 9),
             HorizontalAlignment = HorizontalAlignment.Right,
             MaxWidth = 720,
-            Child = new TextBlock
-            {
-                Text = text,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                FontSize = 14,
-                Foreground = MochiPalette.UserText(dark),
-            },
+            Child = panel,
         };
     }
 
