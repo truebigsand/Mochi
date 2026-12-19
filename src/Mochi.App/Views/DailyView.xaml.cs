@@ -396,6 +396,7 @@ public sealed partial class DailyView : UserControl
         ModelPicker.IsEnabled = !_busy && _modelChoices.Count > 0;
         InputBox.IsEnabled = !_busy;
         AttachButton.IsEnabled = !_busy && _currentSessionId is not null;
+        NewSessionButton.IsEnabled = !_busy;
         if (_errorText is not null)
         {
             NoticeBar.Severity = InfoBarSeverity.Error;
@@ -827,6 +828,11 @@ public sealed partial class DailyView : UserControl
 
     private void NewSession_Click(object sender, RoutedEventArgs e)
     {
+        if (_busy)
+        {
+            return;
+        }
+
         var session = _services.Sessions.CreateSession("新对话", SessionOrigin.Daily);
         if (SearchBox.Text.Length > 0)
         {
