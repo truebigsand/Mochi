@@ -38,6 +38,7 @@ public sealed partial class WorkView : UserControl
     private bool _initialized;
     private bool _subscribed;
     private bool _busy;
+    private bool _focusComposerOnIdle;
     private bool _suppressSelection;
     private bool _suppressModelChange;
     private bool _suppressWorkspaceChange;
@@ -271,6 +272,7 @@ public sealed partial class WorkView : UserControl
 
     private void SelectSession(string id)
     {
+        _focusComposerOnIdle = false;
         _currentSessionId = id;
         _suppressSelection = true;
         SessionList.SelectedItem = SessionList.Items.OfType<ListViewItem>().FirstOrDefault(item => (string?)item.Tag == id);
@@ -612,6 +614,15 @@ public sealed partial class WorkView : UserControl
         {
             NoticeBar.ActionButton = null;
             NoticeBar.IsOpen = false;
+        }
+
+        if (_focusComposerOnIdle && !_busy)
+        {
+            _focusComposerOnIdle = false;
+            if (InputBox.IsEnabled)
+            {
+                InputBox.Focus(FocusState.Programmatic);
+            }
         }
     }
 
@@ -981,12 +992,18 @@ public sealed partial class WorkView : UserControl
             return;
         }
 
+        _focusComposerOnIdle = _busy;
         try
         {
             await _services.Runner.CancelTurnAsync(_currentSessionId);
+            if (_focusComposerOnIdle && !_busy)
+            {
+                UpdateUi();
+            }
         }
         catch (Exception exception)
         {
+            _focusComposerOnIdle = false;
             ShowError(exception.Message);
         }
     }
