@@ -37,6 +37,7 @@ public sealed partial class DailyView : UserControl
     private FrameworkElement? _welcome;
     private bool _stickToBottom = true;
     private double _lastVerticalOffset;
+    private Button? _settingsActionButton;
     private readonly List<MessageReference> _pendingReferences = [];
     private readonly List<AttachmentInput> _pendingAttachments = [];
     private bool _suppressInputChanged;
@@ -397,6 +398,7 @@ public sealed partial class DailyView : UserControl
             NoticeBar.Severity = InfoBarSeverity.Error;
             NoticeBar.Title = "";
             NoticeBar.Message = _errorText;
+            NoticeBar.ActionButton = null;
             NoticeBar.IsOpen = true;
         }
         else if (_modelChoices.Count == 0)
@@ -404,12 +406,32 @@ public sealed partial class DailyView : UserControl
             NoticeBar.Severity = InfoBarSeverity.Informational;
             NoticeBar.Title = "还没有模型配置";
             NoticeBar.Message = "打开设置添加模型后即可开始对话。";
+            NoticeBar.ActionButton = SettingsActionButton();
             NoticeBar.IsOpen = true;
         }
         else
         {
+            NoticeBar.ActionButton = null;
             NoticeBar.IsOpen = false;
         }
+    }
+
+    private Button SettingsActionButton()
+    {
+        if (_settingsActionButton is not null)
+        {
+            return _settingsActionButton;
+        }
+
+        var button = new Button { Content = "打开设置", FontSize = 12 };
+        if (Application.Current.Resources.TryGetValue("MochiSubtleButtonStyle", out var resource) && resource is Style style)
+        {
+            button.Style = style;
+        }
+
+        button.Click += (_, _) => _onSettings();
+        _settingsActionButton = button;
+        return button;
     }
 
     private void ShowError(string message)

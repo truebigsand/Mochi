@@ -8,7 +8,11 @@
         <Grid Padding="48,30,48,22">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="940" HorizontalAlignment="Center" Spacing="24" Padding="0,2,0,10">
-                    <InfoBar x:Name="SetupBar" IsOpen="False" Severity="Informational" Title="还没有模型配置" Message="打开设置添加一个模型配置后即可开始对话。" CornerRadius="10" />
+                    <InfoBar x:Name="SetupBar" IsOpen="False" Severity="Informational" Title="还没有模型配置" Message="打开设置添加一个模型配置后即可开始对话。" CornerRadius="10">
+                        <InfoBar.ActionButton>
+                            <Button Content="打开设置" Click="Settings_Click" Style="{StaticResource MochiSubtleButtonStyle}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                     <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
                         <Border Width="64" Height="64" CornerRadius="22" Background="{ThemeResource BrandMarkBrush}">
                             <TextBlock Text="麻" FontSize="30" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
