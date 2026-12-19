@@ -328,7 +328,7 @@ public sealed class MarkdownView : ContentControl
                 case AutolinkInline autolink:
                 {
                     var text = autolink.Url;
-                    var link = new Hyperlink();
+                    var link = new Hyperlink { Foreground = MochiPalette.Accent(dark) };
                     if (Uri.TryCreate(text, UriKind.Absolute, out var uri))
                     {
                         link.NavigateUri = uri;
@@ -356,7 +356,7 @@ public sealed class MarkdownView : ContentControl
 
     private static Hyperlink CreateHyperlink(LinkInline link, string url, bool dark)
     {
-        var hyperlink = new Hyperlink();
+        var hyperlink = new Hyperlink { Foreground = MochiPalette.Accent(dark) };
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
             hyperlink.NavigateUri = uri;
