@@ -139,7 +139,7 @@ public sealed partial class NotesView : UserControl
                 LoadEditor(note);
             }
         }
-        else
+        else if (query.Length == 0 || _editingId is null || _services.Data.GetNote(_editingId) is null)
         {
             BeginNew();
         }

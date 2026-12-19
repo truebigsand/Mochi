@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,465 字节，`SHA256 d80ed317cb47dc01e0e92e2dba8277ff64cdff55d29399b22b3fdd03cd22cd2e`
-- `Mochi.msix`：108,009,753 字节，`SHA256 e92741e3e3f9280f37e45c70dc4b24978d20b58981fd9725233d6bc87d707e56`
+- `Mochi-win-x64.zip`：122,488,471 字节，`SHA256 31d30e726aa99d6ca5b6ef69a878cd769ddabe6d4f96307b7578c73bf249d7b9`
+- `Mochi.msix`：108,009,757 字节，`SHA256 ce8f378dcaf274655e936569ec2f3d7e62d4f00cd8d3731889251d98136fcbc4`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -203,4 +203,5 @@
 - **关闭窗口到托盘前自动保存笔记草稿**：`App.OnMainWindowClosing` 在持久化窗口位置后触发静态事件 `MainWindowClosing`；`NotesView` 加载时订阅、卸载时退订，收到事件即调用 `AutoSaveDraft`。实测用 UIA 切到笔记页并选择「Mochi 使用心得」，向正文追加 `EXIT-SAVE-999` 后停留本页：发送 `WM_CLOSE` 前测试库中带标记笔记 0 条；发送 `WM_CLOSE` 后应用进程仍存活（窗口隐藏到托盘），库中带标记笔记变为 1 条，为「Mochi 使用心得」，`ContentMd` 长度 50 且包含 `EXIT-SAVE-999`。
 - **首页最近会话实时刷新**：`HomeView` 加载时订阅 `SessionEventBus`，遇到 `SessionChangedEvent`、`SessionDeletedEvent`、`SessionResetEvent` 在 UI 线程刷新，卸载时退订。实测 `lastPage=home` 且桌宠可见：初始最近会话 3 条「整理今天的记录 | 桌宠对话 | 检查示例项目结构」；通过 UIA 在桌宠展开后点击「新对话」，首页无需切换页面即变为 4 条「新对话 | 整理今天的记录 | 桌宠对话 | 检查示例项目结构」。
 - **删除确认框展示条目上下文**：笔记删除确认显示当前标题（空标题回退「未命名笔记」），记录删除确认显示去换行并截断到 24 字的摘录。UIA 实测：选中笔记「Mochi 使用心得」点「删除」，确认框文本为「确定删除「Mochi 使用心得」吗？」；记录页点「删除记录：周四下午三点，设计评审。」对应的删除按钮，确认框文本为「确定删除这条记录吗？\n「周四下午三点，设计评审。」」；两次均点击「取消」未删除。
+- **笔记搜索无匹配保留编辑上下文**：`NotesView.Reload` 在列表为空但有非空查询且 `_editingId` 对应笔记仍存在时不调用 `BeginNew`，保留当前编辑器；清除搜索后按保留的 `_editingId` 重新选中。实测「Mochi 使用心得」（正文 36 字）追加 `SEARCH-KEEP-42` 后输入不存在关键词 `zzz-no-match`：列表为空、空状态「没有找到匹配的笔记。」可见，标题仍为「Mochi 使用心得」且正文保留标记，库中该笔记长度 51 已自动保存；清空搜索后列表恢复 3 条并仍选中「Mochi 使用心得」，正文标记仍在。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
