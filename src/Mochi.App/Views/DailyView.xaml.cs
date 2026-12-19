@@ -1063,6 +1063,8 @@ public sealed partial class DailyView : UserControl
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, "移除" + text);
+        ToolTipService.SetToolTip(remove, "移除");
         remove.Click += (_, _) => onRemove();
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         row.Children.Add(label);
