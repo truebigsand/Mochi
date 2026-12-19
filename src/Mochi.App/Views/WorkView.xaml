@@ -70,7 +70,7 @@
         </Border>
 
         <Border Grid.Column="1" IsHitTestVisible="False" Background="{ThemeResource ChatGlowBrush}" />
-        <Grid Grid.Column="1" x:Name="ChatArea">
+        <Grid Grid.Column="1" x:Name="ChatArea" MaxWidth="1280">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

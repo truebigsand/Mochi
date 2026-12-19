@@ -47,7 +47,7 @@
             </Grid>
         </Border>
         <Border Grid.Column="1" IsHitTestVisible="False" Background="{ThemeResource ChatGlowBrush}" />
-        <Grid x:Name="ChatArea" Grid.Column="1">
+        <Grid x:Name="ChatArea" Grid.Column="1" MaxWidth="1120">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />

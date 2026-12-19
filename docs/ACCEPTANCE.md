@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,482,181 字节，`SHA256 fa0bf14581aebd921fd4f9192bba8f374f5e4fed9d13b7a1f9584160ddf5ba16`
-- `Mochi.msix`：108,004,110 字节，`SHA256 421ffdc0a6db9056b29056439bbe4623e34cae6b55a9e5c789fd2193099ae64f`
+- `Mochi-win-x64.zip`：122,482,195 字节，`SHA256 52f02146fda41cf1c01c3a75bef97a21d83dfb075e0f5bf0ddf42fd235e23a5a`
+- `Mochi.msix`：108,004,108 字节，`SHA256 af7728d5f2ce0ccf946e55221d6d426107f380d6b02726e6a25fadafd5745f63`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -147,7 +147,7 @@
 
 ## 四、证据索引
 
-- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板。
+- 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页。
 - Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
@@ -168,6 +168,7 @@
 - **首次启动空状态**：使用空数据目录启动时，首页模型配置提示条、hero 内容、两张模式卡片与页脚都落在同一个 940 逻辑像素宽的居中列内，提示条与卡片左右边缘对齐；最近会话显示自动创建的桌宠对话，无溢出或裁切。
 - **窗口尺寸与窄宽布局**：主窗口默认尺寸 1240×800，最小 1220×680。`SetWindowPos(900×560)` 与 UIA `TransformPattern.Resize(900,600)` 均被夹取到 1220×680；工作模式在 1220×680 下标题「检查示例项目结构」与副标题完整显示，不再出现 1100×640 时标题被截成「检…」的情况；空数据首次启动在 1240×800 下提示条、卡片与页脚仍同宽对齐。截图见 `work-min.png` 与更新的 `first-run.png`。
 - **窗口位置与最大化状态持久化**：普通 1280×820 启动后用 UIA `TransformPattern.Resize(1400, 860)`、最大化并关闭主窗口，进程隐藏到托盘，保存 `mainX=120、mainY=90、mainW=1400、mainH=860、mainMaximized=true`。重启后 UIA 读取初始状态为 `Maximized`；还原 `Normal` 后窗口边界为 `120,90,1400×860`；再缩为 `1320×780` 以普通态关闭，保存 `mainW=1320、mainH=780、mainMaximized=false`；再次重启为 `Normal`、边界 `120,90,1320×780`。修复前关闭最大化窗口会保存 `mainX=-8、mainY=-8、mainW=2576、mainH=1408`，重启后成为越界的大号普通窗口。托盘退出走同一 Closing 持久化路径。
+- **超宽屏内容列限宽**：`DailyView.ChatArea` 设 `MaxWidth=1120`、`WorkView.ChatArea` 设 `MaxWidth=1280`、`SettingsView` 内容网格设 `MaxWidth=1320`，覆盖日常对话/记录/笔记/待办、工作对话与全部设置分区；常规 1280 窗口和 1220×680 最小窗口的可用宽度低于上限，布局不变。2576×1408 最大化窗口实测（UIA，窗口左上 -8,-8）：日常 `TitleText` 边界 `880,68,748×30`、`ModelPicker` 为 `1636,71,198×42`（居中内容列 x=852..1972，宽 1120）；工作 `TitleText` 为 `606,68,908×30`、`ModelPicker` 为 `1522,71,198×42`（内容列 x=578..1858，宽 1280）；设置 `SectionList` 为 `627,142,198×342`，内容整体居中且不再横跨整屏。截图见 `max-daily.png`、`max-work.png`、`max-settings.png`。
 - **下拉框与单选按钮焦点**：`ComboBoxBackgroundBorderBrushFocused` 覆盖为品牌粉（深 #F2A9BB、浅 #C54A6E），ComboBox 与 RadioButton 的焦点描边也套用品牌色；UIA 聚焦日常页模型下拉框后实拍可见粉色圆角边框，下拉内容保持可读；单选按钮 checked 资源已在已答提问卡的禁用态截图中不再呈系统蓝。
 - **内容对话框主题**：新增 `DialogSurfaceBrush`（深 #242730、浅 #FFFFFF）与隐式 `ContentDialog` 样式（1px 品牌描边、16px 圆角），22 处 `ContentDialog` 统一经 `DialogTheme.Apply` 在打开后套用按钮与焦点资源。实测笔记删除确认（`DefaultButton=Close`）的默认「取消」按钮、记录「＋ 记一条」新建对话框（`DefaultButton=Primary`）的默认「保存」按钮均为品牌粉（背景像素 #F2A9BB），另一按钮为中性圆角；对话框中聚焦的多行文本框显示品牌粉圆角边框（`标签（可选）` 未聚焦保持中性），连续两次复测填充色一致。此前默认按钮由 WinUI 模板硬编码的 `AccentButtonStyle` 渲染为系统亮蓝，弹层内文本框焦点也回退系统蓝。截图见 `delete-dialog.png`、`records-dialog.png`。
 - **Markdown 链接与下拉框焦点提示条**：`MarkdownView` 的 `LinkInline` 与 `AutolinkInline` 都设置 `Foreground = MochiPalette.Accent(dark)`。在隔离的数据目录里写入含 `[Mochi 文档](...)`、裸 URLs 与第二个链接的助手消息，修复前链接为系统浅蓝（消息文本区域青蓝像素 473、品牌粉 0），修复后同一区域青蓝 0、品牌粉 407（其中 #F2A9BB 为 405），与行内代码同色。聚焦日常页模型下拉框时，ComboBox 模板 Focused 状态的左侧提示条由 `ComboBoxItemPillFillBrush` 系统蓝改为品牌粉；同一窗口的下拉框区域统计青蓝 0、品牌粉 412，粉色圆角边框保留。截图见 `markdown-links-before.png` 与 `combo-focus.png`。
