@@ -15,6 +15,8 @@
 - **交互**：`show_card` 卡片（单选、多选、确认）、审批（允许一次 / 本会话 / 始终 / 拒绝）、停止、撤销、重新生成、从消息分叉、会话导出 Markdown。
 - **数据**：SQLite 本地存储、附件目录、笔记与碎片、待办、模板、斜杠命令、MCP 配置；API Key 使用 Windows DPAPI 当前用户加密。
 
+发布包见 [GitHub Releases](https://github.com/truebigsand/Mochi/releases)。
+
 ## 截图
 
 | 日常模式 | 工作模式 |

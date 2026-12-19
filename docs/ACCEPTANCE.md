@@ -8,14 +8,14 @@
 
 | 项目 | 结果 | 证据 |
 | --- | --- | --- |
-| Core 测试 | 通过 49 / 49 | 本地以 `dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Debug` 运行；CI 工作流使用 Release 配置，首次 CI（run 50495829162）通过 |
+| Core 测试 | 通过 49 / 49 | 本地以 `dotnet test tests/Mochi.Core.Tests/Mochi.Core.Tests.csproj -c Debug` 运行；CI 工作流使用 Release 配置，run 50495829162 与 50496119769 均通过 |
 | App Debug 构建 | 成功，0 警告 0 错误 | `dotnet build src/Mochi.App/Mochi.App.csproj -c Debug -p:Platform=x64 -p:WindowsPackageType=None -p:EnableMsixTooling=false` |
 | App Release 无打包构建 | 成功，0 错误 | `scripts/package.ps1` 内部执行 |
 | 绿色版 | 产出并可运行 | `scripts/out/Mochi-win-x64.zip`；解压到 `_scratch\zip-test` 后启动，窗口 `Mochi` 与 `Mochi 麻薯` 出现 |
 | MSIX | 已产出并签名 | `scripts/out/Mochi.msix`，`signtool` 返回 Successfully signed；证书 `CN=truebigsand`，Thumbprint `316834B9832307D7D831A62A92BEBC44EA473A93` |
 | MSIX 安装 | 未完成 | `Add-AppxPackage` 返回 `0x80073CF0` / `0x800B0109`：根证书必须受信任；当前用户不是管理员，无法写入 `Cert:\LocalMachine\TrustedPeople/Root`（`LocalMachine` 存储 Open 报「拒绝访问」），CurrentUser 信任不被部署服务接受 |
-| GitHub Actions CI | 通过 | 工作流 `.github/workflows/ci.yml`；run [50495829162](https://github.com/truebigsand/Mochi/actions/runs/50495829162) 在 commit `0046846` 上 Restore、Core tests、Build App (unpackaged) 全部成功 |
-| GitHub Actions Release | 未运行 | 需要推送 `v*` tag；工作流已加入 `.github/workflows/release.yml`，无 Secrets 时产出未签名 MSIX |
+| GitHub Actions CI | 通过 | 工作流 `.github/workflows/ci.yml`；run [50495829162](https://github.com/truebigsand/Mochi/actions/runs/50495829162)（`0046846`）与 [50496119769](https://github.com/truebigsand/Mochi/actions/runs/50496119769)（`769d10d`）的 Restore、Core tests、Build App (unpackaged) 全部成功 |
+| GitHub Actions Release | 通过 | tag `v0.1.0` 触发 run [50496124093](https://github.com/truebigsand/Mochi/actions/runs/50496124093)；Release [Mochi v0.1.0](https://github.com/truebigsand/Mochi/releases/tag/v0.1.0) 附带 `Mochi-win-x64.zip`（109,005,183 字节）、`Mochi.msix`（108,159,439 字节）与 `SHA256SUMS.txt`。本次未配置签名 Secrets，MSIX 为未签名产物，故不带 `.cer` |
 
 构建产物校验（本机打包）：
 
@@ -115,7 +115,7 @@
 - [x] `scripts/release.ps1`、开发证书说明、`.github/workflows/ci.yml`、`.github/workflows/release.yml` 已编写。
 - [x] README（中文、安装、使用、权限边界、构建、打包、已知限制）、`docs/ARCHITECTURE.md`、`docs/ACCEPTANCE.md`、截图 `docs/images/*.png`。
 - [x] GitHub Actions CI 在 `windows-latest` 上 Restore、Release 配置 Core 测试与 App 无打包构建全部通过（run 50495829162）。
-- [ ] Release 工作流的 tag 构建与附件上传（未触发 tag）。
+- [x] Release 工作流：tag `v0.1.0` 成功构建并上传绿色版、未签名 MSIX 与校验文件，GitHub Release 可下载。
 - [ ] 新机器按 README 安装验证（仅在本机验证了绿色版；MSIX 安装受当前用户权限限制）。
 
 ## 三、待手动/真实凭据复验清单
