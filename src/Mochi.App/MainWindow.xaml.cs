@@ -42,7 +42,11 @@ public sealed partial class MainWindow : Window
         {
         }
         ExtendsContentIntoTitleBar = true;
-        Shell.Loaded += (_, _) => SetTitleBar(TitleBarBrand);
+        Shell.Loaded += (_, _) =>
+        {
+            SetTitleBar(TitleBarBrand);
+            InitialFocusSink.Focus(FocusState.Programmatic);
+        };
         ConfigureCaptionButtons();
         RestorePlacement();
     }
