@@ -14,6 +14,9 @@ public sealed partial class NotesView : UserControl
     private string? _editingId;
     private bool _suppressSelection;
     private bool _subscribed;
+    private bool _loadingEditor;
+    private bool _dirty;
+    private bool _ignoreSelfChange;
 
     public NotesView(AppServices services)
     {
@@ -36,6 +39,11 @@ public sealed partial class NotesView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (_dirty)
+        {
+            AutoSaveDraft();
+        }
+
         if (_subscribed)
         {
             _services.Data.Changed -= OnDataChanged;
@@ -50,11 +58,30 @@ public sealed partial class NotesView : UserControl
             return;
         }
 
-        DispatcherQueue.TryEnqueue(() => Reload(_editingId));
+        if (_ignoreSelfChange)
+        {
+            _ignoreSelfChange = false;
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_dirty && !AutoSaveDraft())
+            {
+                return;
+            }
+
+            Reload(_editingId);
+        });
     }
 
     private void Reload(string? preferId = null)
     {
+        if (_dirty && !AutoSaveDraft())
+        {
+            return;
+        }
+
         var query = SearchBox.Text.Trim();
         var notes = query.Length == 0 ? _services.Data.ListNotes() : _services.Data.SearchNotes(query);
         _suppressSelection = true;
@@ -109,9 +136,26 @@ public sealed partial class NotesView : UserControl
 
     private void LoadEditor(NoteRecord note)
     {
-        TitleBox.Text = note.Title;
-        TagsBox.Text = note.Tags ?? "";
-        ContentBox.Text = note.ContentMd;
+        _loadingEditor = true;
+        try
+        {
+            TitleBox.Text = note.Title;
+            TagsBox.Text = note.Tags ?? "";
+            ContentBox.Text = note.ContentMd;
+        }
+        finally
+        {
+            _loadingEditor = false;
+            _dirty = false;
+        }
+    }
+
+    private void Editor_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loadingEditor)
+        {
+            _dirty = true;
+        }
     }
 
     private void BeginNew()
@@ -120,18 +164,48 @@ public sealed partial class NotesView : UserControl
         _suppressSelection = true;
         NotesList.SelectedItem = null;
         _suppressSelection = false;
-        TitleBox.Text = "";
-        TagsBox.Text = "";
-        ContentBox.Text = "";
+        _loadingEditor = true;
+        try
+        {
+            TitleBox.Text = "";
+            TagsBox.Text = "";
+            ContentBox.Text = "";
+        }
+        finally
+        {
+            _loadingEditor = false;
+            _dirty = false;
+        }
+
         StatusBar.IsOpen = false;
     }
 
-    private void New_Click(object sender, RoutedEventArgs e) => BeginNew();
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dirty)
+        {
+            if (!AutoSaveDraft())
+            {
+                return;
+            }
+
+            Reload(null);
+        }
+
+        BeginNew();
+    }
 
     private void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSelection || NotesList.SelectedItem is not ListViewItem { Tag: string id })
         {
+            return;
+        }
+
+        if (_dirty)
+        {
+            AutoSaveDraft();
+            Reload(id);
             return;
         }
 
@@ -159,26 +233,35 @@ public sealed partial class NotesView : UserControl
         try
         {
             string id;
-            if (_editingId is null)
+            _ignoreSelfChange = true;
+            try
             {
-                var note = _services.Data.AddNote(title, content, tags.Length == 0 ? null : tags);
-                id = note.Id;
-            }
-            else
-            {
-                var note = _services.Data.GetNote(_editingId);
-                if (note is null)
+                if (_editingId is null)
                 {
-                    BeginNew();
-                    ShowStatus("这篇笔记已经不存在。", InfoBarSeverity.Warning);
-                    return;
+                    var note = _services.Data.AddNote(title, content, tags.Length == 0 ? null : tags);
+                    id = note.Id;
                 }
+                else
+                {
+                    var note = _services.Data.GetNote(_editingId);
+                    if (note is null)
+                    {
+                        BeginNew();
+                        ShowStatus("这篇笔记已经不存在。", InfoBarSeverity.Warning);
+                        return;
+                    }
 
-                _services.Data.UpdateNote(note with { Title = title, ContentMd = content, Tags = tags.Length == 0 ? null : tags });
-                id = _editingId;
+                    _services.Data.UpdateNote(note with { Title = title, ContentMd = content, Tags = tags.Length == 0 ? null : tags });
+                    id = _editingId;
+                }
+            }
+            finally
+            {
+                _ignoreSelfChange = false;
             }
 
             _editingId = id;
+            _dirty = false;
             Reload(id);
             ShowStatus("已保存。");
         }
@@ -213,6 +296,7 @@ public sealed partial class NotesView : UserControl
 
         _services.Data.DeleteNote(_editingId);
         _editingId = null;
+        _dirty = false;
         Reload();
         ShowStatus("已删除。");
     }
@@ -240,6 +324,64 @@ public sealed partial class NotesView : UserControl
         catch (Exception exception)
         {
             ShowStatus(exception.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private bool AutoSaveDraft()
+    {
+        if (!_dirty)
+        {
+            return true;
+        }
+
+        var title = TitleBox.Text.Trim();
+        var content = ContentBox.Text;
+        var tags = TagsBox.Text.Trim();
+        if (_editingId is null && title.Length == 0 && content.Trim().Length == 0 && tags.Length == 0)
+        {
+            _dirty = false;
+            return true;
+        }
+
+        if (title.Length == 0)
+        {
+            title = "未命名笔记";
+        }
+
+        try
+        {
+            _ignoreSelfChange = true;
+            try
+            {
+                if (_editingId is null)
+                {
+                    var created = _services.Data.AddNote(title, content, tags.Length == 0 ? null : tags);
+                    _editingId = created.Id;
+                }
+                else
+                {
+                    var note = _services.Data.GetNote(_editingId);
+                    if (note is null)
+                    {
+                        _dirty = false;
+                        return true;
+                    }
+
+                    _services.Data.UpdateNote(note with { Title = title, ContentMd = content, Tags = tags.Length == 0 ? null : tags });
+                }
+            }
+            finally
+            {
+                _ignoreSelfChange = false;
+            }
+
+            _dirty = false;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            return false;
         }
     }
 

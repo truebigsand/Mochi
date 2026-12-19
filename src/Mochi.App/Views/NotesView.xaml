@@ -30,9 +30,9 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBox Grid.Row="0" x:Name="TitleBox" PlaceholderText="标题" FontSize="16" />
-                <TextBox Grid.Row="1" x:Name="TagsBox" PlaceholderText="标签（可选）" />
-                <TextBox Grid.Row="2" x:Name="ContentBox" PlaceholderText="Markdown 正文…" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                <TextBox Grid.Row="0" x:Name="TitleBox" PlaceholderText="标题" FontSize="16" TextChanged="Editor_TextChanged" />
+                <TextBox Grid.Row="1" x:Name="TagsBox" PlaceholderText="标签（可选）" TextChanged="Editor_TextChanged" />
+                <TextBox Grid.Row="2" x:Name="ContentBox" PlaceholderText="Markdown 正文…" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" ScrollViewer.VerticalScrollBarVisibility="Auto" TextChanged="Editor_TextChanged" />
                 <InfoBar Grid.Row="3" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
                 <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
                         <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />

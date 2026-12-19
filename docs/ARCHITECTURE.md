@@ -34,6 +34,8 @@
 
 聊天区滚动策略：`DailyView` 与 `WorkView` 的 `MessagesScroll` 以距底 24px 作为贴底阈值；`ViewChanged` 通过 `VerticalOffset` 是否减小区分用户上滚与内容增长或重新加载。贴底时随流式内容持续滚到最新；用户上滚后停止自动滚动并显示 36×36 的 `ScrollToBottomButton`（`ScrollToBottomButtonStyle`：`DialogSurfaceBrush` 背景、`CardStrokeBrush` 1px 边框、18 圆角，品牌柔粉悬停/按下与品牌焦点框）；点击浮钮或发送新消息恢复并滚到底部，切换会话与空状态会重置贴底状态。
 
+笔记页编辑区用标题、标签、正文三个 `TextBox` 的 `TextChanged` 跟踪未保存改动（加载与清空时抑制）。切换笔记、点击「新建笔记」、编辑中搜索或刷新列表、离开笔记页以及外部笔记数据变化时，若有草稿改动会先调用 `AutoSaveDraft` 写入 SQLite；空草稿不新建，标题留空保存为「未命名笔记」，自身写入通过 `_ignoreSelfChange` 抑制重复刷新。
+
 ## 存储
 
 `MochiDb` 使用 SQLite WAL 与幂等建表，数据库位于 `<数据目录>\mochi.db`。主要表：
