@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+publish/
+AppPackages/
+*.msix
+*.user
+*.suo
+*.nupkg
+# Visual Studio
+.vs/
+*.vsidx
+*.VC.db
+# Test results
+TestResults/
+coverage*/
+# Local secrets and packages
+*.pfx
+*.cer.key
+.env
+local.settings.json
+scripts/out/
+# OS
+Thumbs.db
+.DS_Store

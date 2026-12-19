@@ -1,0 +1,6 @@
+{
+  "profiles": {
+    "Mochi (Unpackaged)": { "commandName": "Project" },
+    "Mochi (Package)": { "commandName": "MsixPackage" }
+  }
+}
