@@ -68,6 +68,12 @@
                             <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F7FFFFFF" />
                             <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F7FFFFFF" />
                             <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#1A000000" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#24C54A6E" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#33C54A6E" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPressed" Color="#24C54A6E" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPointerOver" Color="#C54A6E" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPressed" Color="#C54A6E" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Default">
                             <SolidColorBrush x:Key="BrandAccentBrush" Color="#F2A9BB" />
@@ -128,6 +134,12 @@
                             <SolidColorBrush x:Key="DialogSurfaceBrush" Color="#F2242730" />
                             <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F2242730" />
                             <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#3C414D" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#24F2A9BB" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#38F2A9BB" />
+                            <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPressed" Color="#24F2A9BB" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForeground" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPointerOver" Color="#F2A9BB" />
+                            <SolidColorBrush x:Key="TreeViewItemSelectionIndicatorForegroundPressed" Color="#F2A9BB" />
                         </ResourceDictionary>
                     </ResourceDictionary.ThemeDictionaries>
                 </ResourceDictionary>
