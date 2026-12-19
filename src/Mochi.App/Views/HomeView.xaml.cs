@@ -29,14 +29,34 @@ public sealed partial class HomeView : UserControl
         RecentsList.Items.Clear();
         var sessions = _services.Sessions.ListSessions().Take(8).ToList();
         EmptyRecents.Visibility = sessions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RecentsCard.Visibility = sessions.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         foreach (var session in sessions)
         {
-            var mode = session.Origin == SessionOrigin.Work ? "工作模式" : "日常模式";
+            var mode = session.Origin switch
+            {
+                SessionOrigin.Work => "工作模式",
+                SessionOrigin.Pet => "桌宠",
+                _ => "日常模式",
+            };
             var time = DateTimeOffset.FromUnixTimeMilliseconds(session.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new FontIcon
+            {
+                Glyph = session.Origin == SessionOrigin.Work ? "\uE943" : "\uE8BD",
+                FontSize = 14,
+                Opacity = 0.72,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
             var panel = new StackPanel { Spacing = 2 };
-            panel.Children.Add(new TextBlock { Text = session.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-            panel.Children.Add(new TextBlock { Text = $"{mode} · {time}", FontSize = 11, Opacity = 0.6 });
-            RecentsList.Items.Add(new ListViewItem { Content = panel, Tag = session, HorizontalAlignment = HorizontalAlignment.Stretch });
+            panel.Children.Add(new TextBlock { Text = session.Title, FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            panel.Children.Add(new TextBlock { Text = mode + " · " + time, FontSize = 11, Opacity = 0.55 });
+            Grid.SetColumn(panel, 1);
+            row.Children.Add(panel);
+            var item = new ListViewItem { Content = row, Tag = session };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
+            RecentsList.Items.Add(item);
         }
     }
 

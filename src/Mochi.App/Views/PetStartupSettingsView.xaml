@@ -27,7 +27,7 @@
             </StackPanel>
             <TextBlock Text="默认 Ctrl + Alt + M。快捷键被其他程序占用时会提示失败，并保留原来的快捷键。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <TextBlock x:Name="HotkeyStatusText" FontSize="12" TextWrapping="Wrap" />
-            <Button Content="保存" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                    <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" HorizontalAlignment="Left" Margin="0,6,0,0" />
             <TextBlock Text="关闭主窗口只会把主窗口收进托盘；桌宠与托盘常驻，只有托盘菜单「退出」才会结束应用。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>

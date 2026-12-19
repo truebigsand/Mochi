@@ -30,6 +30,8 @@
 
 主窗口通过 `ShowHome`、`ShowDaily`、`ShowWork`、`ShowSettings` 替换 `RootHost` 内容；`DailyView`、`WorkView` 与 `SettingsView` 都是 UserControl。
 
+主窗口使用 48 逻辑像素高的自绘 AppBar 作为标题栏：左侧是品牌区（同时作为拖动区），中间是首页按钮、日常/工作双状态开关（滑块覆盖当前模式文字），右侧是设置按钮；模式开关的滑块位置与文字由 `MainWindow.UpdateNav` 更新。`ExtendsContentIntoTitleBar` 与 `TitleBarHeightOption.Tall` 让系统最小化/最大化/关闭按钮为 48×48，与 AppBar 等高对齐；右侧为系统按钮预留 146 逻辑像素。颜色、圆角与控件高度集中在 `App.xaml`：基础高度 34（输入、列表、正文按钮）、38（AppBar 图标与模式开关），圆角 8（分段标签）/10（按钮、输入、列表项）/12（开关与部分消息卡片）/14（卡片、消息卡片）/16-18（大容器）。`SessionListItemStyle` 使用自定义 `ListViewItem` 模板绘制圆角选中与悬停背景，并复用于会话、首页最近会话、笔记和设置分区等列表。
+
 ## 存储
 
 `MochiDb` 使用 SQLite WAL 与幂等建表，数据库位于 `<数据目录>\mochi.db`。主要表：
@@ -98,11 +100,11 @@
 
 `PetWindow` 是无边框、置顶、不进任务栏/Alt-Tab 的 WinUI 窗口：
 
-- 构造时设置 `OverlappedPresenter.SetBorderAndTitleBar(false, false)`、不可调整大小/最大化/最小化，`AppWindow.IsShownInSwitchers = false`，并设置 WS_EX_TOOLWINDOW。
+- 构造时设置 `OverlappedPresenter.SetBorderAndTitleBar(false, false)`、不可调整大小/最大化/最小化，`AppWindow.IsShownInSwitchers = false`；清除窗口样式中的 WS_CAPTION 与 WS_THICKFRAME 并设置 WS_EX_TOOLWINDOW，同时通过 DWM 去掉边框绘制，避免圆角区域外出现系统白边。
 - 折叠态窗口尺寸 112 逻辑像素，`SetWindowRgn` 用椭圆区域；展开态 384×580 逻辑像素，用圆角矩形区域；按 `GetDpiForWindow` 缩放。
 - 折叠面是一个自定义样式的 Button（`AutomationProperties.Name = 麻薯桌宠`），有单击展开、双击打开日常主界面、拖动移动、右键菜单和拖放事件。单击/双击通过 Click 时间戳区分；拖动通过 `UIElement.PointerPressed/Moved/Released` 的 handledEventsToo 处理，读取 `GetCursorPos` 计算窗口位移，拖动结束后把 `petX/petY` 写入设置。
 - 位置在展开时按显示器工作区调整，收起时回到保存的折叠位置；位置记忆在 `petX/petY`，置顶状态在 `petTopmost`，显隐状态在 `petVisible`。
-- 折叠与展开头部都使用 `MochiPetVisual`：纯 XAML 矢量形状（身体、耳朵、眼睛、腮红、嘴巴、状态徽标）+ Storyboard 动画；状态由 `PetViewState` 驱动——Idle（呼吸）、Thinking（上下浮动）、WaitingApproval（徽标脉冲）、Done（弹跳+勾）、Error（晃动+红色感叹号），眼睛有独立定时器进行眨眼。
+- 折叠态与展开头部使用简洁的笑脸图标（Segoe Fluent 字形，置于粉白渐变底上），不使用自绘角色图形；展开头部显示图标、标题、`StatusText`（待机中 / 思考中 / 等你处理 / 完成 / 出错了）与三个图标按钮：新对话、打开主界面、收起。收起按钮与头部图标按钮都绑定 `Collapse_Click`，按 Esc 也可收起；`PetWindow.ApplyRegion` 在缩放/状态变化时同步窗口区域，`RemoveWindowBorder` 消除 DWM 白边。窗口根与展开背景使用不透明的 `PetBackgroundBrush`，避免透明内容透出窗口底色。
 - 展开对话复用 `MessageView`（`hideTools: true`），使用紧凑卡片与审批条；每条消息视图的文字与操作控件都是原生 XAML。
 - `PetWindow` 直接读写 `SessionStore`/`SettingsService`/`ChatRunner`，并通过 `SessionEventBus` 与主窗口同步。折叠态的右键菜单、打开日常/工作/设置/退出等通过构造时传入的回调转到 `App`。
 

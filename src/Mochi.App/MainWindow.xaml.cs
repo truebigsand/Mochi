@@ -10,13 +10,50 @@ public sealed partial class MainWindow : Window
 {
     private readonly AppServices _services;
     private Action? _returnAction;
+    private string _activePage = "home";
+    private string _mode = "daily";
 
     public MainWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         AppWindow.Title = "Mochi";
+        ExtendsContentIntoTitleBar = true;
+        Shell.Loaded += (_, _) => SetTitleBar(TitleBarBrand);
+        ConfigureCaptionButtons();
         RestorePlacement();
+    }
+
+    private void ConfigureCaptionButtons()
+    {
+        try
+        {
+            var bar = AppWindow.TitleBar;
+            bar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            bar.ButtonBackgroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
+            bar.ButtonInactiveBackgroundColor = Windows.UI.Color.FromArgb(0, 0, 0, 0);
+            bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(30, 128, 128, 128);
+            bar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(46, 128, 128, 128);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void UpdateNav(string page)
+    {
+        _activePage = page;
+        if (page is "daily" or "work")
+        {
+            _mode = page;
+        }
+
+        HomeNav.IsChecked = page == "home";
+        SettingsNav.IsChecked = page == "settings";
+        DailyModeButton.IsChecked = _mode == "daily";
+        WorkModeButton.IsChecked = _mode == "work";
+        ModeThumbTransform.X = _mode == "work" ? 90 : 0;
+        ModeThumbLabel.Text = _mode == "work" ? "工作" : "日常";
     }
 
     private void RestorePlacement()
@@ -54,6 +91,11 @@ public sealed partial class MainWindow : Window
     public void ShowInitialPage()
     {
         var lastPage = _services.Settings.Get<string?>("lastPage", null);
+        if (lastPage is "daily" or "work")
+        {
+            _mode = lastPage;
+        }
+
         switch (lastPage)
         {
             case "daily":
@@ -68,6 +110,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void HomeNav_Click(object sender, RoutedEventArgs e) => ShowHome();
+
+    private void DailyNav_Click(object sender, RoutedEventArgs e) => ShowDaily();
+
+    private void WorkNav_Click(object sender, RoutedEventArgs e) => ShowWork();
+
+    private void SettingsNav_Click(object sender, RoutedEventArgs e) => ShowSettings();
+
     public void ShowHome()
     {
         _services.Settings.Set("lastPage", "home");
@@ -75,6 +125,7 @@ public sealed partial class MainWindow : Window
         _returnAction = ShowHome;
         RootHost.Children.Clear();
         RootHost.Children.Add(view);
+        UpdateNav("home");
     }
 
     public void ShowDaily(string? sessionId = null)
@@ -84,6 +135,7 @@ public sealed partial class MainWindow : Window
         _returnAction = () => ShowDaily();
         RootHost.Children.Clear();
         RootHost.Children.Add(view);
+        UpdateNav("daily");
     }
 
     public void ShowWork(string? sessionId = null)
@@ -93,6 +145,7 @@ public sealed partial class MainWindow : Window
         _returnAction = () => ShowWork();
         RootHost.Children.Clear();
         RootHost.Children.Add(view);
+        UpdateNav("work");
     }
 
     public void ShowSettings()
@@ -101,5 +154,6 @@ public sealed partial class MainWindow : Window
         var view = new SettingsView(_services, returnAction);
         RootHost.Children.Clear();
         RootHost.Children.Add(view);
+        UpdateNav("settings");
     }
 }

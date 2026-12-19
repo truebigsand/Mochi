@@ -39,7 +39,23 @@ public sealed partial class SettingsView : UserControl
             ("数据", "data"),
         })
         {
-            SectionList.Items.Add(new ListViewItem { Tag = key, Content = new TextBlock { Text = title } });
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new Border
+            {
+                Width = 6,
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandAccentBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            var text = new TextBlock { Text = title, FontSize = 13 };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            var item = new ListViewItem { Tag = key, Content = row };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, title);
+            SectionList.Items.Add(item);
         }
 
         SectionList.SelectionChanged += SectionList_SelectionChanged;

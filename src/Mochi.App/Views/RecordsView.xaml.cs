@@ -88,8 +88,9 @@ public sealed partial class RecordsView : UserControl
         panel.Children.Add(new TextBlock { Text = metaText, FontSize = 11, Opacity = 0.6 });
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-        var edit = new Button { Content = "编辑", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
-        var delete = new Button { Content = "删除", FontSize = 12, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0 };
+        var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
+        var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
+        var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         edit.Click += async (_, _) => await EditAsync(fragment);
         delete.Click += async (_, _) => await DeleteAsync(fragment);
         actions.Children.Add(edit);
@@ -101,8 +102,8 @@ public sealed partial class RecordsView : UserControl
             Background = MochiPalette.Card(dark),
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(14, 12, 14, 12),
             Child = panel,
         };
     }

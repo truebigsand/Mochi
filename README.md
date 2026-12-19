@@ -13,6 +13,7 @@
 - **桌宠**：圆形麻薯桌宠常驻桌面，单击展开对话，双击打开日常主界面；支持托盘、全局快捷键、开机自启、拖放文本/文件记碎片、与主窗口实时同步。
 - **模型**：OpenAI 兼容端点（DeepSeek、通义千问、Kimi、智谱、OpenRouter、Ollama 兼容端点等）、Azure OpenAI、Anthropic、Gemini 与 Ollama 原生接入；支持常用预设与测试连接。
 - **交互**：`show_card` 卡片（单选、多选、确认）、审批（允许一次 / 本会话 / 始终 / 拒绝）、停止、撤销、重新生成、从消息分叉、会话导出 Markdown。
+- **界面**：跟随系统明暗的 Mica 背景与无边框标题栏；顶部 AppBar 集成首页、日常/工作双状态开关与设置，系统窗口按钮与 AppBar 等高对齐。
 - **数据**：SQLite 本地存储、附件目录、笔记与碎片、待办、模板、斜杠命令、MCP 配置；API Key 使用 Windows DPAPI 当前用户加密。
 
 发布包见 [GitHub Releases](https://github.com/truebigsand/Mochi/releases)。
@@ -173,5 +174,5 @@ dotnet build src/Mochi.App/Mochi.App.csproj -c Debug -p:Platform=x64 -p:WindowsP
 - 仅 Windows 11 x64 与简体中文；不做终端模拟器面板、内置代码编辑器、PDF/Office 解析、公式/Mermaid/内嵌 HTML 渲染、MCP OAuth、多用户、远程同步和自动更新。
 - 子代理使用 MAF 的 `BackgroundAgentsProvider`，任务结果通过工具轨迹展示；没有独立的子代理任务面板，后台任务不跨应用重启持久化，`subagent_tasks` 表暂未作为界面数据源。
 - 本次交付在无真实第三方凭据的环境中完成：Azure OpenAI、Anthropic、Gemini、Ollama 真实调用，自建 `web_search` 的真实搜索，托管搜索开关，OTel 导出以及 MCP HTTP 传输只完成了实现与构建级验证；以本地模拟 OpenAI 兼容端点、模拟 MCP stdio 与脚本化客户端验证了其余流程。
-- 桌宠的鼠标拖拽、右键菜单、拖放收录与动画是在真实桌面会话中设计的；本次自动回归环境无法注入真实鼠标/OLE 拖放，相关条目的手动验收步骤见 `docs/ACCEPTANCE.md`。
+- 桌宠的鼠标拖拽、右键菜单、拖放收录需要在真实交互式桌面复验；自动回归使用 UI Automation 验证展开、收起与消息交互，相关步骤见 `docs/ACCEPTANCE.md`。
 - MSIX 已在本机构建并由自签证书签名；当前会话没有管理员权限把证书加入本机受信任存储，安装步骤未能自动验证，绿色版已验证可运行。

@@ -230,10 +230,9 @@ public sealed partial class WorkView : UserControl
         var title = new TextBlock
         {
             Text = session.Title,
-            FontSize = 14,
+            FontSize = 13.5,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 200,
-            HorizontalAlignment = HorizontalAlignment.Left,
         };
         var time = DateTimeOffset.FromUnixTimeMilliseconds(session.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm");
         var suffix = session.Origin switch
@@ -242,11 +241,24 @@ public sealed partial class WorkView : UserControl
             SessionOrigin.Work => " · 工作",
             _ => "",
         };
-        var meta = new TextBlock { Text = time + suffix, FontSize = 11, Opacity = 0.6 };
+        var meta = new TextBlock { Text = time + suffix, FontSize = 11, Opacity = 0.55 };
         var panel = new StackPanel { Spacing = 2 };
         panel.Children.Add(title);
         panel.Children.Add(meta);
-        var item = new ListViewItem { Tag = session.Id, Content = panel };
+        var row = new Grid { ColumnSpacing = 10 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new FontIcon
+        {
+            Glyph = session.Origin == SessionOrigin.Work ? "\uE943" : "\uE8BD",
+            FontSize = 14,
+            Opacity = 0.68,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2, 0, 0, 0),
+        });
+        Grid.SetColumn(panel, 1);
+        row.Children.Add(panel);
+        var item = new ListViewItem { Tag = session.Id, Content = row, HorizontalAlignment = HorizontalAlignment.Stretch };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
         return item;
     }
@@ -309,13 +321,33 @@ public sealed partial class WorkView : UserControl
         _pendingReferences.Clear();
         _pendingAttachments.Clear();
         RebuildComposerChips();
+        var dark = ActualTheme == ElementTheme.Dark;
         var welcome = new StackPanel
         {
-            Spacing = 8,
-            Margin = new Thickness(0, 110, 0, 0),
+            Spacing = 10,
+            Margin = new Thickness(0, 84, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
+            MaxWidth = 460,
         };
-        welcome.Children.Add(new TextBlock { Text = message, FontSize = 14, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+        welcome.Children.Add(new Border
+        {
+            Width = 56,
+            Height = 56,
+            CornerRadius = new CornerRadius(20),
+            Background = MochiPalette.Accent(dark),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "麻",
+                FontSize = 24,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = MochiPalette.OnAccent(dark),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+        welcome.Children.Add(new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
+        welcome.Children.Add(new TextBlock { Text = message, FontSize = 13, Foreground = MochiPalette.SecondaryText(dark), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
         _welcome = welcome;
         MessagesPanel.Children.Add(welcome);
         UpdateUi();
@@ -323,14 +355,33 @@ public sealed partial class WorkView : UserControl
 
     private void AddWelcome()
     {
+        var dark = ActualTheme == ElementTheme.Dark;
         var welcome = new StackPanel
         {
-            Spacing = 8,
-            Margin = new Thickness(0, 100, 0, 0),
+            Spacing = 10,
+            Margin = new Thickness(0, 84, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center,
+            MaxWidth = 480,
         };
-        welcome.Children.Add(new TextBlock { Text = "今天想在工作区做点什么？", FontSize = 22, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-        welcome.Children.Add(new TextBlock { Text = "读代码、改文件、跑命令、查看 Git，或直接讨论问题。工具调用与审批会完整展示。", FontSize = 13, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        welcome.Children.Add(new Border
+        {
+            Width = 56,
+            Height = 56,
+            CornerRadius = new CornerRadius(20),
+            Background = MochiPalette.Accent(dark),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "麻",
+                FontSize = 24,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = MochiPalette.OnAccent(dark),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+        welcome.Children.Add(new TextBlock { Text = "今天想在工作区做点什么？", FontSize = 24, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+        welcome.Children.Add(new TextBlock { Text = "读代码、改文件、跑命令、查看 Git，或直接讨论问题。工具调用与审批会完整展示。", FontSize = 13, Foreground = MochiPalette.SecondaryText(dark), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
         _welcome = welcome;
         MessagesPanel.Children.Add(welcome);
     }
@@ -520,6 +571,7 @@ public sealed partial class WorkView : UserControl
         var hasWorkspace = _currentWorkspaceId is not null;
         SendButton.IsEnabled = !_busy && _currentSessionId is not null && _modelChoices.Count > 0;
         StopButton.IsEnabled = _busy;
+        StopButton.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
         ModelPicker.IsEnabled = !_busy && _modelChoices.Count > 0;
         InputBox.IsEnabled = !_busy;
         AttachButton.IsEnabled = !_busy && _currentSessionId is not null;

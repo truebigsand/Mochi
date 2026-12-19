@@ -7,5 +7,56 @@
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
-    <Grid x:Name="RootHost" />
+    <Grid x:Name="Shell">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="TitleBarBrand" Grid.Column="0" ColumnSpacing="10" Background="Transparent" Margin="0,0,12,0" VerticalAlignment="Stretch" AutomationProperties.Name="Mochi">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="32" Height="32" CornerRadius="11" Background="{ThemeResource BrandMarkBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="麻" FontSize="15" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-2">
+                    <TextBlock Text="Mochi" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock Text="麻薯 · 桌面 Harness" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Grid>
+            <ToggleButton Grid.Column="1" x:Name="HomeNav" Style="{StaticResource IconToggleStyle}" Click="HomeNav_Click" VerticalAlignment="Center" AutomationProperties.Name="首页" ToolTipService.ToolTip="首页">
+                <FontIcon Glyph="&#xE80F;" FontSize="16" />
+            </ToggleButton>
+            <Grid Grid.Column="2" Width="184" Height="38" Margin="8,0,0,0" VerticalAlignment="Center">
+                <Border CornerRadius="12" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" />
+                <Grid Margin="2,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton Grid.Column="0" x:Name="DailyModeButton" Style="{StaticResource ModeSwitchToggleStyle}" Content="日常" Click="DailyNav_Click" AutomationProperties.Name="日常模式" ToolTipService.ToolTip="日常模式" />
+                    <ToggleButton Grid.Column="1" x:Name="WorkModeButton" Style="{StaticResource ModeSwitchToggleStyle}" Content="工作" Click="WorkNav_Click" AutomationProperties.Name="工作模式" ToolTipService.ToolTip="工作模式" />
+                </Grid>
+                <Border x:Name="ModeThumb" Width="90" Height="32" CornerRadius="9" Background="{ThemeResource BrandAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="ModeThumbTransform" X="0" />
+                    </Border.RenderTransform>
+                    <TextBlock x:Name="ModeThumbLabel" Text="日常" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandOnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+            <ToggleButton Grid.Column="4" x:Name="SettingsNav" Style="{StaticResource IconToggleStyle}" Click="SettingsNav_Click" VerticalAlignment="Center" Margin="0,0,146,0" AutomationProperties.Name="设置" ToolTipService.ToolTip="设置">
+                <FontIcon Glyph="&#xE713;" FontSize="16" />
+            </ToggleButton>
+        </Grid>
+        <Grid x:Name="RootHost" Grid.Row="1" />
+    </Grid>
 </Window>

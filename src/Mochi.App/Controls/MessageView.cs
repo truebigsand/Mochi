@@ -113,7 +113,7 @@ public sealed class MessageView : ContentControl
     private void Rebuild()
     {
         _plainTexts.Clear();
-        FrameworkElement content = _record.Role == MessageRole.User ? BuildUser(_record, _dark) : BuildAssistant(_record, _dark);
+        FrameworkElement content = _record.Role == MessageRole.User ? BuildUser(_record, _dark) : WrapAssistant(BuildAssistant(_record, _dark), _dark);
         Content = _actions is null ? content : WrapWithActions(_record, content);
     }
 
@@ -125,15 +125,16 @@ public sealed class MessageView : ContentControl
             return content;
         }
 
+        var iconStyle = Application.Current.Resources.TryGetValue("MochiIconButtonStyle", out var resource) && resource is Style s ? s : null;
         var button = new Button
         {
-            Content = "⋯",
-            FontSize = 12,
-            Padding = new Thickness(7, 1, 7, 1),
+            Content = new FontIcon { Glyph = "\uE712", FontSize = 13 },
+            Style = iconStyle,
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(4),
             MinWidth = 0,
             MinHeight = 0,
-            BorderThickness = new Thickness(0),
-            Background = null,
             HorizontalAlignment = HorizontalAlignment.Right,
             Flyout = menu,
         };
@@ -224,12 +225,56 @@ public sealed class MessageView : ContentControl
         return new Border
         {
             Background = MochiPalette.UserBubble(dark),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(12, 9, 12, 9),
+            BorderBrush = MochiPalette.UserBubbleStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(14, 10, 14, 10),
             HorizontalAlignment = HorizontalAlignment.Right,
             MaxWidth = 720,
             Child = panel,
         };
+    }
+
+    private FrameworkElement WrapAssistant(StackPanel body, bool dark)
+    {
+        if (_hideTools)
+        {
+            return new Border
+            {
+                Background = MochiPalette.Card(dark),
+                BorderBrush = MochiPalette.CardStroke(dark),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12, 10, 12, 10),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Child = body,
+            };
+        }
+
+        var row = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new Border
+        {
+            Width = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(8),
+            Background = MochiPalette.Accent(dark),
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0),
+            Child = new TextBlock
+            {
+                Text = "麻",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = MochiPalette.OnAccent(dark),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+        Grid.SetColumn(body, 1);
+        row.Children.Add(body);
+        return row;
     }
 
     private StackPanel BuildAssistant(MessageRecord record, bool dark)
@@ -358,8 +403,8 @@ public sealed class MessageView : ContentControl
                 Background = MochiPalette.Card(dark),
                 BorderBrush = MochiPalette.CardStroke(dark),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12),
                 Child = new TextBlock { Text = block.Text ?? "卡片内容无效", TextWrapping = TextWrapping.Wrap },
             };
         }
@@ -509,8 +554,8 @@ public sealed class MessageView : ContentControl
             Background = MochiPalette.Card(dark),
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(compact ? 8 : 10),
-            Padding = compact ? new Thickness(9, 7, 9, 7) : new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(compact ? 12 : 14),
+            Padding = compact ? new Thickness(10, 8, 10, 8) : new Thickness(14, 12, 14, 12),
             Child = panel,
         };
     }
@@ -626,7 +671,7 @@ public sealed class MessageView : ContentControl
             var buttonFont = compact ? 11 : 12;
             var buttonPadding = compact ? new Thickness(7, 3, 7, 3) : new Thickness(10, 4, 10, 4);
             var allowOnce = new Button { Content = "允许一次", FontSize = buttonFont, Padding = buttonPadding };
-            if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accentStyle)
+            if (Application.Current.Resources.TryGetValue("BrandAccentButtonStyle", out var style) && style is Style accentStyle)
             {
                 allowOnce.Style = accentStyle;
             }
@@ -676,8 +721,8 @@ public sealed class MessageView : ContentControl
             Background = MochiPalette.Card(dark),
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(compact ? 8 : 10),
-            Padding = compact ? new Thickness(9, 7, 9, 7) : new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(compact ? 12 : 14),
+            Padding = compact ? new Thickness(10, 8, 10, 8) : new Thickness(14, 12, 14, 12),
             Child = panel,
         };
     }

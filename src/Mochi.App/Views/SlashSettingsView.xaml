@@ -12,7 +12,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Text="斜杠命令" FontWeight="SemiBold" />
-            <ListView Grid.Row="1" x:Name="CommandsList" SelectionChanged="CommandsList_SelectionChanged" SelectionMode="Single" />
+            <ListView Grid.Row="1" x:Name="CommandsList" SelectionChanged="CommandsList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
                 <Button Content="新建" Click="New_Click" />
                 <Button x:Name="DeleteButton" Content="删除" Click="Delete_Click" />
@@ -29,7 +29,7 @@
                 <TextBox x:Name="PromptBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="320" />
                 <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="保存" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" />
+                        <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />
                     <Button Content="取消" Click="Cancel_Click" />
                 </StackPanel>
             </StackPanel>

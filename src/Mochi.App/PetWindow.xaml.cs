@@ -121,9 +121,14 @@ public sealed partial class PetWindow : Window
         }
 
         AppWindow.IsShownInSwitchers = false;
-        var style = GetWindowLongPtr(_hwnd, -20).ToInt64();
-        style = (style & ~0x40000L) | 0x80L;
-        SetWindowLongPtr(_hwnd, -20, new IntPtr(style));
+        var exStyle = GetWindowLongPtr(_hwnd, -20).ToInt64();
+        exStyle = (exStyle & ~0x00040000L) | 0x80L;
+        SetWindowLongPtr(_hwnd, -20, new IntPtr(exStyle));
+        var style = GetWindowLongPtr(_hwnd, -16).ToInt64();
+        style &= ~(0x00C00000L | 0x00040000L);
+        SetWindowLongPtr(_hwnd, -16, new IntPtr(style));
+        SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
+        RemoveWindowBorder();
         _collapsedSize = (int)Math.Round(CollapsedLogical * _scale);
         var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
         var work = display.WorkArea;
@@ -167,6 +172,22 @@ public sealed partial class PetWindow : Window
         if (region != IntPtr.Zero)
         {
             SetWindowRgn(_hwnd, region, true);
+        }
+
+        RemoveWindowBorder();
+    }
+
+    private void RemoveWindowBorder()
+    {
+        try
+        {
+            var none = unchecked((int)0xFFFFFFFE);
+            DwmSetWindowAttribute(_hwnd, 34, ref none, sizeof(int));
+            var noRound = 1;
+            DwmSetWindowAttribute(_hwnd, 33, ref noRound, sizeof(int));
+        }
+        catch (Exception)
+        {
         }
     }
 
@@ -308,13 +329,21 @@ public sealed partial class PetWindow : Window
         var messages = _services.Sessions.GetMessages(sessionId);
         if (messages.Count == 0)
         {
-            MessagesPanel.Children.Add(new TextBlock
+            var dark = Root.ActualTheme == ElementTheme.Dark;
+            MessagesPanel.Children.Add(new Border
             {
-                Text = "我是麻薯。可以直接让我记事、查文件或执行命令；双击我打开主界面，拖文本或文件到我身上可以记下来。",
-                FontSize = 12,
-                Opacity = 0.65,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(2, 10, 2, 0),
+                Background = MochiPalette.Card(dark),
+                BorderBrush = MochiPalette.CardStroke(dark),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12, 10, 12, 10),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Child = new TextBlock
+                {
+                    Text = "想记点什么，或者直接问我。",
+                    FontSize = 13,
+                    TextWrapping = TextWrapping.Wrap,
+                },
             });
         }
 
@@ -458,8 +487,6 @@ public sealed partial class PetWindow : Window
 
     private void SetVisualState(PetVisualState state)
     {
-        CollapsedPet.SetState(state);
-        ExpandedPet.SetState(state);
         StatusText.Text = state switch
         {
             PetVisualState.Thinking => "思考中…",
@@ -474,6 +501,7 @@ public sealed partial class PetWindow : Window
     {
         SendButton.IsEnabled = !_busy;
         StopButton.IsEnabled = _busy;
+        StopButton.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
         InputBox.IsEnabled = !_busy;
         if (_errorText is not null)
         {
@@ -654,6 +682,15 @@ public sealed partial class PetWindow : Window
     }
 
     private void Collapse_Click(object sender, RoutedEventArgs e) => Collapse();
+
+    private void ExpandedRoot_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape)
+        {
+            e.Handled = true;
+            Collapse();
+        }
+    }
 
     private void PetButton_Click(object sender, RoutedEventArgs e)
     {
@@ -896,4 +933,16 @@ public sealed partial class PetWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+}
+
+public enum PetVisualState
+{
+    Idle,
+    Thinking,
+    WaitingApproval,
+    Done,
+    Error,
 }

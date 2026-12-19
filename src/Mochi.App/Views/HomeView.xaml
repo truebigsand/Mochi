@@ -3,50 +3,96 @@
     x:Class="Mochi.App.Views.HomeView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Padding="48,36,48,32" RowSpacing="24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <Grid Grid.Row="0">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Border Width="48" Height="48" CornerRadius="24" Background="#F2A9BB">
-                    <TextBlock Text="麻" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5C3340" />
-                </Border>
-                <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="Mochi 麻薯" FontSize="26" FontWeight="SemiBold" />
-                    <TextBlock Text="记录、整理与动手做事的桌面助手" FontSize="13" Opacity="0.65" />
+    <Grid>
+        <Border VerticalAlignment="Top" Height="360" IsHitTestVisible="False" Background="{ThemeResource ChatGlowBrush}" />
+        <Grid Padding="48,30,48,22" RowSpacing="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <InfoBar Grid.Row="0" x:Name="SetupBar" IsOpen="False" Severity="Informational" Title="还没有模型配置" Message="打开设置添加一个模型配置后即可开始对话。" CornerRadius="10" />
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="940" HorizontalAlignment="Center" Spacing="26" Padding="0,2,0,16">
+                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
+                        <Border Width="64" Height="64" CornerRadius="22" Background="{ThemeResource BrandMarkBrush}">
+                            <TextBlock Text="麻" FontSize="30" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                            <TextBlock Text="Mochi 麻薯" FontSize="32" FontWeight="SemiBold" />
+                            <TextBlock Text="记录、整理与动手做事的桌面助手" FontSize="14" Opacity="0.65" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Grid ColumnSpacing="20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" x:Name="DailyButton" AutomationProperties.Name="日常模式" Style="{StaticResource MochiCardButtonStyle}" Height="214" Click="Daily_Click">
+                            <Grid RowSpacing="14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="44" Height="44" CornerRadius="14" Background="{ThemeResource BrandSoftBrush}">
+                                        <FontIcon Glyph="&#xE8BD;" FontSize="19" Foreground="{ThemeResource BrandTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="日常模式" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock Text="随手对话、碎片、笔记与待办" FontSize="13" Opacity="0.65" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Grid.Row="1" Text="聊两句、记一条，或者把今天的记录整理成明天的行动。工具细节默认收起，需要审批时再出现。" TextWrapping="Wrap" FontSize="13" Opacity="0.78" LineHeight="21" />
+                                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="进入日常" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource BrandTextBrush}" />
+                                    <FontIcon Glyph="&#xE72A;" FontSize="11" Foreground="{ThemeResource BrandTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="1" x:Name="WorkButton" AutomationProperties.Name="工作模式" Style="{StaticResource MochiCardButtonStyle}" Height="214" Click="Work_Click">
+                            <Grid RowSpacing="14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="44" Height="44" CornerRadius="14" Background="{ThemeResource BrandSoftBrush}">
+                                        <FontIcon Glyph="&#xE943;" FontSize="19" Foreground="{ThemeResource BrandTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="工作模式" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock Text="绑定工作区的项目协作" FontSize="13" Opacity="0.65" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Grid.Row="1" Text="把项目和会话放在一起：文件、Shell、Git、联网搜索、MCP、技能与子代理，在同一个工作台里完成。" TextWrapping="Wrap" FontSize="13" Opacity="0.78" LineHeight="21" />
+                                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="进入工作" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource BrandTextBrush}" />
+                                    <FontIcon Glyph="&#xE72A;" FontSize="11" Foreground="{ThemeResource BrandTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </Grid>
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="最近的会话" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock x:Name="EmptyRecents" Text="还没有会话，从上面选一个入口开始。" FontSize="13" Opacity="0.55" Visibility="Collapsed" />
+                        <Border x:Name="RecentsCard" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="16" Padding="6">
+                            <ListView x:Name="RecentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Recents_ItemClick" MaxHeight="260" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
-            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Content="设置" Click="Settings_Click" />
+            </ScrollViewer>
+            <TextBlock Grid.Row="2" Text="C# · WinUI 3 · Microsoft Agent Framework" FontSize="12" Opacity="0.4" />
         </Grid>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="22" HorizontalAlignment="Center" Padding="0,0,0,16">
-                <InfoBar x:Name="SetupBar" IsOpen="False" Severity="Informational" Title="还没有模型配置" Message="打开设置添加一个模型配置后即可开始对话。" />
-                <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Center">
-                    <Button x:Name="DailyButton" AutomationProperties.Name="日常模式" Width="330" Height="190" Padding="24" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Click="Daily_Click">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="日常模式" FontSize="22" FontWeight="SemiBold" />
-                            <TextBlock Text="随手对话、碎片记录、笔记与待办。" TextWrapping="Wrap" Opacity="0.8" />
-                            <TextBlock Text="包含文件读写、Shell 与网页抓取，工具细节默认收起。" TextWrapping="Wrap" Opacity="0.6" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="WorkButton" AutomationProperties.Name="工作模式" Width="330" Height="190" Padding="24" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Click="Work_Click">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="工作模式" FontSize="22" FontWeight="SemiBold" />
-                            <TextBlock Text="绑定工作区的 Harness 工作台。" TextWrapping="Wrap" Opacity="0.8" />
-                            <TextBlock Text="文件、Shell、Git、联网、MCP、技能与子代理。" TextWrapping="Wrap" Opacity="0.6" FontSize="12" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <StackPanel Spacing="8" Width="684" HorizontalAlignment="Center">
-                    <TextBlock Text="最近的会话" FontSize="14" Opacity="0.65" />
-                    <TextBlock x:Name="EmptyRecents" Text="还没有会话。" FontSize="13" Opacity="0.55" Visibility="Collapsed" />
-                    <ListView x:Name="RecentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Recents_ItemClick" MaxHeight="240" />
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
-        <TextBlock Grid.Row="2" Text="C# · WinUI 3 · Microsoft Agent Framework" FontSize="12" Opacity="0.45" />
     </Grid>
 </UserControl>
