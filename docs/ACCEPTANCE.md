@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,489,135 字节，`SHA256 2a452654a2bb276eacd35ce01d97888c752132bd7820a92093797cfd7d135ed9`
-- `Mochi.msix`：108,010,898 字节，`SHA256 47838d96e80d6e469e9481a1140e17cd77217b181f6eef48d7aaa304017c21ac`
+- `Mochi-win-x64.zip`：122,489,265 字节，`SHA256 5ee82657d19f3d34649c63ea264331887fc53a5be071d463dffb807f7a52f0fc`
+- `Mochi.msix`：108,011,055 字节，`SHA256 97a0e5213fa9b3bacf71f62289887835bb079f76e6ec0aca0cccfac920b519c2`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -223,4 +223,5 @@
 - **代码块复制按钮帮助文本**：`MarkdownView` 为代码块复制按钮设置 `HelpText`，包含语言与首行摘录（无语言用「代码」，首行超过 24 字加省略号），并增加「复制代码」悬停提示；按钮名称仍为「复制」/「已复制」，原有复制反馈不变。UIA 实测 `data-ui-test` 会话中代码块按钮 `HelpText` 为「复制 csharp 代码：Console.WriteLine("hi");」；悬停提示未单独做指针悬停验证。
 - **浏览器状态栏移到工具栏下方**：`BrowserPanel` 的 `InfoBar` 从 WebView2 之后移到工具栏与 WebView2 之间；地址为空触发提示后 UIA 可读到 `StatusBar` 文本「信息图标||请输入网址。」且 `IsOffscreen=False`，`browser-empty-url.png` 同步更新为新布局截图（信息栏在地址栏下方）。
 - **重复点击当前导航不重建页面**：`MainWindow` 的首页/日常/工作/设置导航处理在当前 `_activePage` 与目标一致时只调用 `UpdateNav` 恢复 ToggleButton 选中态并返回，不调用对应的 `Show*`。UIA 实测：打开设置页后在「配置名称」输入「未保存草稿61」；再次触发 `SettingsNav`（TogglePattern 先取消再触发 Click）后 `SettingsNav=On`、输入值仍为「未保存草稿61」且表单存在；切到首页后 `DailyButton` 存在、`SettingsNav=Off`。
+- **日常页记住上次选中会话**：`SelectSession` 写入 `settings.lastDailySession`，`InitializeContent` 在未指定会话或指定会话不存在时按该 id 恢复，找不到回退第一项。UIA 实测（演示数据）：初始标题与选中项均为「整理今天的记录」；选择「桌宠对话」后标题/选中项变为「桌宠对话」、数据库 `lastDailySession` 指向该会话；打开设置点「返回」后仍为「桌宠对话」；重启应用（`lastPage=daily`）后仍为「桌宠对话」。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

@@ -126,7 +126,8 @@ public sealed partial class DailyView : UserControl
             }
             else
             {
-                target = sessions[0].Id;
+                var saved = _services.Settings.Get<string?>("lastDailySession", null);
+                target = sessions.FirstOrDefault(session => session.Id == saved)?.Id ?? sessions[0].Id;
             }
         }
 
@@ -204,6 +205,7 @@ public sealed partial class DailyView : UserControl
         _focusComposerOnIdle = false;
         ShowChatView();
         _currentSessionId = id;
+        _services.Settings.Set("lastDailySession", id);
         _suppressSelection = true;
         SessionList.SelectedItem = SessionList.Items
             .OfType<ListViewItem>()
