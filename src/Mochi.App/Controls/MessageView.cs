@@ -140,6 +140,8 @@ public sealed class MessageView : ContentControl
             Flyout = menu,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"消息操作 {record.Seq}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, "消息操作");
+        ToolTipService.SetToolTip(button, "消息操作");
         var wrapper = new StackPanel { Spacing = 2 };
         wrapper.Children.Add(content);
         wrapper.Children.Add(button);
