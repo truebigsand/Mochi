@@ -112,6 +112,7 @@ public sealed partial class RecordsView : UserControl
         }
 
         EmptyText.Visibility = fragments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CountText.Text = fragments.Count == 0 ? "" : $"{fragments.Count} 条";
     }
 
     private void Range_Click(object sender, RoutedEventArgs e)
@@ -131,33 +132,48 @@ public sealed partial class RecordsView : UserControl
 
     private Border BuildCard(FragmentRecord fragment, bool dark)
     {
-        var panel = new StackPanel { Spacing = 6 };
+        var panel = new StackPanel { Spacing = 10 };
         panel.Children.Add(new TextBlock
         {
             Text = fragment.Text,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
             FontSize = 14,
+            LineHeight = 22,
         });
+
         var time = AppHelpers.FormatShortTime(fragment.CreatedAt);
-        var source = fragment.Source switch
+        var (sourceLabel, sourceTone) = fragment.Source switch
         {
-            FragmentSource.Drop => "拖放",
-            FragmentSource.Clipboard => "剪贴板",
-            FragmentSource.Agent => "助手",
-            _ => "手动",
+            FragmentSource.Drop => ("拖放", BadgeTone.Warning),
+            FragmentSource.Clipboard => ("剪贴板", BadgeTone.Neutral),
+            FragmentSource.Agent => ("助手", BadgeTone.Brand),
+            _ => ("手动", BadgeTone.Neutral),
         };
-        var metaText = $"{time} · {source}" + (string.IsNullOrWhiteSpace(fragment.Tags) ? "" : $" · {fragment.Tags}");
-        panel.Children.Add(new TextBlock { Text = metaText, FontSize = 11, Opacity = 0.6 });
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-        var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
-        var copy = new Button { Content = "复制", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
-        var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
-        var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
+        var footer = new Grid { ColumnSpacing = 8 };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        meta.Children.Add(AppHelpers.BuildBadge(sourceLabel, dark, sourceTone));
+        meta.Children.Add(new TextBlock { Text = time, FontSize = 11.5, Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
+        if (!string.IsNullOrWhiteSpace(fragment.Tags))
+        {
+            foreach (var tag in fragment.Tags.Split([',', '，', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4))
+            {
+                meta.Children.Add(AppHelpers.BuildBadge("# " + tag, dark, BadgeTone.Neutral));
+            }
+        }
+
+        Grid.SetColumn(meta, 0);
+        footer.Children.Add(meta);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var snippet = AppHelpers.TruncateSnippet(fragment.Text, 18);
-
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, "复制记录：" + snippet);
+        var copy = AppHelpers.BuildCompactIconButton("\uE8C8", "复制记录：" + snippet, "复制");
+        var edit = AppHelpers.BuildCompactIconButton("\uE70F", "编辑记录：" + snippet, "编辑");
+        var delete = AppHelpers.BuildCompactIconButton("\uE74D", "删除记录：" + snippet, "删除");
         copy.Click += (_, _) =>
         {
             try
@@ -170,14 +186,14 @@ public sealed partial class RecordsView : UserControl
                 StatusBar.ShowMessage("复制失败：" + exception.Message, InfoBarSeverity.Error);
             }
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑记录：" + snippet);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "删除记录：" + snippet);
         edit.Click += async (_, _) => await EditAsync(fragment);
         delete.Click += async (_, _) => await DeleteAsync(fragment);
         actions.Children.Add(copy);
         actions.Children.Add(edit);
         actions.Children.Add(delete);
-        panel.Children.Add(actions);
+        Grid.SetColumn(actions, 1);
+        footer.Children.Add(actions);
+        panel.Children.Add(footer);
 
         return new Border
         {
@@ -185,7 +201,7 @@ public sealed partial class RecordsView : UserControl
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(14, 12, 14, 12),
+            Padding = new Thickness(16, 13, 12, 11),
             Child = panel,
         };
     }

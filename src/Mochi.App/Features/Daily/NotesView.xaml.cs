@@ -228,6 +228,11 @@ public sealed partial class NotesView : UserControl
         {
             _loadingEditor = false;
             _dirty = false;
+            UpdateDirtyHint();
+            if (PreviewScroll.Visibility == Visibility.Visible)
+            {
+                PreviewMarkdown.SetMarkdown(string.IsNullOrWhiteSpace(ContentBox.Text) ? "*（正文为空）*" : ContentBox.Text);
+            }
         }
     }
 
@@ -236,7 +241,32 @@ public sealed partial class NotesView : UserControl
         if (!_loadingEditor)
         {
             _dirty = true;
+            UpdateDirtyHint();
         }
+    }
+
+    private void UpdateDirtyHint()
+    {
+        DirtyHintText.Text = _dirty
+            ? "有未保存改动"
+            : _editingId is not null ? "已保存" : "";
+    }
+
+    private void EditMode_Click(object sender, RoutedEventArgs e)
+    {
+        EditModeTab.IsChecked = true;
+        PreviewModeTab.IsChecked = false;
+        ContentBox.Visibility = Visibility.Visible;
+        PreviewScroll.Visibility = Visibility.Collapsed;
+    }
+
+    private void PreviewMode_Click(object sender, RoutedEventArgs e)
+    {
+        EditModeTab.IsChecked = false;
+        PreviewModeTab.IsChecked = true;
+        ContentBox.Visibility = Visibility.Collapsed;
+        PreviewScroll.Visibility = Visibility.Visible;
+        PreviewMarkdown.SetMarkdown(string.IsNullOrWhiteSpace(ContentBox.Text) ? "*（正文为空）*" : ContentBox.Text);
     }
 
     private void BeginNew()
@@ -257,6 +287,11 @@ public sealed partial class NotesView : UserControl
         {
             _loadingEditor = false;
             _dirty = false;
+            UpdateDirtyHint();
+            if (PreviewScroll.Visibility == Visibility.Visible)
+            {
+                PreviewMarkdown.SetMarkdown("*（正文为空）*");
+            }
         }
 
         StatusBar.IsOpen = false;
@@ -375,6 +410,7 @@ public sealed partial class NotesView : UserControl
             }
 
             _dirty = false;
+            UpdateDirtyHint();
             if (showFeedback)
             {
                 StatusBar.ShowMessage("已保存。", InfoBarSeverity.Success);

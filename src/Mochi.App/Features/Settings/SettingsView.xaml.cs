@@ -29,34 +29,38 @@ public sealed partial class SettingsView : UserControl
         }
 
         _initialized = true;
-        foreach (var (title, key) in new[]
+        foreach (var (title, key, glyph, topGap) in new[]
         {
-            ("模型配置", "models"),
-            ("联网搜索", "search"),
-            ("MCP 服务", "mcp"),
-            ("子代理模板", "templates"),
-            ("斜杠命令", "slash"),
-            ("文件、技能与遥测", "general"),
-            ("工具权限", "tools"),
-            ("桌宠、快捷键与启动", "petstartup"),
-            ("数据", "data"),
+            ("模型配置", "models", "\uE950", 0d),
+            ("联网搜索", "search", "\uE721", 0d),
+            ("MCP 服务", "mcp", "\uE968", 0d),
+            ("子代理模板", "templates", "\uE71D", 0d),
+            ("斜杠命令", "slash", "\uE8FD", 0d),
+            ("文件、技能与遥测", "general", "\uE8B7", 10d),
+            ("工具权限", "tools", "\uE72E", 0d),
+            ("桌宠、快捷键与启动", "petstartup", "\uE7F4", 10d),
+            ("数据", "data", "\uE821", 0d),
         })
         {
             var row = new Grid { ColumnSpacing = 10 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(new Border
+            row.Children.Add(new FontIcon
             {
-                Width = 6,
-                Height = 6,
-                CornerRadius = new CornerRadius(3),
-                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandAccentBrush"],
+                Glyph = glyph,
+                FontSize = 14,
+                Opacity = 0.78,
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            var text = new TextBlock { Text = title, FontSize = 13 };
+            var text = new TextBlock { Text = title, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
-            var item = new ListViewItem { Tag = key, Content = row };
+            var item = new ListViewItem
+            {
+                Tag = key,
+                Content = row,
+                Margin = new Thickness(0, topGap + 2, 0, 2),
+            };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, title);
             SectionList.Items.Add(item);
         }

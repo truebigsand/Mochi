@@ -130,6 +130,11 @@ public sealed partial class TodosView : UserControl
             EmptyText.Text = noTodos;
         }
 
+        var openCount = all.Count(todo => todo.Status == TodoStatuses.Open);
+        var overdueCount = all.Count(todo => todo.Status == TodoStatuses.Open && todo.DueDate is long due && due < now);
+        SummaryText.Text = all.Count == 0
+            ? ""
+            : overdueCount > 0 ? $"未完成 {openCount} · 已逾期 {overdueCount}" : $"未完成 {openCount}";
         EmptyText.Visibility = todos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -175,7 +180,7 @@ public sealed partial class TodosView : UserControl
         Grid.SetColumn(check, 0);
         grid.Children.Add(check);
 
-        var content = new StackPanel { Spacing = 4 };
+        var content = new StackPanel { Spacing = 6 };
         content.Children.Add(new TextBlock
         {
             Text = todo.Title,
@@ -183,39 +188,54 @@ public sealed partial class TodosView : UserControl
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
             TextDecorations = isDone ? TextDecorations.Strikethrough : TextDecorations.None,
-            Opacity = isDone ? 0.6 : 1.0,
+            Opacity = isDone ? 0.55 : 1.0,
         });
         if (!string.IsNullOrWhiteSpace(todo.Notes))
         {
-            content.Children.Add(new TextBlock { Text = todo.Notes, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, IsTextSelectionEnabled = true });
+            content.Children.Add(new TextBlock { Text = todo.Notes, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Opacity = isDone ? 0.5 : 0.72, IsTextSelectionEnabled = true });
         }
 
-        var time = AppHelpers.FormatShortTime(isDone ? todo.CompletedAt ?? todo.CreatedAt : todo.CreatedAt);
-        var meta = (isDone ? "完成于 " : "") + time;
-        if (todo.DueDate is long due)
+        var metaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        if (isDone)
         {
-            meta += $" · 截止 {DateTimeOffset.FromUnixTimeMilliseconds(due).ToLocalTime():yyyy-MM-dd}";
-            if (!isDone && due < nowMs)
+            metaRow.Children.Add(AppHelpers.BuildBadge("完成于 " + AppHelpers.FormatShortTime(todo.CompletedAt ?? todo.CreatedAt), dark, BadgeTone.Success));
+        }
+        else if (todo.DueDate is long due)
+        {
+            var localDue = DateTimeOffset.FromUnixTimeMilliseconds(due).ToLocalTime();
+            if (due < nowMs)
             {
-                meta += "（已逾期）";
+                metaRow.Children.Add(AppHelpers.BuildBadge($"已逾期 · {localDue:yyyy-MM-dd}", dark, BadgeTone.Danger));
             }
+            else if (localDue.Date == DateTime.Today)
+            {
+                metaRow.Children.Add(AppHelpers.BuildBadge("今天截止", dark, BadgeTone.Warning));
+            }
+            else
+            {
+                metaRow.Children.Add(AppHelpers.BuildBadge($"截止 {localDue:yyyy-MM-dd}", dark, BadgeTone.Neutral));
+            }
+        }
+        else
+        {
+            metaRow.Children.Add(new TextBlock { Text = AppHelpers.FormatShortTime(todo.CreatedAt), FontSize = 11.5, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Center });
         }
 
         if (!string.IsNullOrWhiteSpace(todo.Tags))
         {
-            meta += $" · {todo.Tags}";
+            foreach (var tag in todo.Tags.Split([',', '，', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4))
+            {
+                metaRow.Children.Add(AppHelpers.BuildBadge("# " + tag, dark, BadgeTone.Neutral));
+            }
         }
 
-        content.Children.Add(new TextBlock { Text = meta, FontSize = 11, Opacity = 0.55 });
+        content.Children.Add(metaRow);
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Top };
-        var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
-        var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
-        var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑待办：" + todo.Title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "删除待办：" + todo.Title);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top };
+        var edit = AppHelpers.BuildCompactIconButton("\uE70F", "编辑待办：" + todo.Title, "编辑");
+        var delete = AppHelpers.BuildCompactIconButton("\uE74D", "删除待办：" + todo.Title, "删除");
         edit.Click += async (_, _) => await EditAsync(todo);
         delete.Click += async (_, _) => await DeleteAsync(todo);
         actions.Children.Add(edit);
@@ -229,7 +249,7 @@ public sealed partial class TodosView : UserControl
             BorderBrush = MochiPalette.CardStroke(dark),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(12, 10, 14, 10),
+            Padding = new Thickness(14, 12, 12, 12),
             Child = grid,
         };
     }
