@@ -69,14 +69,18 @@ public sealed partial class TodosView : UserControl
             "overdue" => all.Where(todo => todo.Status == TodoStatuses.Open && todo.DueDate is long due && due < now).ToList(),
             _ => all,
         };
-        if (_todoFilter != "done")
+        if (_todoFilter == "done")
+        {
+            todos = todos.OrderByDescending(todo => todo.CompletedAt ?? 0).ToList();
+        }
+        else
         {
             var open = todos.Where(todo => todo.Status == TodoStatuses.Open)
                 .OrderBy(todo => todo.DueDate ?? long.MaxValue)
                 .ThenByDescending(todo => todo.CreatedAt)
                 .ToList();
             todos = _todoFilter == "all"
-                ? open.Concat(todos.Where(todo => todo.Status == TodoStatuses.Done)).ToList()
+                ? open.Concat(todos.Where(todo => todo.Status == TodoStatuses.Done).OrderByDescending(todo => todo.CompletedAt ?? 0)).ToList()
                 : open;
         }
 
@@ -162,8 +166,8 @@ public sealed partial class TodosView : UserControl
             content.Children.Add(new TextBlock { Text = todo.Notes, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, IsTextSelectionEnabled = true });
         }
 
-        var time = DateTimeOffset.FromUnixTimeMilliseconds(todo.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
-        var meta = time;
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(done ? todo.CompletedAt ?? todo.CreatedAt : todo.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+        var meta = (done ? "完成于 " : "") + time;
         if (todo.DueDate is long due)
         {
             meta += $" · 截止 {DateTimeOffset.FromUnixTimeMilliseconds(due).ToLocalTime():yyyy-MM-dd}";
