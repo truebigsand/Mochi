@@ -319,9 +319,25 @@ public sealed partial class TodosView : UserControl
             });
         }
 
-        if (todo is null && SearchBox.Text.Length > 0)
+        if (todo is null)
         {
-            SearchBox.Text = "";
+            var resetFilter = _todoFilter is "done" or "overdue";
+            if (resetFilter)
+            {
+                _todoFilter = "all";
+                _services.Settings.Set("todosFilter", _todoFilter);
+                UpdateFilterButtons();
+            }
+
+            if (SearchBox.Text.Length > 0)
+            {
+                SearchBox.Text = "";
+            }
+
+            if (resetFilter)
+            {
+                Reload();
+            }
         }
 
         ShowStatus(todo is null ? "已新建。" : "已保存。");
