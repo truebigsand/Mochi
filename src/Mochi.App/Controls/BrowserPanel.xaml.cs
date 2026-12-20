@@ -8,6 +8,7 @@ namespace Mochi.App.Controls;
 public sealed partial class BrowserPanel : UserControl
 {
     private bool _ready;
+    private string? _initError;
 
     public BrowserPanel()
     {
@@ -26,6 +27,7 @@ public sealed partial class BrowserPanel : UserControl
         {
             await Web.EnsureCoreWebView2Async();
             _ready = true;
+            _initError = null;
             Web.CoreWebView2.NavigationCompleted += (_, _) =>
             {
                 UpdateAddress();
@@ -36,6 +38,7 @@ public sealed partial class BrowserPanel : UserControl
         }
         catch (Exception exception)
         {
+            _initError = exception.Message;
             ShowStatus("浏览器不可用：" + exception.Message, InfoBarSeverity.Warning);
         }
     }
@@ -65,7 +68,7 @@ public sealed partial class BrowserPanel : UserControl
 
         if (!_ready)
         {
-            ShowStatus("浏览器正在初始化，请稍候。", InfoBarSeverity.Informational);
+            ShowNotReady();
             return;
         }
 
@@ -97,6 +100,18 @@ public sealed partial class BrowserPanel : UserControl
         catch (Exception exception)
         {
             ShowStatus(exception.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private void ShowNotReady()
+    {
+        if (_initError is null)
+        {
+            ShowStatus("浏览器正在初始化，请稍候。", InfoBarSeverity.Informational);
+        }
+        else
+        {
+            ShowStatus("浏览器不可用：" + _initError, InfoBarSeverity.Warning);
         }
     }
 
@@ -139,7 +154,7 @@ public sealed partial class BrowserPanel : UserControl
     {
         if (!_ready)
         {
-            ShowStatus("浏览器正在初始化，请稍候。", InfoBarSeverity.Informational);
+            ShowNotReady();
             return;
         }
 

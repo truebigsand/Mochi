@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,735 字节，`SHA256 49e1fae757474b7512288776301ffe7422273f6456f7495f9c27801d3401f5bd`
-- `Mochi.msix`：108,010,256 字节，`SHA256 e1d558ffd6d66e5ec13ed391015bb9d64b2d8d11e3b12f83cd2c3b8e276caf98`
+- `Mochi-win-x64.zip`：122,488,778 字节，`SHA256 1517d6f698cbdb62fc89defd2b9e82454bc9f70d6fb7d9072d123b6174e7eaee`
+- `Mochi.msix`：108,010,337 字节，`SHA256 472886056eaf24a94bf1ede12a7b82f4a3441db6ab6548d3450ceed5441f4f5c`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -212,4 +212,5 @@
 - **浏览器面板可访问名称与刷新提示**：`BrowserPanel` 的后退/前进按钮（原内容 `←`/`→`）命名「后退」「前进」，地址框命名「地址栏」，`WebView2` 命名「浏览器内容」；点击「刷新」时若 WebView2 尚未就绪，状态栏显示「浏览器正在初始化，请稍候。」。UIA 实测（工作页切到浏览器标签）：`后退`、`前进` 为禁用按钮，`地址栏` 为可用 Edit，`浏览器内容` 为可用 Pane，`刷新`、`前往` 为可用按钮，均可见；未就绪提示未单独触发验证。
 - **关闭保存后刷新笔记列表**：`SaveDraftOnClose` 在 `AutoSaveDraft()` 成功后调用 `Reload(_editingId)`，窗口隐藏到托盘期间已保存的新标题立即反映在列表中。实测：将「Mochi 使用心得」改名为「Mochi 关闭保存标题」并追加 `CLOSE-RETITLE-49`，关闭前列表仍为旧标题；发送 `WM_CLOSE` 后窗口隐藏，库中标题变为新标题且正文长度 53、含标记；再次启动 `Mochi.exe` 激活已有实例（进程数保持 1、窗口可见）后，列表首项与标题框均为「Mochi 关闭保存标题」。
 - **待办完成状态切换反馈**：`TodosView` 的复选框点击后状态栏显示「已完成待办。」或「已恢复为未完成。」。UIA 实测：切到待办页勾选「待办：给 Mochi 补一组验收截图」（`ToggleState` Off→On）后状态栏为「已完成待办。」；再次切换（On→Off）后状态栏为「已恢复为未完成。」。
+- **浏览器初始化失败提示**：`BrowserPanel` 记录 `_initError`；未就绪时 `ShowNotReady()` 在未失败时提示「浏览器正在初始化，请稍候。」，失败后提示「浏览器不可用：<原因>」，`Navigate` 与 `Refresh_Click` 共用。正常环境实测：切到浏览器标签后 UIA 调用「刷新」「前往」均成功。设置 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=C:\no-such-webview2-folder` 模拟初始化失败时，打开面板状态栏显示「浏览器不可用：Object reference not set to an instance of an object.」，调用「前往」后仍显示同一不可用警告（不再提示「正在初始化」）；该失败场景下 UIA 对「刷新」的 Invoke 返回 0x8000000E，未通过该按钮单独触发，刷新处理与「前往」共用 `ShowNotReady`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
