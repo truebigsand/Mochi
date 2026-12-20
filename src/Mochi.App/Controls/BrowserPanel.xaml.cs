@@ -63,6 +63,7 @@ public sealed partial class BrowserPanel : UserControl
         var raw = (input ?? "").Trim();
         if (raw.Length == 0)
         {
+            ShowStatus("请输入网址。", InfoBarSeverity.Informational);
             return;
         }
 
