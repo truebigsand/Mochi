@@ -17,13 +17,13 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" x:Name="BackButton" Content="←" Click="Back_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="后退" />
-            <Button Grid.Column="1" x:Name="ForwardButton" Content="→" Click="Forward_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="前进" />
+            <Button Grid.Column="0" x:Name="BackButton" Content="←" Click="Back_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="后退" AutomationProperties.Name="后退" />
+            <Button Grid.Column="1" x:Name="ForwardButton" Content="→" Click="Forward_Click" Padding="8,4" IsEnabled="False" ToolTipService.ToolTip="前进" AutomationProperties.Name="前进" />
             <Button Grid.Column="2" Content="刷新" Click="Refresh_Click" Padding="8,4" />
-            <TextBox Grid.Column="3" x:Name="AddressBox" PlaceholderText="输入网址，回车访问" KeyDown="AddressBox_KeyDown" />
+            <TextBox Grid.Column="3" x:Name="AddressBox" PlaceholderText="输入网址，回车访问" KeyDown="AddressBox_KeyDown" AutomationProperties.Name="地址栏" />
             <Button Grid.Column="4" Content="前往" Click="Go_Click" Padding="8,4" />
         </Grid>
-        <WebView2 Grid.Row="1" x:Name="Web" />
+        <WebView2 Grid.Row="1" x:Name="Web" AutomationProperties.Name="浏览器内容" />
         <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
     </Grid>
 </UserControl>

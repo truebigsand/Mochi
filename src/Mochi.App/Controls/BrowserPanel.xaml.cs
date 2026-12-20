@@ -137,9 +137,12 @@ public sealed partial class BrowserPanel : UserControl
 
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
-        if (_ready)
+        if (!_ready)
         {
-            Web.Reload();
+            ShowStatus("浏览器正在初始化，请稍候。", InfoBarSeverity.Informational);
+            return;
         }
+
+        Web.Reload();
     }
 }
