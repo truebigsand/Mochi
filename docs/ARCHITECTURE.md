@@ -124,7 +124,7 @@
 
 ### 设置页
 
-`SettingsView` 是外壳 + 左侧导航 + 右侧内容区，右侧内容卡片使用 `Padding="24,20,24,20"`（9 个设置分区共用），并用 `_sectionViews` 缓存已创建的分区控件，切换分区不重建视图；模型、MCP、模板、斜杠命令与通用设置通过 `_initialized` 只执行一次加载，保留未保存表单，工具权限每次回到仍重建列表。各分区是独立的 UserControl：`ModelsSettingsView`、`SearchSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView`、`GeneralSettingsView`、`ToolPoliciesSettingsView`、`PetStartupSettingsView`、`DataSettingsView`。设置写入 `SettingsService`（SQLite `settings` 表）或对应的 Store；`DataSettingsView` 在 `Loaded` 时重新统计会话、消息、笔记、待办、碎片、模板与 MCP 服务数量，切换分区后再返回显示最新计数。模型/MCP 列表与通用设置白名单目录、额外技能目录列表为空时显示对应 `EmptyText`，刷新列表后按条数切换可见性（模板默认启动补齐 3 个，删除至空时显示「还没有子代理模板。点「新建」添加。」，已用 UIA 实测）。
+`SettingsView` 是外壳 + 左侧导航 + 右侧内容区，右侧内容卡片使用 `Padding="24,20,24,20"`（9 个设置分区共用），并用 `_sectionViews` 缓存已创建的分区控件；各分区统一为 18px 标题 + 12px 说明的页头、紧接页头的 `InfoBar`、`MaxWidth=720` 的内容区，列表+表单分区使用 300px 左栏（12px 灰色列表标题）+ 20px 间距 + 16px 表单标题，表单内容宽 720px。切换分区不重建视图；模型、MCP、模板、斜杠命令与通用设置通过 `_initialized` 只执行一次加载，保留未保存表单，工具权限每次回到仍重建列表。各分区是独立的 UserControl：`ModelsSettingsView`、`SearchSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView`、`GeneralSettingsView`、`ToolPoliciesSettingsView`、`PetStartupSettingsView`、`DataSettingsView`。设置写入 `SettingsService`（SQLite `settings` 表）或对应的 Store；`DataSettingsView` 在 `Loaded` 时重新统计会话、消息、笔记、待办、碎片、模板与 MCP 服务数量，切换分区后再返回显示最新计数。模型/MCP 列表与通用设置白名单目录、额外技能目录列表为空时显示对应 `EmptyText`，刷新列表后按条数切换可见性（模板默认启动补齐 3 个，删除至空时显示「还没有子代理模板。点「新建」添加。」，已用 UIA 实测）。
 
 - 模型区支持预设、五种 ProviderKind、HostedSearch 开关、测试连接（构造临时 `IChatClient` 调用 `GetResponseAsync`，25 秒超时）。
 - 工具权限区直接遍历 `ToolCatalog.All` 并读取 `ToolPolicyStore` 的覆盖项；新 MCP 工具首次「始终允许」后也会出现在那里。

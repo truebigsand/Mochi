@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <UserControl x:Class="Mochi.App.Views.PetStartupSettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
+        <StackPanel Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="桌宠、快捷键与启动" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="桌宠显示、开机自启、发送键与全局快捷键。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
-            <TextBlock Text="桌宠" FontWeight="SemiBold" Margin="0,6,0,0" />
+            <TextBlock Text="桌宠" FontWeight="SemiBold" Margin="0,8,0,0" />
             <CheckBox x:Name="PetVisibleBox" Content="显示桌宠（关闭后仍驻留托盘，可用托盘菜单或快捷键重新显示）" />
             <CheckBox x:Name="PetTopmostBox" Content="桌宠始终置顶" />
             <CheckBox x:Name="AutostartBox" Content="登录 Windows 后自动启动 Mochi（写入当前用户的启动项）" />
@@ -27,7 +28,7 @@
             </StackPanel>
             <TextBlock Text="默认 Ctrl + Alt + M。快捷键被其他程序占用时会提示失败，并保留原来的快捷键。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <TextBlock x:Name="HotkeyStatusText" FontSize="12" TextWrapping="Wrap" />
-                    <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+            <Button Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" HorizontalAlignment="Left" />
             <TextBlock Text="关闭主窗口只会把主窗口收进托盘；桌宠与托盘常驻，只有托盘菜单「退出」才会结束应用。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>
