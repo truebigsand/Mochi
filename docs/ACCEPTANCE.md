@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,997 字节，`SHA256 5a3572be6d1b589ba5b209933edba7a420463dbdc68453eab44768bc76fd8696`
-- `Mochi.msix`：108,010,680 字节，`SHA256 ec778672cb2de0369fe815f1b5f6d1c17e182dd7ff6576a8084be05b3f1d59fd`
+- `Mochi-win-x64.zip`：122,489,003 字节，`SHA256 97192c163abc52cde3698a08ca0ebaac1aef593b6a91f29420ed03a9210800e6`
+- `Mochi.msix`：108,010,737 字节，`SHA256 c9a16efb14fca6453f61c74f6e64ed1bf805ad74711157b89def73ee23ecc117`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -218,4 +218,5 @@
 - **记住工作页上次面板**：`WorkView.ShowPanel` 将 `files`/`browser` 写入 `settings.workPanel`，加载时在未指定会话时恢复浏览器面板。UIA 实测：初始文件标签 On；切到浏览器后 `workPanel="browser"` 且 `地址栏` 可见；切到首页再点「工作模式」返回，浏览器标签仍 On、文件标签 Off、`地址栏` 可见；切回文件标签后 `workPanel="files"`、`Tree` 存在。
 - **记住设置页上次分区**：`SettingsView` 切分区时写入 `settings.settingsSection`，加载时按保存的键选择分区（未找到时回退到第一项）。UIA 实测：首次打开设置页为「模型配置」（`配置名称` 存在、`settingsSection="models"`）；选择「桌宠、快捷键与启动」后 `发送键` 存在、模型表单消失、`settingsSection="petstartup"`；切到首页再打开设置页后该分区仍选中，`发送键` 存在、`配置名称` 不存在。
 - **点击侧栏当前会话返回对话**：日常页侧栏会话列表启用 `IsItemClickEnabled` 与 `ItemClick` 处理，在记录/笔记/待办标签页点击当前已选会话时调用 `ShowChatView`。UIA 实测：切到笔记标签（`NotesList` 存在），当前会话项「整理今天的记录」支持 `InvokePattern`；触发后 `NotesList` 消失、`ChatTab=On`、`MessagesScroll` 存在、标题仍为「整理今天的记录」。
+- **记住工作页日常会话开关**：`WorkView` 将「日常会话」开关写入 `settings.workDailySessions`，未指定会话进入时恢复；新建工作会话或切换工作区时写回 `false`。UIA 实测：初始 Off、列表仅「检查示例项目结构」；打开后 On、列表为「整理今天的记录 | 桌宠对话」、`workDailySessions=true`；回首页再进工作页仍为 On 且显示上述列表；关闭后 Off、列表恢复「检查示例项目结构」、`workDailySessions=false`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

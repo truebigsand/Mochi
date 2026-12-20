@@ -151,6 +151,12 @@ public sealed partial class WorkView : UserControl
     private void InitializeContent()
     {
         var targetSession = _initialSessionId is null ? null : _services.Sessions.GetSession(_initialSessionId);
+        if (targetSession is null)
+        {
+            _dailyModeList = _services.Settings.Get("workDailySessions", false);
+            DailySessionsToggle.IsChecked = _dailyModeList;
+        }
+
         if (targetSession is not null)
         {
             if (targetSession.WorkspaceId is not null && targetSession.WorkspaceId != _currentWorkspaceId)
@@ -169,6 +175,7 @@ public sealed partial class WorkView : UserControl
             {
                 _dailyModeList = true;
                 DailySessionsToggle.IsChecked = true;
+                _services.Settings.Set("workDailySessions", true);
             }
 
             RefreshSessionList();
@@ -1061,6 +1068,7 @@ public sealed partial class WorkView : UserControl
         {
             _dailyModeList = false;
             DailySessionsToggle.IsChecked = false;
+            _services.Settings.Set("workDailySessions", false);
         }
 
         if (SearchBox.Text.Length > 0)
@@ -1125,6 +1133,7 @@ public sealed partial class WorkView : UserControl
         SetCurrentWorkspace(workspace, persist: workspace is not null);
         _dailyModeList = false;
         DailySessionsToggle.IsChecked = false;
+        _services.Settings.Set("workDailySessions", false);
         RefreshSessionList();
         if (workspace is null)
         {
@@ -1305,6 +1314,7 @@ public sealed partial class WorkView : UserControl
     private void DailySessions_Click(object sender, RoutedEventArgs e)
     {
         _dailyModeList = DailySessionsToggle.IsChecked == true;
+        _services.Settings.Set("workDailySessions", _dailyModeList);
         RefreshSessionList();
         if (_currentSessionId is not null && SessionList.Items.OfType<ListViewItem>().Any(item => (string?)item.Tag == _currentSessionId))
         {
