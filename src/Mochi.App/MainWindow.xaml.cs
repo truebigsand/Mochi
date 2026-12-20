@@ -384,13 +384,49 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void HomeNav_Click(object sender, RoutedEventArgs e) => ShowHome();
+    private void HomeNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activePage == "home")
+        {
+            UpdateNav(_activePage);
+            return;
+        }
 
-    private void DailyNav_Click(object sender, RoutedEventArgs e) => ShowDaily();
+        ShowHome();
+    }
 
-    private void WorkNav_Click(object sender, RoutedEventArgs e) => ShowWork();
+    private void DailyNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activePage == "daily")
+        {
+            UpdateNav(_activePage);
+            return;
+        }
 
-    private void SettingsNav_Click(object sender, RoutedEventArgs e) => ShowSettings();
+        ShowDaily();
+    }
+
+    private void WorkNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activePage == "work")
+        {
+            UpdateNav(_activePage);
+            return;
+        }
+
+        ShowWork();
+    }
+
+    private void SettingsNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activePage == "settings")
+        {
+            UpdateNav(_activePage);
+            return;
+        }
+
+        ShowSettings();
+    }
 
     public void ShowHome()
     {

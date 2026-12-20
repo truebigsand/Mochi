@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,489,124 字节，`SHA256 375b821bc74f66674d6fd96892aec341352bbe5a1c5ab6354811f9394e85b3a5`
-- `Mochi.msix`：108,010,919 字节，`SHA256 3b0e40f94f8a24fd3b9fe3e81d5c0369f33861e6534b47ad58c61d8f21f592bc`
+- `Mochi-win-x64.zip`：122,489,135 字节，`SHA256 2a452654a2bb276eacd35ce01d97888c752132bd7820a92093797cfd7d135ed9`
+- `Mochi.msix`：108,010,898 字节，`SHA256 47838d96e80d6e469e9481a1140e17cd77217b181f6eef48d7aaa304017c21ac`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -222,4 +222,5 @@
 - **浏览器空地址提示与本地页面导航**：`BrowserPanel.Navigate` 在地址为空时于状态栏提示「请输入网址。」。`PrintWindow` 截图（`browser-empty-url.png`，1280×820）显示地址栏下方信息栏「请输入网址。」；状态栏移到工具栏与 WebView2 之间后，UIA 实测 `StatusBar` 文本为「信息图标||请输入网址。」且 `IsOffscreen=False`。另用 `python -m http.server 8766` 提供本地 `index.html` / `page2.html`，在 UIA 中依次输入 `http://127.0.0.1:8766/` 与 `http://127.0.0.1:8766/page2.html` 并触发「前往」：第二次加载后「后退」可用，触发后退后地址栏回到根路径且「前进」可用；WebView2 文档正文未出现在主窗口 UIA 文本中，页面加载以地址栏与前进/后退状态验证，未做页面像素校验。
 - **代码块复制按钮帮助文本**：`MarkdownView` 为代码块复制按钮设置 `HelpText`，包含语言与首行摘录（无语言用「代码」，首行超过 24 字加省略号），并增加「复制代码」悬停提示；按钮名称仍为「复制」/「已复制」，原有复制反馈不变。UIA 实测 `data-ui-test` 会话中代码块按钮 `HelpText` 为「复制 csharp 代码：Console.WriteLine("hi");」；悬停提示未单独做指针悬停验证。
 - **浏览器状态栏移到工具栏下方**：`BrowserPanel` 的 `InfoBar` 从 WebView2 之后移到工具栏与 WebView2 之间；地址为空触发提示后 UIA 可读到 `StatusBar` 文本「信息图标||请输入网址。」且 `IsOffscreen=False`，`browser-empty-url.png` 同步更新为新布局截图（信息栏在地址栏下方）。
+- **重复点击当前导航不重建页面**：`MainWindow` 的首页/日常/工作/设置导航处理在当前 `_activePage` 与目标一致时只调用 `UpdateNav` 恢复 ToggleButton 选中态并返回，不调用对应的 `Show*`。UIA 实测：打开设置页后在「配置名称」输入「未保存草稿61」；再次触发 `SettingsNav`（TogglePattern 先取消再触发 Click）后 `SettingsNav=On`、输入值仍为「未保存草稿61」且表单存在；切到首页后 `DailyButton` 存在、`SettingsNav=Off`。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
