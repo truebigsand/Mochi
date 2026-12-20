@@ -183,8 +183,11 @@ public sealed partial class WorkView : UserControl
             return;
         }
 
+        var savedSession = _initialSessionId is null ? _services.Settings.Get<string?>("lastWorkSession", null) : null;
         RefreshSessionList();
-        var target = FirstSessionId();
+        var target = savedSession is not null && SessionList.Items.OfType<ListViewItem>().Any(item => (string?)item.Tag == savedSession)
+            ? savedSession
+            : FirstSessionId();
         if (target is null && _currentWorkspaceId is not null)
         {
             var created = _services.Sessions.CreateSession("新对话", SessionOrigin.Work, _currentWorkspaceId);
@@ -287,6 +290,7 @@ public sealed partial class WorkView : UserControl
     {
         _focusComposerOnIdle = false;
         _currentSessionId = id;
+        _services.Settings.Set("lastWorkSession", id);
         _suppressSelection = true;
         SessionList.SelectedItem = SessionList.Items.OfType<ListViewItem>().FirstOrDefault(item => (string?)item.Tag == id);
         _suppressSelection = false;
