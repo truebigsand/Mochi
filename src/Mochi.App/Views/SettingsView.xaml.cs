@@ -59,7 +59,18 @@ public sealed partial class SettingsView : UserControl
         }
 
         SectionList.SelectionChanged += SectionList_SelectionChanged;
-        SectionList.SelectedIndex = 0;
+        var saved = _services.Settings.Get("settingsSection", "models");
+        var index = 0;
+        for (var i = 0; i < SectionList.Items.Count; i++)
+        {
+            if (SectionList.Items[i] is ListViewItem { Tag: string key } && key == saved)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        SectionList.SelectedIndex = index;
     }
 
     private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -69,6 +80,7 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
+        _services.Settings.Set("settingsSection", key);
         SectionHost.Content = key switch
         {
             "models" => new ModelsSettingsView(_services),
