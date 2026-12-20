@@ -271,3 +271,12 @@
 - **设置页布局统一**：9 个设置分区统一为 18px 标题 + 12px 说明页头、页头下的 `InfoBar`、`MaxWidth=720` 内容区；模型/MCP/模板/斜杠命令为 300px 列表栏（12px 灰色列表标题）+ 20px 间距 + 16px 表单标题，单列页与右侧表单宽度统一为 720；通用/桌宠/数据页补说明文字，表单字段间距统一为 8。用 `PrintWindow` 截取 9 个分区（1266×813）逐页核对，页头、边距、字段宽度与按钮位置一致；设置冒烟 9/9 分区加载，Debug 构建 0 警告 0 错误；`docs/images/settings.png` 更新为统一后的模型配置页。
 - **工作视图文件/浏览器面板视觉整理**：侧栏「文件 / 浏览器」改为等宽分段标签，内容卡片 `CornerRadius=16`、`Padding=12`；`FilePanel` 头部改为文件夹图标 + 根目录名（完整路径保留 ToolTip/HelpText），刷新/资源管理器改为图标按钮并保留 Automation Name「刷新」「资源管理器」，筛选框占位改为「筛选文件名」，无工作区/目录不存在/空目录显示空状态；`BrowserPanel` 后退/前进/刷新改为图标按钮（保留名称），地址栏圆角，「前往」使用柔和强调按钮，新增「输入网址开始浏览」空状态并在导航后隐藏。UIA 实测：`data-panelnoworkspace-test` 的 `RootText` 为「未选择工作区」且 EmptyText「选择一个工作区后查看文件」存在；`data-panelstyle-test` 的 `RootText` 为「ws-demo」、HelpText 为完整 `C:\Users\tzf\Desktop\SAST-WoC\_scratch\ws-demo`，文件树正常加载，刷新/资源管理器/后退/前进/刷新按钮名称存在；浏览器空地址点「前往」提示「请输入网址。」，地址栏填入 `http://127.0.0.1:8765/` 点「前往」后地址栏回显并加载本地测试页 `LOCAL-BROWSER-OK`；`PrintWindow` 截图核对浏览器初始空状态与导航后的页面内容。`docs/images/work.png` 已更新为改版后的工作模式截图。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
+
+## 六、2026-12-21 重构与加固记录
+
+以下记录对应本次代码重构与安全加固（第一至第五节保留 2026-12-19 至 2026-12-20 的历史验收结果）：
+
+- **Core 测试**：`tests/Mochi.Core.Tests` 共 72 个测试（含 `HardeningTests.cs` 19 个回归测试），Debug 与 Release 配置均通过 72 / 72。
+- **App 构建**：Debug 与 Release 无打包构建均为 0 警告 0 错误。
+- **脚本与工作流校验**：`scripts/package.ps1` 与 `scripts/release.ps1` 通过 PowerShell 语法解析；`.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 通过 YAML 解析。
+- **未在本次会话复验的项目**：上述重构后的 UIA 界面回归（含 `ChatPane`、`Ctrl+K` 全局搜索、孤立附件清理、各设置页交互）、真实第三方模型/搜索/MCP HTTP/OTel 端到端调用、交互式桌面下的桌宠拖动与拖放、`scripts/package.ps1` 完整打包与 MSIX 签名安装。
