@@ -14,12 +14,16 @@ internal static class ToolText
         return text.Length <= maxLength ? text : text[..maxLength] + suffix;
     }
 
-    public static string DescribeProcess(ProcessResult result, int maxChars = 12000, string? timeoutMessage = null)
+    public static string DescribeProcess(ProcessResult result, int maxChars = 12_000, string? timeoutMessage = null)
     {
         var builder = new StringBuilder();
         if (result.TimedOut)
         {
-            builder.AppendLine(timeoutMessage ?? "命令超时或已取消，进程树已终止。");
+            builder.AppendLine(timeoutMessage ?? "命令超时，进程树已终止。");
+        }
+        else if (result.Canceled)
+        {
+            builder.AppendLine(timeoutMessage ?? "命令已取消，进程树已终止。");
         }
         else
         {

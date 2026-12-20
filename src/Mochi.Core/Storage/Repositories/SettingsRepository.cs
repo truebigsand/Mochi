@@ -1,0 +1,124 @@
+using System.Text.Json;
+using Mochi.Core.Domain;
+using Mochi.Core.Security;
+
+namespace Mochi.Core.Storage.Repositories;
+
+public sealed class SettingsRepository(Database db, string dataRoot)
+{
+    private readonly object _whitelistLock = new();
+
+    public T Get<T>(string key, T fallback)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT value_json FROM settings WHERE key = $key";
+        command.Parameters.AddWithValue("$key", key);
+        var raw = command.ExecuteScalar();
+        if (raw is not string json)
+        {
+            return fallback;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, JsonDefaults.Options) ?? fallback;
+        }
+        catch (JsonException)
+        {
+            return fallback;
+        }
+    }
+
+    public void Set<T>(string key, T value)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO settings (key, value_json) VALUES ($key, $val) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json";
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$val", JsonSerializer.Serialize(value, JsonDefaults.Options));
+        command.ExecuteNonQuery();
+    }
+
+    public void Remove(string key)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM settings WHERE key = $key";
+        command.Parameters.AddWithValue("$key", key);
+        command.ExecuteNonQuery();
+    }
+
+    public ThemePalette GetThemePalette()
+        => SqliteUtil.ParseEnum(Get<string?>(SettingKeys.ThemePalette, null), ThemePalette.Neutral);
+
+    public void SetThemePalette(ThemePalette palette) => Set(SettingKeys.ThemePalette, palette.ToString());
+
+    public ThemeMode GetThemeMode()
+        => SqliteUtil.ParseEnum(Get<string?>(SettingKeys.ThemeMode, null), ThemeMode.System);
+
+    public void SetThemeMode(ThemeMode mode) => Set(SettingKeys.ThemeMode, mode.ToString());
+
+    public string GetDefaultWorkingDirectory()
+    {
+        var configured = Get<string?>(SettingKeys.DefaultWorkingDirectory, null);
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            try
+            {
+                return Path.GetFullPath(configured);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        return AppPaths.DefaultWorkingDirectory;
+    }
+
+    public void SetDefaultWorkingDirectory(string path) => Set(SettingKeys.DefaultWorkingDirectory, Path.GetFullPath(path));
+
+    public List<string> GetWhitelistDirectories()
+    {
+        lock (_whitelistLock)
+        {
+            return Get(SettingKeys.WhitelistDirectories, new List<string>());
+        }
+    }
+
+    public bool AddWhitelistDirectory(string path)
+    {
+        var normalized = PathGuard.Normalize(path);
+        if (PathGuard.IsDiskRoot(normalized) || PathGuard.IsWithin(normalized, dataRoot) && string.Equals(Path.TrimEndingDirectorySeparator(normalized), Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot)), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("不允许将磁盘根目录或应用数据根目录加入白名单。");
+        }
+
+        lock (_whitelistLock)
+        {
+            var list = Get(SettingKeys.WhitelistDirectories, new List<string>());
+            if (list.Any(existing => string.Equals(existing, normalized, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            list.Add(normalized);
+            Set(SettingKeys.WhitelistDirectories, list);
+            return true;
+        }
+    }
+
+    public void RemoveWhitelistDirectory(string path)
+    {
+        lock (_whitelistLock)
+        {
+            var list = Get(SettingKeys.WhitelistDirectories, new List<string>());
+            list.RemoveAll(existing => string.Equals(existing, path, StringComparison.OrdinalIgnoreCase));
+            Set(SettingKeys.WhitelistDirectories, list);
+        }
+    }
+
+    public SearchConfig GetSearchConfig() => Get(SettingKeys.SearchConfig, new SearchConfig());
+
+    public void SetSearchConfig(SearchConfig config) => Set(SettingKeys.SearchConfig, config);
+}

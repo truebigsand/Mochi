@@ -1,0 +1,106 @@
+using System.Net;
+using System.Net.Sockets;
+
+namespace Mochi.Core.Security;
+
+public static class NetworkGuard
+{
+    public static async ValueTask<Stream> ConnectPublicOnlyAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        var host = context.DnsEndPoint.Host;
+        var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+        if (addresses.Length == 0)
+        {
+            throw new HttpRequestException($"无法解析主机：{host}");
+        }
+
+        foreach (var address in addresses)
+        {
+            if (IsDisallowedAddress(address))
+            {
+                throw new HttpRequestException($"已阻止访问非公网地址：{address}");
+            }
+        }
+
+        Exception? lastError = null;
+        foreach (var address in addresses)
+        {
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken).ConfigureAwait(false);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (Exception ex)
+            {
+                socket.Dispose();
+                lastError = ex;
+            }
+        }
+
+        throw lastError ?? new HttpRequestException($"无法连接到主机：{host}");
+    }
+
+    public static bool IsDisallowedAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (IPAddress.IsLoopback(address))
+        {
+            return true;
+        }
+
+        var bytes = address.GetAddressBytes();
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            return bytes[0] switch
+            {
+                0 => true,
+                10 => true,
+                100 => bytes[1] >= 64 && bytes[1] <= 127,
+                127 => true,
+                169 => bytes[1] == 254,
+                172 => bytes[1] >= 16 && bytes[1] <= 31,
+                192 => bytes[1] == 168 || (bytes[1] == 0 && bytes[2] == 0) || (bytes[1] == 0 && bytes[2] == 2),
+                198 => bytes[1] is 18 or 19 || (bytes[1] == 51 && bytes[2] == 100),
+                203 => bytes[1] == 0 && bytes[2] == 113,
+                >= 224 => true,
+                _ => false,
+            };
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (address.Equals(IPAddress.IPv6Any) || address.Equals(IPAddress.IPv6Loopback))
+            {
+                return true;
+            }
+
+            if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast)
+            {
+                return true;
+            }
+
+            // IPv6 ULA fc00::/7
+            return (bytes[0] & 0xFE) == 0xFC;
+        }
+
+        return true;
+    }
+
+    public static bool IsHttpOrHttps(string? raw, out Uri? uri)
+    {
+        if (Uri.TryCreate(raw?.Trim(), UriKind.Absolute, out var parsed)
+            && parsed.Scheme is "http" or "https")
+        {
+            uri = parsed;
+            return true;
+        }
+
+        uri = null;
+        return false;
+    }
+}
