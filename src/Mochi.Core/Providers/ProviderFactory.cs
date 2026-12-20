@@ -20,15 +20,17 @@ public static class ProviderFactory
             case ProviderKind.OpenAICompatible:
                 Require(profile.BaseUrl, "Base URL");
                 Require(profile.Model, "模型名称");
+                var openAiUri = ParseHttpUri(profile.BaseUrl, "Base URL");
                 var client = new OpenAIClient(
                     new ApiKeyCredential(string.IsNullOrEmpty(apiKey) ? "none" : apiKey),
-                    new OpenAIClientOptions { Endpoint = new Uri(profile.BaseUrl) });
+                    new OpenAIClientOptions { Endpoint = openAiUri });
                 return client.GetChatClient(profile.Model).AsIChatClient();
             case ProviderKind.AzureOpenAI:
                 Require(profile.BaseUrl, "Azure 端点");
                 Require(profile.Model, "部署名称");
                 Require(apiKey, "API Key");
-                var azureClient = new AzureOpenAIClient(new Uri(profile.BaseUrl), new AzureKeyCredential(apiKey));
+                var azureUri = ParseHttpUri(profile.BaseUrl, "Azure 端点");
+                var azureClient = new AzureOpenAIClient(azureUri, new AzureKeyCredential(apiKey));
                 return azureClient.GetChatClient(profile.Model).AsIChatClient();
             case ProviderKind.Anthropic:
                 Require(profile.Model, "模型名称");
@@ -36,7 +38,7 @@ public static class ProviderFactory
                 var anthropicOptions = new ClientOptions { ApiKey = apiKey };
                 if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
                 {
-                    anthropicOptions.BaseUrl = profile.BaseUrl.TrimEnd('/');
+                    anthropicOptions.BaseUrl = ParseHttpUri(profile.BaseUrl, "Base URL").ToString().TrimEnd('/');
                 }
 
                 var anthropicClient = new AnthropicClient(anthropicOptions);
@@ -49,10 +51,21 @@ public static class ProviderFactory
             case ProviderKind.Ollama:
                 Require(profile.BaseUrl, "Ollama 地址");
                 Require(profile.Model, "模型名称");
-                return new OllamaApiClient(new Uri(profile.BaseUrl), profile.Model);
+                var ollamaUri = ParseHttpUri(profile.BaseUrl, "Ollama 地址");
+                return new OllamaApiClient(ollamaUri, profile.Model);
             default:
                 throw new NotSupportedException($"暂不支持的模型提供方类型：{profile.Kind}");
         }
+    }
+
+    private static Uri ParseHttpUri(string value, string name)
+    {
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            throw new InvalidOperationException($"模型配置的{name}必须是有效的 http 或 https 地址");
+        }
+
+        return uri;
     }
 
     private static void Require(string? value, string name)

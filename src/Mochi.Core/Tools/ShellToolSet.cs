@@ -7,6 +7,10 @@ namespace Mochi.Core.Tools;
 
 public sealed class ShellToolSet(AgentBuildContext context)
 {
+    private const int MaxEncodedLength = 28_000;
+
+    private static readonly string PowerShellPath = ResolvePowerShellPath();
+
     public IEnumerable<AIFunction> CreateFunctions()
     {
         yield return AIFunctionFactory.Create(typeof(ShellToolSet).GetMethod(nameof(RunShell))!, this, "run_shell", "在工作区根目录用 PowerShell 执行命令（默认需要审批；超时会终止整个进程树）");
@@ -32,19 +36,35 @@ public sealed class ShellToolSet(AgentBuildContext context)
         timeoutSeconds = Math.Clamp(timeoutSeconds, 1, 600);
         var script = "$ProgressPreference = 'SilentlyContinue'; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8; " + command;
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        if (encoded.Length > MaxEncodedLength)
+        {
+            return "错误：命令过长，请拆分执行或写入脚本文件后运行。";
+        }
+
         try
         {
             var result = await ProcessRunner.RunAsync(
-                "powershell.exe",
+                PowerShellPath,
                 ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
                 root,
                 TimeSpan.FromSeconds(timeoutSeconds),
                 cancellationToken);
-            return ToolText.DescribeProcess(result, 12000, $"命令超时（{timeoutSeconds} 秒）或已取消，进程树已终止。");
+            if (result.Canceled)
+            {
+                return ToolText.DescribeProcess(result, 12000, "命令已取消，进程树已终止。");
+            }
+
+            return ToolText.DescribeProcess(result, 12000, $"命令超时（{timeoutSeconds} 秒），进程树已终止。");
         }
         catch (Exception exception)
         {
             return "错误：无法执行命令：" + exception.Message;
         }
+    }
+
+    private static string ResolvePowerShellPath()
+    {
+        var candidate = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        return File.Exists(candidate) ? candidate : "powershell.exe";
     }
 }

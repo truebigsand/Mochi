@@ -19,5 +19,24 @@ public sealed class SessionEventBus
 {
     public event Action<SessionEvent>? Published;
 
-    public void Publish(SessionEvent sessionEvent) => Published?.Invoke(sessionEvent);
+    public void Publish(SessionEvent sessionEvent)
+    {
+        var handlers = Published;
+        if (handlers is null)
+        {
+            return;
+        }
+
+        foreach (var handler in handlers.GetInvocationList().Cast<Action<SessionEvent>>())
+        {
+            try
+            {
+                handler(sessionEvent);
+            }
+            catch
+            {
+                // 隔离单个订阅者异常，避免影响其他视图或中断当前回合。
+            }
+        }
+    }
 }

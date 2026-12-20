@@ -117,12 +117,12 @@ public class FileAndShellToolsTests
         Directory.CreateDirectory(root);
         var result = await Invoke(host, root, "web_fetch", ("url", "file:///C:/Windows/win.ini"));
         Assert.Contains("只支持 http/https", result);
-        Assert.Equal("标题 Hello", WebToolSet.HtmlToText("<html><head><style>x{}</style><script>alert(1)</script></head><body><h1>标题</h1><p>Hello</p></body></html>").Replace("标题 ", "标题 "));
+        Assert.Equal("标题 Hello", WebToolSet.HtmlToText("<html><head><style>x{}</style><script>alert(1)</script></head><body><h1>标题</h1><p>Hello</p></body></html>"));
         Assert.DoesNotContain("alert", WebToolSet.HtmlToText("<script>alert(1)</script><p>Hello</p>"));
     }
 
     [Fact]
-    public async Task WebFetchFetchesLocalHttpPage()
+    public async Task WebFetchBlocksLoopbackByDefaultAndAllowsWhenExplicit()
     {
         using var host = new AgentTestHost();
         var root = Path.Combine(host.Temp.Root, "work");
@@ -130,30 +130,45 @@ public class FileAndShellToolsTests
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var server = Task.Run(async () =>
         {
-            using var client = await listener.AcceptTcpClientAsync();
-            using var stream = client.GetStream();
-            using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
-            while (await reader.ReadLineAsync() is { Length: > 0 })
+            try
+            {
+                using var client = await listener.AcceptTcpClientAsync(cts.Token);
+                using var stream = client.GetStream();
+                using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+                while (await reader.ReadLineAsync(cts.Token) is { Length: > 0 })
+                {
+                }
+
+                var body = Encoding.UTF8.GetBytes("<html><head><title>本地页</title></head><body><h1>抓取成功</h1><p>LOCAL-HTTP-OK</p></body></html>");
+                var header = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                await stream.WriteAsync(header, cts.Token);
+                await stream.WriteAsync(body, cts.Token);
+                await stream.FlushAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
             {
             }
-            var body = Encoding.UTF8.GetBytes("<html><head><title>本地页</title></head><body><h1>抓取成功</h1><p>LOCAL-HTTP-OK</p></body></html>");
-            var header = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
-            await stream.WriteAsync(header);
-            await stream.WriteAsync(body);
-            await stream.FlushAsync();
+            catch (SocketException)
+            {
+            }
         });
 
         try
         {
-            var result = await Invoke(host, root, "web_fetch", ("url", $"http://127.0.0.1:{port}/local"));
-            Assert.Contains("状态码：200 OK", result);
-            Assert.Contains("本地页", result);
-            Assert.Contains("LOCAL-HTTP-OK", result);
+            var blocked = await Invoke(host, root, "web_fetch", ("url", $"http://127.0.0.1:{port}/local"));
+            Assert.Contains("已阻止访问非公网地址", blocked);
+
+            var allowed = await new WebToolSet(allowPrivateNetwork: true).WebFetch($"http://127.0.0.1:{port}/local");
+            Assert.Contains("状态码：200 OK", allowed);
+            Assert.Contains("本地页", allowed);
+            Assert.Contains("LOCAL-HTTP-OK", allowed);
         }
         finally
         {
+            await cts.CancelAsync();
             listener.Stop();
             await server;
         }

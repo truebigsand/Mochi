@@ -3,10 +3,13 @@ using System.Text;
 
 namespace Mochi.Core.Tools;
 
-public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr, bool TimedOut);
+public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr, bool TimedOut, bool Canceled = false);
 
 public static class ProcessRunner
 {
+    private const int MaxOutputChars = 256_000;
+    private static readonly TimeSpan PostKillWaitTimeout = TimeSpan.FromSeconds(3);
+
     public static async Task<ProcessResult> RunAsync(
         string fileName,
         IEnumerable<string> arguments,
@@ -45,48 +48,96 @@ public static class ProcessRunner
             throw new InvalidOperationException("无法启动进程：" + fileName);
         }
 
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
+        var stdoutTask = ReadLimitedAsync(process.StandardOutput, MaxOutputChars);
+        var stderrTask = ReadLimitedAsync(process.StandardError, MaxOutputChars);
         using var timeoutSource = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeoutSource.Token, cancellationToken);
         var timedOut = false;
+        var canceled = false;
         try
         {
-            await process.WaitForExitAsync(linked.Token);
+            await process.WaitForExitAsync(linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            timedOut = true;
+            canceled = cancellationToken.IsCancellationRequested;
+            timedOut = !canceled;
+            TryKillTree(process);
             try
             {
-                process.Kill(entireProcessTree: true);
+                using var exitWait = new CancellationTokenSource(PostKillWaitTimeout);
+                await process.WaitForExitAsync(exitWait.Token).ConfigureAwait(false);
             }
-            catch (InvalidOperationException)
-            {
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-            }
-
-            try
-            {
-                await process.WaitForExitAsync(CancellationToken.None);
-            }
-            catch (InvalidOperationException)
+            catch (Exception)
             {
             }
         }
 
-        var stdout = await SafeReadAsync(stdoutTask);
-        var stderr = await SafeReadAsync(stderrTask);
-        return new ProcessResult(timedOut ? -1 : process.ExitCode, stdout, stderr, timedOut);
+        var stdout = await SafeReadAsync(stdoutTask).ConfigureAwait(false);
+        var stderr = await SafeReadAsync(stderrTask).ConfigureAwait(false);
+        var exitCode = timedOut || canceled ? -1 : process.ExitCode;
+        return new ProcessResult(exitCode, stdout, stderr, timedOut, canceled);
+    }
+
+    private static void TryKillTree(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
+    }
+
+    private static async Task<string> ReadLimitedAsync(StreamReader reader, int maxChars)
+    {
+        var builder = new StringBuilder();
+        var buffer = new char[4096];
+        var truncated = false;
+        while (true)
+        {
+            var read = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            if (builder.Length < maxChars)
+            {
+                var remaining = maxChars - builder.Length;
+                builder.Append(buffer, 0, Math.Min(read, remaining));
+                if (read > remaining)
+                {
+                    truncated = true;
+                }
+            }
+            else
+            {
+                truncated = true;
+            }
+        }
+
+        if (truncated)
+        {
+            builder.Append("\n…（输出过大，已截断）");
+        }
+
+        return builder.ToString();
     }
 
     private static async Task<string> SafeReadAsync(Task<string> task)
     {
         try
         {
-            return await task.ConfigureAwait(false);
+            var completed = await Task.WhenAny(task, Task.Delay(PostKillWaitTimeout)).ConfigureAwait(false);
+            return completed == task ? await task.ConfigureAwait(false) : "";
         }
         catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
         {

@@ -27,4 +27,5 @@ public sealed record AgentBuildContext
     public IReadOnlyList<AgentTemplateRecord> Templates { get; init; } = [];
     public IReadOnlyList<string> SkillDirectories { get; init; } = [];
     public Func<string, string, CancellationToken, Task<string>>? RequestCard { get; init; }
+    public Action<IDisposable>? RegisterDisposable { get; init; }
 }

@@ -7,34 +7,51 @@ namespace Mochi.Core.Tools;
 
 public sealed class McpManager : IAsyncDisposable
 {
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(20);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<McpClient> _clients = [];
     private IReadOnlyList<AIFunction> _tools = [];
     private HashSet<string> _autoAllow = new(StringComparer.Ordinal);
     private IReadOnlyList<string> _errors = [];
 
-    public IReadOnlyList<AIFunction> Tools => _tools;
+    public IReadOnlyList<AIFunction> Tools => Volatile.Read(ref _tools);
 
-    public IReadOnlySet<string> AutoAllowTools => _autoAllow;
+    public IReadOnlySet<string> AutoAllowTools => Volatile.Read(ref _autoAllow);
 
-    public IReadOnlyList<string> Errors => _errors;
+    public IReadOnlyList<string> Errors => Volatile.Read(ref _errors);
 
     public async Task RefreshAsync(IEnumerable<McpConnectionConfig> configs, CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await DisposeClientsAsync();
+            Volatile.Write(ref _tools, []);
+            Volatile.Write(ref _autoAllow, new HashSet<string>(StringComparer.Ordinal));
+            await DisposeClientsAsync().ConfigureAwait(false);
+
             var tools = new List<AIFunction>();
             var autoAllow = new HashSet<string>(StringComparer.Ordinal);
             var errors = new List<string>();
             foreach (var config in configs.Where(item => item.Enabled))
             {
+                if (config.Warnings is { Count: > 0 })
+                {
+                    foreach (var warning in config.Warnings)
+                    {
+                        errors.Add($"{config.Name}：{warning}");
+                    }
+                }
+
+                McpClient? client = null;
                 try
                 {
-                    var client = await McpClient.CreateAsync(CreateTransport(config), new McpClientOptions(), null, cancellationToken);
+                    using var serverTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    serverTimeout.CancelAfter(ConnectTimeout);
+                    client = await McpClient.CreateAsync(CreateTransport(config), new McpClientOptions(), null, serverTimeout.Token).ConfigureAwait(false);
+                    var serverTools = await client.ListToolsAsync(cancellationToken: serverTimeout.Token).ConfigureAwait(false);
                     _clients.Add(client);
-                    var serverTools = await client.ListToolsAsync(cancellationToken: cancellationToken);
+                    client = null;
+
                     var prefix = $"mcp__{Sanitize(config.Name)}__";
                     foreach (var tool in serverTools)
                     {
@@ -47,15 +64,29 @@ public sealed class McpManager : IAsyncDisposable
                         }
                     }
                 }
-                catch (Exception exception) when (exception is not OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
+                    if (client is not null)
+                    {
+                        await SafeDisposeClientAsync(client).ConfigureAwait(false);
+                    }
+
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    if (client is not null)
+                    {
+                        await SafeDisposeClientAsync(client).ConfigureAwait(false);
+                    }
+
                     errors.Add($"{config.Name}：{exception.Message}");
                 }
             }
 
-            _tools = tools;
-            _autoAllow = autoAllow;
-            _errors = errors;
+            Volatile.Write(ref _tools, tools);
+            Volatile.Write(ref _autoAllow, autoAllow);
+            Volatile.Write(ref _errors, errors);
         }
         finally
         {
@@ -66,36 +97,47 @@ public sealed class McpManager : IAsyncDisposable
     public async Task RefreshAsync(McpServerStore store, CancellationToken cancellationToken = default)
     {
         var configs = store.List().Select(store.Resolve).ToList();
-        await RefreshAsync(configs, cancellationToken);
+        await RefreshAsync(configs, cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _gate.WaitAsync();
+        var acquired = await _gate.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         try
         {
-            await DisposeClientsAsync();
+            Volatile.Write(ref _tools, []);
+            Volatile.Write(ref _autoAllow, new HashSet<string>(StringComparer.Ordinal));
+            await DisposeClientsAsync().ConfigureAwait(false);
         }
         finally
         {
-            _gate.Release();
+            if (acquired)
+            {
+                _gate.Release();
+            }
         }
     }
 
     private async Task DisposeClientsAsync()
     {
-        foreach (var client in _clients)
-        {
-            try
-            {
-                await client.DisposeAsync();
-            }
-            catch (Exception exception) when (exception is InvalidOperationException or IOException)
-            {
-            }
-        }
-
+        List<McpClient> snapshot;
+        snapshot = _clients.ToList();
         _clients.Clear();
+        foreach (var client in snapshot)
+        {
+            await SafeDisposeClientAsync(client).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task SafeDisposeClientAsync(McpClient client)
+    {
+        try
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private static IClientTransport CreateTransport(McpConnectionConfig config)
@@ -119,9 +161,9 @@ public sealed class McpManager : IAsyncDisposable
             return new StdioClientTransport(options);
         }
 
-        if (!Uri.TryCreate(config.Url, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(config.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
         {
-            throw new InvalidOperationException("HTTP 类型的 MCP 服务缺少有效的 URL。");
+            throw new InvalidOperationException("HTTP 类型的 MCP 服务缺少有效的 http 或 https URL。");
         }
 
         var httpOptions = new HttpClientTransportOptions

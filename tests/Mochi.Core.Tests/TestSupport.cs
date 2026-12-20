@@ -185,9 +185,17 @@ public sealed class AgentTestHost : IDisposable
         Settings.SetDefaultModelProfileId(Profile.Id);
         Chat = new ScriptedChatClient();
         Tools = tools?.ToList() ?? [];
-        Events.Published += sessionEvent => Seen.Add(sessionEvent);
+        Events.Published += sessionEvent =>
+        {
+            lock (_seenLock)
+            {
+                Seen.Add(sessionEvent);
+            }
+        };
         Runner = NewRunner(Chat, Tools);
     }
+
+    private readonly object _seenLock = new();
 
     public TempDb Temp { get; }
     public SessionStore Sessions { get; }

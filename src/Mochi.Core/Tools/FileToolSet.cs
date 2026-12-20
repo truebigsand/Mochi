@@ -10,8 +10,14 @@ namespace Mochi.Core.Tools;
 
 public sealed class FileToolSet(AgentBuildContext context)
 {
-    private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase) { ".git", "node_modules" };
-    private static readonly RegexOptions RegexFlags = RegexOptions.CultureInvariant;
+    private const long MaxTextFileBytes = 5_000_000;
+    private const long MaxGrepFileBytes = 1_000_000;
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
+    private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", "node_modules", "bin", "obj",
+    };
+
     private readonly PathPolicy _policy = context.PathPolicy;
 
     public IEnumerable<AIFunction> CreateFunctions()
@@ -48,7 +54,7 @@ public sealed class FileToolSet(AgentBuildContext context)
                 .Select(entry => new { Path = entry, IsDirectory = Directory.Exists(entry) })
                 .OrderByDescending(entry => entry.IsDirectory)
                 .ThenBy(entry => Path.GetFileName(entry.Path), StringComparer.OrdinalIgnoreCase)
-                .Take(301)
+                .Take(201)
                 .ToList();
             var builder = new StringBuilder();
             builder.AppendLine("目录：" + full);
@@ -61,8 +67,15 @@ public sealed class FileToolSet(AgentBuildContext context)
                 }
                 else
                 {
-                    var info = new FileInfo(entry.Path);
-                    builder.AppendLine($"[文件] {Path.GetFileName(entry.Path)} ({info.Length} 字节)");
+                    try
+                    {
+                        var info = new FileInfo(entry.Path);
+                        builder.AppendLine($"[文件] {Path.GetFileName(entry.Path)} ({info.Length} 字节)");
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        builder.AppendLine($"[文件] {Path.GetFileName(entry.Path)} (无法读取属性)");
+                    }
                 }
 
                 shown++;
@@ -105,20 +118,9 @@ public sealed class FileToolSet(AgentBuildContext context)
             var hasSlash = normalized.Contains('/');
             var regex = GlobToRegex(normalized);
             var results = new List<string>();
-            var options = new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
-            };
-            foreach (var file in Directory.EnumerateFiles(root, "*", options))
+            foreach (var file in EnumerateWorkspaceFiles(root))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (HasSkippedSegment(relative))
-                {
-                    continue;
-                }
-
                 var candidate = hasSlash ? relative : Path.GetFileName(file);
                 if (!regex.IsMatch(candidate))
                 {
@@ -152,13 +154,17 @@ public sealed class FileToolSet(AgentBuildContext context)
 
             return builder.ToString().TrimEnd();
         }
+        catch (RegexMatchTimeoutException)
+        {
+            return "错误：通配符匹配超时。";
+        }
         catch (Exception exception)
         {
             return "错误：" + exception.Message;
         }
     }
 
-    public string Grep([Description("正则表达式")] string pattern, [Description("搜索起始目录")] string path = ".", [Description("文件名过滤通配符，例如 *.cs；留空搜索全部文本文件")] string include = "")
+    public string Grep([Description("正则表达式")] string pattern, [Description("搜索起始目录")] string path = ".", [Description("文件名过滤通配符，例如 *.cs；留空搜索全部文本文件")] string include = "", CancellationToken cancellationToken = default)
     {
         try
         {
@@ -176,7 +182,7 @@ public sealed class FileToolSet(AgentBuildContext context)
             Regex regex;
             try
             {
-                regex = new Regex(pattern, RegexFlags);
+                regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexTimeout);
             }
             catch (ArgumentException exception)
             {
@@ -195,47 +201,53 @@ public sealed class FileToolSet(AgentBuildContext context)
             var builder = new StringBuilder();
             builder.AppendLine($"目录：{root}，模式：{pattern}");
             var matches = 0;
-            var options = new EnumerationOptions
+            foreach (var file in EnumerateWorkspaceFiles(root))
             {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
-            };
-            foreach (var file in Directory.EnumerateFiles(root, "*", options))
-            {
+                cancellationToken.ThrowIfCancellationRequested();
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (HasSkippedSegment(relative))
-                {
-                    continue;
-                }
-
                 if (includeRegex is not null && !includeRegex.IsMatch(includeHasSlash ? relative : Path.GetFileName(file)))
                 {
                     continue;
                 }
 
-                var info = new FileInfo(file);
-                if (info.Length > 1_000_000 || IsBinary(file))
+                try
                 {
-                    continue;
-                }
-
-                var lineNumber = 0;
-                foreach (var line in File.ReadLines(file))
-                {
-                    lineNumber++;
-                    if (!regex.IsMatch(line))
+                    var info = new FileInfo(file);
+                    if (info.Length > MaxGrepFileBytes || IsBinary(file))
                     {
                         continue;
                     }
 
-                    var trimmed = line.Length <= 300 ? line : line[..300] + "…";
-                    builder.AppendLine($"{relative}:{lineNumber}: {trimmed}");
-                    matches++;
-                    if (matches >= 100)
+                    var lineNumber = 0;
+                    foreach (var line in File.ReadLines(file))
                     {
-                        break;
+                        lineNumber++;
+                        if (lineNumber % 256 == 0)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+
+                        if (!regex.IsMatch(line))
+                        {
+                            continue;
+                        }
+
+                        var trimmed = line.Length <= 300 ? line : line[..300] + "…";
+                        builder.AppendLine($"{relative}:{lineNumber}: {trimmed}");
+                        matches++;
+                        if (matches >= 100)
+                        {
+                            break;
+                        }
                     }
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    return "错误：正则搜索超时，请简化模式。";
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    continue;
                 }
 
                 if (matches >= 100)
@@ -255,6 +267,10 @@ public sealed class FileToolSet(AgentBuildContext context)
             }
 
             return builder.ToString().TrimEnd();
+        }
+        catch (OperationCanceledException)
+        {
+            return "错误：搜索已取消。";
         }
         catch (Exception exception)
         {
@@ -278,7 +294,7 @@ public sealed class FileToolSet(AgentBuildContext context)
             }
 
             var info = new FileInfo(full);
-            if (info.Length > 5_000_000)
+            if (info.Length > MaxTextFileBytes)
             {
                 return $"错误：文件过大（{info.Length} 字节），无法直接读取。";
             }
@@ -288,32 +304,42 @@ public sealed class FileToolSet(AgentBuildContext context)
                 return $"错误：这是二进制文件（{info.Length} 字节），无法按文本读取。";
             }
 
-            var text = File.ReadAllText(full);
-            var lines = text.Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
-            if (lines.Length > 1 && lines[^1].Length == 0)
-            {
-                lines = lines[..^1];
-            }
-
             offset = Math.Max(1, offset);
             limit = Math.Clamp(limit, 1, 2000);
-            if (offset > lines.Length)
+            var end = offset + limit - 1;
+            var totalLines = 0;
+            var selected = new List<(int Number, string Text)>();
+            foreach (var line in File.ReadLines(full))
             {
-                return $"文件共 {lines.Length} 行，offset 超过总行数。";
+                totalLines++;
+                if (totalLines >= offset && totalLines <= end)
+                {
+                    var clipped = line.Length <= 2000 ? line : line[..2000] + "…";
+                    selected.Add((totalLines, clipped));
+                }
             }
 
-            var end = Math.Min(lines.Length, offset + limit - 1);
+            if (totalLines == 0)
+            {
+                return $"文件：{full}（空文件）";
+            }
+
+            if (offset > totalLines)
+            {
+                return $"文件共 {totalLines} 行，offset 超过总行数。";
+            }
+
+            var actualEnd = Math.Min(totalLines, end);
             var builder = new StringBuilder();
-            builder.AppendLine($"文件：{full}（共 {lines.Length} 行，显示第 {offset}-{end} 行）");
-            for (var index = offset - 1; index < end; index++)
+            builder.AppendLine($"文件：{full}（共 {totalLines} 行，显示第 {offset}-{actualEnd} 行）");
+            foreach (var (number, line) in selected)
             {
-                var line = lines[index].Length <= 2000 ? lines[index] : lines[index][..2000] + "…";
-                builder.AppendLine($"{index + 1,5}: {line}");
+                builder.AppendLine($"{number,5}: {line}");
             }
 
-            if (end < lines.Length)
+            if (actualEnd < totalLines)
             {
-                builder.AppendLine($"……还有 {lines.Length - end} 行，可用 offset={end + 1} 继续读取。");
+                builder.AppendLine($"……还有 {totalLines - actualEnd} 行，可用 offset={actualEnd + 1} 继续读取。");
             }
 
             return builder.ToString().TrimEnd();
@@ -341,7 +367,7 @@ public sealed class FileToolSet(AgentBuildContext context)
             }
 
             var bytes = new UTF8Encoding(false).GetBytes(content);
-            File.WriteAllBytes(full, bytes);
+            WriteAllBytesAtomic(full, bytes);
             return $"已写入 {full}（{bytes.Length} 字节）。";
         }
         catch (Exception exception)
@@ -363,6 +389,12 @@ public sealed class FileToolSet(AgentBuildContext context)
             if (!File.Exists(full))
             {
                 return "错误：文件不存在：" + full;
+            }
+
+            var info = new FileInfo(full);
+            if (info.Length > MaxTextFileBytes)
+            {
+                return $"错误：文件过大（{info.Length} 字节），不支持直接文本替换。";
             }
 
             if (IsBinary(full))
@@ -393,7 +425,7 @@ public sealed class FileToolSet(AgentBuildContext context)
             var updated = replaceAll
                 ? text.Replace(oldText, newText, StringComparison.Ordinal)
                 : text[..first] + newText + text[(first + oldText.Length)..];
-            File.WriteAllText(full, updated, new UTF8Encoding(false));
+            WriteAllBytesAtomic(full, new UTF8Encoding(false).GetBytes(updated));
             return $"已替换 {count} 处，文件：{full}";
         }
         catch (Exception exception)
@@ -487,20 +519,88 @@ public sealed class FileToolSet(AgentBuildContext context)
         return _policy.AllowedRoots.Any(root => PathPolicy.IsWithin(root, full));
     }
 
-    private static bool HasSkippedSegment(string relativePath)
-        => relativePath.Split('/').Any(segment => SkippedDirectories.Contains(segment));
+    private static IEnumerable<string> EnumerateWorkspaceFiles(string root)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        };
+        var enumerable = new FileSystemEnumerable<string>(
+            root,
+            (ref FileSystemEntry entry) => entry.ToFullPath(),
+            options)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                (entry.Attributes & FileAttributes.ReparsePoint) == 0
+                && !SkippedDirectories.Contains(entry.FileName.ToString()),
+        };
+        return enumerable;
+    }
+
+    private static void WriteAllBytesAtomic(string fullPath, byte[] bytes)
+    {
+        var tempPath = fullPath + ".mochi-tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllBytes(tempPath, bytes);
+            File.Move(tempPath, fullPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
+    }
 
     private static bool IsBinary(string path)
     {
         using var stream = File.OpenRead(path);
         var buffer = new byte[4096];
         var read = stream.Read(buffer, 0, buffer.Length);
+        if (HasUnicodeBom(buffer, read))
+        {
+            return false;
+        }
+
         for (var index = 0; index < read; index++)
         {
             if (buffer[index] == 0)
             {
                 return true;
             }
+        }
+
+        return false;
+    }
+
+    private static bool HasUnicodeBom(byte[] buffer, int length)
+    {
+        if (length >= 4 && buffer[0] == 0xFF && buffer[1] == 0xFE && buffer[2] == 0x00 && buffer[3] == 0x00)
+        {
+            return true; // UTF-32 LE
+        }
+
+        if (length >= 4 && buffer[0] == 0x00 && buffer[1] == 0x00 && buffer[2] == 0xFE && buffer[3] == 0xFF)
+        {
+            return true; // UTF-32 BE
+        }
+
+        if (length >= 2 && ((buffer[0] == 0xFF && buffer[1] == 0xFE) || (buffer[0] == 0xFE && buffer[1] == 0xFF)))
+        {
+            return true; // UTF-16 LE / BE
         }
 
         return false;
@@ -519,6 +619,6 @@ public sealed class FileToolSet(AgentBuildContext context)
             .Replace("\\*\\*", ".*")
             .Replace("\\*", "[^/]*")
             .Replace("\\?", "[^/]");
-        return new Regex("^" + escaped + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return new Regex("^" + escaped + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout);
     }
 }

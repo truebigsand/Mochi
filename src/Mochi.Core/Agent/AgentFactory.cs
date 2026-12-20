@@ -11,6 +11,11 @@ public static class AgentFactory
     public static AIAgent Create(AgentBuildContext context)
     {
         var chatClient = ProviderFactory.CreateChatClient(context.Profile, context.ApiKey);
+        if (chatClient is IDisposable disposable)
+        {
+            context.RegisterDisposable?.Invoke(disposable);
+        }
+
         var tools = ToolFactory.Build(context);
         var providers = new List<AIContextProvider>();
         if (context.Mode == AgentMode.Work)
