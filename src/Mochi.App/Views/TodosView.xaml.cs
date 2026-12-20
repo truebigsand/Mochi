@@ -77,7 +77,12 @@ public sealed partial class TodosView : UserControl
 
         var check = new CheckBox { IsChecked = done, VerticalAlignment = VerticalAlignment.Top, MinWidth = 0 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, "待办：" + todo.Title);
-        check.Click += (_, _) => _services.Data.SetTodoStatus(todo.Id, check.IsChecked == true ? TodoStatuses.Done : TodoStatuses.Open);
+        check.Click += (_, _) =>
+        {
+            var done = check.IsChecked == true;
+            _services.Data.SetTodoStatus(todo.Id, done ? TodoStatuses.Done : TodoStatuses.Open);
+            ShowStatus(done ? "已完成待办。" : "已恢复为未完成。");
+        };
         Grid.SetColumn(check, 0);
         grid.Children.Add(check);
 
