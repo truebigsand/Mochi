@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Controls;
@@ -140,7 +141,21 @@ public sealed partial class TodosView : UserControl
         }
 
         var time = DateTimeOffset.FromUnixTimeMilliseconds(todo.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
-        var meta = time + (string.IsNullOrWhiteSpace(todo.Tags) ? "" : $" · {todo.Tags}");
+        var meta = time;
+        if (todo.DueDate is long due)
+        {
+            meta += $" · 截止 {DateTimeOffset.FromUnixTimeMilliseconds(due).ToLocalTime():yyyy-MM-dd}";
+            if (!done && due < DateTimeOffset.Now.ToUnixTimeMilliseconds())
+            {
+                meta += "（已逾期）";
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(todo.Tags))
+        {
+            meta += $" · {todo.Tags}";
+        }
+
         content.Children.Add(new TextBlock { Text = meta, FontSize = 11, Opacity = 0.55 });
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
@@ -185,10 +200,17 @@ public sealed partial class TodosView : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(titleBox, "待办标题");
         var notesBox = new TextBox { Text = todo?.Notes ?? "", PlaceholderText = "备注（可选）", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80, MaxHeight = 200 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(notesBox, "待办备注");
+        var dueBox = new TextBox
+        {
+            Text = todo?.DueDate is long existingDue ? DateTimeOffset.FromUnixTimeMilliseconds(existingDue).ToLocalTime().ToString("yyyy-MM-dd") : "",
+            PlaceholderText = "到期日（yyyy-MM-dd，可选）",
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dueBox, "待办到期日");
         var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "待办标签");
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(titleBox);
+        panel.Children.Add(dueBox);
         panel.Children.Add(notesBox);
         panel.Children.Add(tagsBox);
         var dialog = new ContentDialog
@@ -214,11 +236,25 @@ public sealed partial class TodosView : UserControl
             return;
         }
 
+        long? due = null;
+        var dueText = dueBox.Text.Trim();
+        if (dueText.Length > 0)
+        {
+            if (!DateTime.TryParseExact(dueText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                ShowStatus("到期日格式应为 yyyy-MM-dd。", InfoBarSeverity.Warning);
+                return;
+            }
+
+            var localDue = new DateTime(date.Year, date.Month, date.Day, 23, 59, 59, DateTimeKind.Local);
+            due = new DateTimeOffset(localDue).ToUnixTimeMilliseconds();
+        }
+
         var notes = notesBox.Text.Trim();
         var tags = tagsBox.Text.Trim();
         if (todo is null)
         {
-            _services.Data.AddTodo(title, notes.Length == 0 ? null : notes, tags.Length == 0 ? null : tags);
+            _services.Data.AddTodo(title, notes.Length == 0 ? null : notes, tags.Length == 0 ? null : tags, dueDate: due);
         }
         else
         {
@@ -227,6 +263,7 @@ public sealed partial class TodosView : UserControl
                 Title = title,
                 Notes = notes.Length == 0 ? null : notes,
                 Tags = tags.Length == 0 ? null : tags,
+                DueDate = due,
             });
         }
 
