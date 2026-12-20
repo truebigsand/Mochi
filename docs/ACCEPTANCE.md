@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,489,000 字节，`SHA256 2fbde4b8cccdcee5d480d36a00c0890ae94cc988a0d2925f84c1a0889ccae276`
-- `Mochi.msix`：108,010,710 字节，`SHA256 5493a61278665f3445cfd090ce4535640980c9a158b06b620821f72c7a065b7c`
+- `Mochi-win-x64.zip`：122,488,997 字节，`SHA256 5a3572be6d1b589ba5b209933edba7a420463dbdc68453eab44768bc76fd8696`
+- `Mochi.msix`：108,010,680 字节，`SHA256 ec778672cb2de0369fe815f1b5f6d1c17e182dd7ff6576a8084be05b3f1d59fd`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -217,4 +217,5 @@
 - **记住日常页上次标签**：`DailyView` 在 `ShowChatView`/`ShowDataView` 写入 `settings.dailyTab`（`chat`/`records`/`notes`/`todos`），加载时若没有指定 `_initialSessionId` 且值为三个数据标签之一则恢复；从首页最近会话进入（带 `_initialSessionId`）时不恢复。UIA 实测：初始对话标签 On；切到笔记标签后数据库 `dailyTab="notes"`，切到首页再点「日常模式」，笔记标签仍为 On、对话 Off、`NotesList` 存在；切回对话后 `dailyTab="chat"`，笔记列表消失。
 - **记住工作页上次面板**：`WorkView.ShowPanel` 将 `files`/`browser` 写入 `settings.workPanel`，加载时在未指定会话时恢复浏览器面板。UIA 实测：初始文件标签 On；切到浏览器后 `workPanel="browser"` 且 `地址栏` 可见；切到首页再点「工作模式」返回，浏览器标签仍 On、文件标签 Off、`地址栏` 可见；切回文件标签后 `workPanel="files"`、`Tree` 存在。
 - **记住设置页上次分区**：`SettingsView` 切分区时写入 `settings.settingsSection`，加载时按保存的键选择分区（未找到时回退到第一项）。UIA 实测：首次打开设置页为「模型配置」（`配置名称` 存在、`settingsSection="models"`）；选择「桌宠、快捷键与启动」后 `发送键` 存在、模型表单消失、`settingsSection="petstartup"`；切到首页再打开设置页后该分区仍选中，`发送键` 存在、`配置名称` 不存在。
+- **点击侧栏当前会话返回对话**：日常页侧栏会话列表启用 `IsItemClickEnabled` 与 `ItemClick` 处理，在记录/笔记/待办标签页点击当前已选会话时调用 `ShowChatView`。UIA 实测：切到笔记标签（`NotesList` 存在），当前会话项「整理今天的记录」支持 `InvokePattern`；触发后 `NotesList` 消失、`ChatTab=On`、`MessagesScroll` 存在、标题仍为「整理今天的记录」。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

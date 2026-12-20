@@ -869,6 +869,14 @@ public sealed partial class DailyView : UserControl
         }
     }
 
+    private void SessionList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (_dataView != "")
+        {
+            ShowChatView();
+        }
+    }
+
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshSessionList();
 
     private void ModelPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
