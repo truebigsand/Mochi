@@ -178,7 +178,7 @@ public sealed partial class DailyView : UserControl
             SessionOrigin.Work => " · 工作",
             _ => "",
         };
-        var meta = new TextBlock { Text = time + suffix, FontSize = 11, Opacity = 0.55 };
+        var meta = new TextBlock { Text = (session.Pinned ? "置顶 · " : "") + time + suffix, FontSize = 11, Opacity = 0.55 };
         var panel = new StackPanel { Spacing = 2 };
         panel.Children.Add(title);
         panel.Children.Add(meta);
@@ -223,6 +223,7 @@ public sealed partial class DailyView : UserControl
         }
 
         TitleText.Text = session.Title;
+        UpdatePinButton(session.Pinned);
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
         _welcome = null;
@@ -341,6 +342,7 @@ public sealed partial class DailyView : UserControl
                 if (changed.Session.Id == _currentSessionId)
                 {
                     TitleText.Text = changed.Session.Title;
+                    UpdatePinButton(changed.Session.Pinned);
                 }
 
                 break;
@@ -889,6 +891,38 @@ public sealed partial class DailyView : UserControl
 
         session.LastModelProfileId = choice.Id;
         _services.Sessions.UpdateSession(session);
+    }
+
+    private void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        var session = _services.Sessions.GetSession(_currentSessionId);
+        if (session is null)
+        {
+            return;
+        }
+
+        var pinned = !session.Pinned;
+        session.Pinned = pinned;
+        _services.Sessions.UpdateSession(session);
+        _services.Events.Publish(new SessionChangedEvent(session));
+        UpdatePinButton(pinned);
+        NoticeBar.Severity = InfoBarSeverity.Success;
+        NoticeBar.Title = "";
+        NoticeBar.Message = pinned ? "已置顶会话。" : "已取消置顶。";
+        NoticeBar.IsOpen = true;
+    }
+
+    private void UpdatePinButton(bool pinned)
+    {
+        var label = pinned ? "取消置顶" : "置顶";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinButton, label);
+        ToolTipService.SetToolTip(PinButton, label);
+        PinIcon.Glyph = pinned ? "\uE77A" : "\uE718";
     }
 
     private async void Rename_Click(object sender, RoutedEventArgs e)

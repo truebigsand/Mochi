@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,884 字节，`SHA256 f65791ed55147ee8aac770b18d1b93d9f828c9775722bfad75f86c30169dc539`
-- `Mochi.msix`：108,015,620 字节，`SHA256 d3e2b6fcaa8c9ddf2ff49f55c87c6a503ff39e86af2c2e2bbf54b4398b95875b`
+- `Mochi-win-x64.zip`：122,494,538 字节，`SHA256 d79ca18f4ab5a199803508825e206659eeb6cc3f3de13cb49b2cc06ce3bce8a0`
+- `Mochi.msix`：108,016,129 字节，`SHA256 367dc8b88b681cd5315736c1f8068a264d1e582072495ff918945fac1cdcc062`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -244,4 +244,5 @@
 - **动态空状态与筛选提示实时区域**：为 9 处文本增加 `AutomationProperties.LiveSetting="Polite"`：记录与待办 `EmptyText`、日常与工作 `SessionEmptyText`、首页 `EmptyRecents`、文件面板 `FilterNote`、模型/MCP/模板设置 `EmptyText`；界面中 `LiveSetting` 共 27 处。Debug 构建通过；与既有 LiveSetting 相同，托管 UIA 读取该属性仍受限，屏幕阅读器端到端播报未单独验证。
 - **`web_fetch` 真实抓取与符号链接边界测试**：`WebFetchFetchesLocalHttpPage` 在 `127.0.0.1` 启动临时 `TcpListener` 返回 HTML，调用 `web_fetch` 得到「状态码：200 OK」「本地页」「LOCAL-HTTP-OK」；`SymlinkOutsideRootIsNotInsideAllowedRoots` 创建指向根外 `secret.txt` 的符号链接，`PathPolicy.IsInsideAllowedRoots(link)` 与相对路径 `link.txt` 均为 false，`Resolve` 返回根外真实路径。Core 测试 52/52 通过；未访问公网 URL。
 - **未保存笔记草稿可确认舍弃**：`NotesView.Delete_Click` 在 `_editingId` 为空且编辑器有内容时弹出「舍弃草稿」确认框（主按钮「舍弃」、关闭「取消」），确认后 `BeginNew()` 并提示「已舍弃草稿。」；空草稿仍提示「先选择一篇已保存的笔记。」。UIA 实测：初始 3 篇笔记，点「＋ 新建笔记」并输入标题「临时草稿」（列表仍 3 篇）；点「删除」出现「舍弃」「取消」；点「取消」标题仍为「临时草稿」；再次点「删除」并点「舍弃」后标题清空、状态栏「已舍弃草稿。」、列表仍 3 篇；再次点「删除」显示「先选择一篇已保存的笔记。」且无舍弃确认框。
+- **会话置顶与取消置顶**：日常页与工作页会话标题栏新增 `PinButton`（初始名称「置顶」，置顶后改为「取消置顶」并切换图标），`Pin_Click` 反转 `Pinned`、`UpdateSession` 保存、发布 `SessionChangedEvent`，提示栏显示「已置顶会话。」/「已取消置顶。」；列表项元信息加「置顶 · 」前缀。UIA 实测（演示数据 3 个会话）：初始列表「整理今天的记录 | 桌宠对话 | 检查示例项目结构」；选中第三个会话并点「置顶」后按钮名为「取消置顶」、提示「已置顶会话。」、列表为「检查示例项目结构 | 整理今天的记录 | 桌宠对话」、列表文本含「置顶 · 」、数据库该行 `Pinned=1`；点「取消置顶」后按钮名恢复「置顶」、列表恢复原顺序、置顶文本消失、数据库 `Pinned=0`；切到工作页点「置顶」后按钮名「取消置顶」、列表文本含「置顶 · 」、「已置顶会话。」可见。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

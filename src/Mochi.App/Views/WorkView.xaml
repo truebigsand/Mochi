@@ -93,6 +93,9 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <ComboBox x:Name="ModelPicker" PlaceholderText="未配置模型" MinWidth="170" SelectionChanged="ModelPicker_SelectionChanged" VerticalAlignment="Center" DisplayMemberPath="Label" FontSize="12" MaxDropDownHeight="360" AutomationProperties.Name="模型选择" />
                     <Button Grid.Column="2" x:Name="BindWorkspaceButton" Content="绑定当前工作区" Style="{StaticResource MochiSubtleButtonStyle}" Click="BindWorkspace_Click" Visibility="Collapsed" VerticalAlignment="Center" FontSize="12" AutomationProperties.Name="绑定当前工作区" />
+                    <Button x:Name="PinButton" Style="{StaticResource MochiIconButtonStyle}" Click="Pin_Click" AutomationProperties.Name="置顶" ToolTipService.ToolTip="置顶">
+                        <FontIcon x:Name="PinIcon" Glyph="&#xE718;" FontSize="15" />
+                    </Button>
                     <Button Style="{StaticResource MochiIconButtonStyle}" Click="Rename_Click" AutomationProperties.Name="重命名" ToolTipService.ToolTip="重命名">
                         <FontIcon Glyph="&#xE70F;" FontSize="15" />
                     </Button>
