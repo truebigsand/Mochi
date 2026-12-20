@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,495,229 字节，`SHA256 8e40daac7beaa4688e000454894a845caaee86ac8d328965f5c1e9161791983f`
-- `Mochi.msix`：108,016,891 字节，`SHA256 42183b5ef19408304dbd3290818cf6adc92563c104ce3aa688dd212532103f0d`
+- `Mochi-win-x64.zip`：122,495,274 字节，`SHA256 2975223e812def9266db6d74745f6f680ec84f5e848c305baeb26c2ac1616fdf`
+- `Mochi.msix`：108,016,891 字节，`SHA256 49b4afc1857c75aa1eba302107bdeac8ac83a05b006070039ba493ba32f3f02c`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -255,4 +255,5 @@
 - **搜索状态下切换工作区不误建会话**：`WorkView.ActivateWorkspace` 切换后清空 `SearchBox` 并刷新列表，使目标工作区已有会话正常参与 `FirstSessionId` 选择。UIA 实测（`data-workspacesearch-test`：工作区「Mochi 示例项目」有「检查示例项目结构」，「Beta 工作区」有「会议准备」）：初始标题与列表为「检查示例项目结构」；在「搜索会话」输入「整理」后列表为空并显示「没有找到匹配的会话。」；展开「工作区选择」选择「Beta 工作区」后搜索框清空，标题与列表变为「会议准备」，数据库仍为 4 个会话（无新增「新对话」），`workWorkspaceId` 为 `ws-beta`。
 - **长会话标题保留完整提示**：日常页与工作页统一通过 `SetTitle` 更新 `TitleText.Text`、`ToolTipService.ToolTip` 与 `AutomationProperties.HelpText`（会话加载、`SessionChangedEvent`、重命名与空状态标题）。UIA 实测（`data-longtitle-test` 会话标题 57 字）：工作页与日常页的 `TitleText` 的 `Name` 与 `HelpText` 长度均为 57、内容相同且以完整长标题开头。悬停 ToolTip 的视觉显示未在锁屏下实测。
 - **截断文本的完整提示**：`FilePanel.RootText` 经 `SetRootText` 同步设置 `ToolTipService.ToolTip` 与 `HelpText`；日常/工作实际会话列表项、首页最近会话项与笔记列表项 `ToolTip` 为会话/笔记完整标题；日常/工作输入区引用和附件标签 `ToolTip` 为完整「引用：…」「附件：…」文本。UIA 实测（`data-roottext-test`）：文件面板 `RootText` 的 `Name` 与 `HelpText` 均为完整路径 `C:\Users\tzf\Desktop\SAST-WoC\_scratch\ws-demo`；列表项与标签的 ToolTip 悬停显示未在锁屏下实测。
+- **设置列表完整提示**：`ModelsSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView` 与 `GeneralSettingsView` 的列表项 `ToolTip` 设为完整显示标签（模型配置含默认星标、MCP 含传输方式与停用状态、斜杠命令含「内置」、目录为完整路径）。Debug 构建通过；设置冒烟 9 个分区全部加载且列表项可访问名称保持完整；悬停 ToolTip 显示未在锁屏下实测。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

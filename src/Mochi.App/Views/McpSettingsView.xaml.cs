@@ -42,7 +42,9 @@ public sealed partial class McpSettingsView : UserControl
                 Tag = server.Id,
                 Content = new TextBlock { Text = $"{server.Name} · {server.Transport}" + (server.Enabled ? "" : "（已停用）"), TextTrimming = TextTrimming.CharacterEllipsis },
             };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, item.Content is TextBlock tb ? tb.Text : "");
+            var label = item.Content is TextBlock tb ? tb.Text : "";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
+            ToolTipService.SetToolTip(item, label);
             ServersList.Items.Add(item);
             if (server.Id == selectId)
             {

@@ -36,6 +36,7 @@ public sealed partial class GeneralSettingsView : UserControl
         {
             var listItem = new ListViewItem { Tag = value, Content = new TextBlock { Text = value, TextTrimming = TextTrimming.CharacterEllipsis } };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(listItem, value);
+            ToolTipService.SetToolTip(listItem, value);
             list.Items.Add(listItem);
         }
 

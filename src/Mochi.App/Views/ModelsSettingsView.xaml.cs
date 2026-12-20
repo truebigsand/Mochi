@@ -54,6 +54,7 @@ public sealed partial class ModelsSettingsView : UserControl
                 Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis },
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
+            ToolTipService.SetToolTip(item, label);
             ProviderList.Items.Add(item);
             if (profile.Id == selectId)
             {

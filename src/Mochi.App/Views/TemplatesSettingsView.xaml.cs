@@ -42,6 +42,7 @@ public sealed partial class TemplatesSettingsView : UserControl
                 Content = new TextBlock { Text = template.Name, TextTrimming = TextTrimming.CharacterEllipsis },
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, template.Name);
+            ToolTipService.SetToolTip(item, template.Name);
             TemplatesList.Items.Add(item);
             if (template.Id == selectId)
             {
