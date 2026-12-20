@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Mochi.App.Theme;
 using WinRT.Interop;
 
 namespace Mochi.App.Services;
@@ -143,5 +144,45 @@ internal static class AppHelpers
         ToolTipService.SetToolTip(item, text);
         AutomationProperties.SetName(item, automationName ?? text);
         return item;
+    }
+
+    public static Border BuildBadge(string text, bool dark, BadgeTone tone = BadgeTone.Neutral)
+    {
+        var (background, foreground) = tone switch
+        {
+            BadgeTone.Brand => (MochiPalette.AccentSoft(dark), MochiPalette.Accent(dark)),
+            BadgeTone.Success => (MochiPalette.SuccessSoft(dark), MochiPalette.Success(dark)),
+            BadgeTone.Warning => (MochiPalette.WarningSoft(dark), MochiPalette.Warning(dark)),
+            BadgeTone.Danger => (MochiPalette.ErrorSoft(dark), MochiPalette.Error(dark)),
+            _ => (MochiPalette.SubtleCard(dark), MochiPalette.SecondaryText(dark)),
+        };
+
+        return new Border
+        {
+            Background = background,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(7, 2, 7, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 11,
+                FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                Foreground = foreground,
+            },
+        };
+    }
+
+    public static Button BuildCompactIconButton(string glyph, string automationName, string? tooltip = null)
+    {
+        var style = Application.Current.Resources.TryGetValue("CompactIconButtonStyle", out var res) && res is Style s ? s : null;
+        var button = new Button
+        {
+            Content = new FontIcon { Glyph = glyph, FontSize = 13 },
+            Style = style,
+        };
+        AutomationProperties.SetName(button, automationName);
+        ToolTipService.SetToolTip(button, tooltip ?? automationName);
+        return button;
     }
 }
