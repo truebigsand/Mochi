@@ -464,6 +464,7 @@ public sealed class MessageView : ContentControl
 
         var getters = new List<Func<List<string>>>();
         var controls = new List<Control>();
+        Action? clearRequiredError = null;
         var error = new TextBlock
         {
             Text = "请回答所有必答问题。",
@@ -497,6 +498,8 @@ public sealed class MessageView : ContentControl
                         IsChecked = selectedSet.Contains(option.Label),
                         MinWidth = 0,
                     };
+                    box.Checked += (_, _) => clearRequiredError?.Invoke();
+                    box.Unchecked += (_, _) => clearRequiredError?.Invoke();
                     boxes.Add((option, box));
                     questionPanel.Children.Add(box);
                     controls.Add(box);
@@ -518,6 +521,7 @@ public sealed class MessageView : ContentControl
                         IsChecked = selectedSet.Contains(option.Label),
                         MinWidth = 0,
                     };
+                    radio.Checked += (_, _) => clearRequiredError?.Invoke();
                     radios.Add((option, radio));
                     questionPanel.Children.Add(radio);
                     controls.Add(radio);
@@ -528,6 +532,24 @@ public sealed class MessageView : ContentControl
 
             panel.Children.Add(questionPanel);
         }
+
+        clearRequiredError = () =>
+        {
+            if (error.Visibility != Visibility.Visible || error.Text != "请回答所有必答问题。")
+            {
+                return;
+            }
+
+            for (var index = 0; index < spec.Questions.Count; index++)
+            {
+                if (spec.Questions[index].Required && getters[index]().Count == 0)
+                {
+                    return;
+                }
+            }
+
+            error.Visibility = Visibility.Collapsed;
+        };
 
         if (active)
         {
