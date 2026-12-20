@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,497,354 字节，`SHA256 e53e90fde3b9d011e35c6fd9b952c8f7b82de7eae5e5d9334d9400c9126928d7`
-- `Mochi.msix`：108,018,576 字节，`SHA256 3154b5523a5237cf37d567ff849acf94c0e344224f8f93db43c0915c65fa45d0`
+- `Mochi-win-x64.zip`：122,497,417 字节，`SHA256 08ba41c612359d3f496c31b67abae7884c097d9d31acf13f2d5935c258f5fb47`
+- `Mochi.msix`：108,018,626 字节，`SHA256 fd1f8497cd241e778510aa1b9f098883c4a27405b54e222ccae0ccd3e41f680b`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -267,4 +267,5 @@
 - **会话模型配置失效时回退默认模型**：`ChatRunner.ResolveProfile` 在会话 `LastModelProfileId` 或指定配置不存在时回退到 `defaultModelProfileId`（存在有效默认配置时），`RunTurnAsync` 解析后写回会话 `LastModelProfileId`；审批恢复、重新生成/分叉与 Harness 状态查询共用该解析。新增 Core 测试 `StaleModelProfileFallsBackToDefault`：把会话 `LastModelProfileId` 设为 `missing-profile` 后运行，助手回复「回退成功」，助手消息与会话的模型配置均变为默认 `host.Profile.Id`；Core 测试 53/53。UI 端未单独复验（日常/工作模型选择器本就会回退默认，桌宠与默认模型查询受益）。
 - **工具权限全部恢复默认**：`ToolPoliciesSettingsView` 工具栏新增 `ResetAllButton`「全部恢复默认」，仅 `ListOverrides().Count > 0` 时可用；点击弹「恢复默认工具权限」确认框（「恢复默认」/「取消」），确认后逐项 `_services.ToolPolicies.SetOverride(name, null)`、`BuildRows` 并提示「已恢复全部默认权限。」。UIA 实测（`data-policyreset-test` 预置 `web_fetch=Deny` 与动态 `mcp__srv__x=Allow`）：初始按钮可用、动态工具行存在；点按钮后出现「取消」「恢复默认」，点「取消」后数据库两条覆盖仍在且按钮仍可用；再次点击并确认后按钮禁用、`mcp__srv__x` 行消失、状态栏「已恢复全部默认权限。」、数据库 `tool_policies` 0 行。
 - **数据统计刷新与模板/MCP 计数**：`DataSettingsView.LoadStats` 文本加入「模板 N · MCP 服务 N」，并在 `Loaded` 时重新刷新统计。UIA 实测（`data-datastats-test`）：打开设置「数据」分区显示「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 3 · MCP 服务 0」；切到「子代理模板」删除当前模板（数据库剩 2）后切回「数据」，文本变为「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 2 · MCP 服务 0」，数据库 `agent_templates` 2 行。
+- **设置内容区边距**：`SettingsView.xaml` 右侧内容卡片 `Border` 的 `Padding` 从 `4` 调整为 `24,20,24,20`，模型、搜索、MCP、模板、斜杠、通用、工具权限、桌宠启动与数据 9 个分区共用同一外壳。解锁桌面后重新截图核对（1266×813）：模型配置页标题与表单距内容卡片左/上边缘 24/20px，`docs/images/settings.png` 已更新；设置冒烟 9 个分区全部加载。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

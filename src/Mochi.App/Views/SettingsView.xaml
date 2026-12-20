@@ -24,7 +24,7 @@
                 <Border Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="16" Padding="6" VerticalAlignment="Top">
                     <ListView x:Name="SectionList" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" />
                 </Border>
-                <Border Grid.Column="1" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="16" Padding="4">
+                <Border Grid.Column="1" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="16" Padding="24,20,24,20">
                     <ContentControl x:Name="SectionHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                 </Border>
             </Grid>
