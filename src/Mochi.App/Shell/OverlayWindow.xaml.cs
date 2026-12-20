@@ -117,6 +117,8 @@ public sealed partial class OverlayWindow : Window
                 RenderAskMessages();
             }
         }
+
+        UpdateWindowRegion();
     }
 
     private void ConfigureWindow()
@@ -164,6 +166,43 @@ public sealed partial class OverlayWindow : Window
         {
             CollapsedBadge.CornerRadius = new CornerRadius(16);
             BadgeText.Text = "M";
+        }
+
+        UpdateWindowRegion();
+    }
+
+    private void UpdateWindowRegion()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var dpiScale = GetDpiForWindow(hwnd) / 96.0;
+            if (dpiScale <= 0) dpiScale = 1.0;
+
+            var winW = AppWindow.Size.Width;
+            var winH = AppWindow.Size.Height;
+            IntPtr rgn;
+            if (_expanded)
+            {
+                var r = (int)Math.Round(12 * dpiScale);
+                rgn = CreateRoundRectRgn(0, 0, winW + 1, winH + 1, r * 2, r * 2);
+            }
+            else
+            {
+                var badgePx = (int)Math.Round(60 * dpiScale);
+                var left = Math.Max(0, (winW - badgePx) / 2);
+                var top = Math.Max(0, (winH - badgePx) / 2);
+                var radius = _host.Theme.Palette == ThemePalette.Mochi ? badgePx : (int)Math.Round(16 * dpiScale * 2);
+                rgn = CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, radius, radius);
+            }
+
+            if (rgn != IntPtr.Zero)
+            {
+                SetWindowRgn(hwnd, rgn, bRedraw: true);
+            }
+        }
+        catch (Exception)
+        {
         }
     }
 
@@ -623,4 +662,13 @@ public sealed partial class OverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
 }

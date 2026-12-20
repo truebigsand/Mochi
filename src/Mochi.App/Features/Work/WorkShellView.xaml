@@ -65,7 +65,7 @@
                      Padding="9,5"
                      Margin="0,0,0,8"
                      BorderBrush="{StaticResource MochiBorderBrush}"
-                     CornerRadius="{StaticResource RadiusXs}"
+                     CornerRadius="6"
                      TextChanged="OnSearchChanged" />
 
             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
@@ -84,8 +84,8 @@
                         Style="{StaticResource NavButtonStyle}"
                         Click="OnModelStatusClicked">
                     <TextBlock x:Name="ModelStatusLabel"
-                               FontSize="11.5"
-                               Foreground="{StaticResource MochiTextMutedBrush}"
+                               FontSize="12"
+                               Foreground="{StaticResource MochiTextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" />
                 </Button>
             </StackPanel>

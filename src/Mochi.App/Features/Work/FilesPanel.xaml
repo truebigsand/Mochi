@@ -36,7 +36,7 @@
                 Background="{StaticResource MochiCodeBgBrush}"
                 BorderBrush="{StaticResource MochiBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="{StaticResource RadiusSm}"
+                CornerRadius="8"
                 MaxHeight="220"
                 Padding="8">
             <Grid RowSpacing="4">

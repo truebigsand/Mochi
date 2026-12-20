@@ -39,7 +39,7 @@
                 Background="{StaticResource MochiSurfaceBrush}"
                 BorderBrush="{StaticResource MochiBorderStrongBrush}"
                 BorderThickness="1"
-                CornerRadius="{StaticResource RadiusLg}">
+                CornerRadius="12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="40" />
@@ -112,7 +112,7 @@
                             Background="{StaticResource MochiSurfaceAltBrush}"
                             BorderBrush="{StaticResource MochiBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="{StaticResource RadiusSm}"
+                            CornerRadius="8"
                             Padding="6">
                         <Grid ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
@@ -159,7 +159,7 @@
                              Height="96"
                              FontSize="12.5"
                              BorderBrush="{StaticResource MochiBorderBrush}"
-                             CornerRadius="{StaticResource RadiusSm}" />
+                             CornerRadius="8" />
 
                     <Grid Grid.Row="1" ColumnSpacing="6">
                         <Grid.ColumnDefinitions>

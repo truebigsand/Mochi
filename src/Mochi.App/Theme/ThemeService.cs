@@ -84,7 +84,7 @@ public sealed class ThemeService(SettingsRepository settings)
     public ElementTheme CurrentElementTheme => IsDark ? ElementTheme.Dark : ElementTheme.Light;
 
     public SolidColorBrush Brush(string key)
-        => Application.Current.Resources.TryGetValue(key, out var val) && val is SolidColorBrush brush
+        => TryFindBrush(Application.Current.Resources, key, out var brush)
             ? brush
             : new SolidColorBrush(CurrentColors.TextPrimary);
 
@@ -164,14 +164,34 @@ public sealed class ThemeService(SettingsRepository settings)
 
     private static void SetBrush(ResourceDictionary resources, string key, Color color)
     {
-        if (resources.TryGetValue(key, out var existing) && existing is SolidColorBrush brush)
+        if (TryFindBrush(resources, key, out var existing))
         {
-            brush.Color = color;
+            existing.Color = color;
         }
         else
         {
             resources[key] = new SolidColorBrush(color);
         }
+    }
+
+    private static bool TryFindBrush(ResourceDictionary dict, string key, out SolidColorBrush brush)
+    {
+        if (dict.TryGetValue(key, out var val) && val is SolidColorBrush direct)
+        {
+            brush = direct;
+            return true;
+        }
+
+        foreach (var merged in dict.MergedDictionaries)
+        {
+            if (TryFindBrush(merged, key, out brush))
+            {
+                return true;
+            }
+        }
+
+        brush = null!;
+        return false;
     }
 
     private bool IsSystemDark()

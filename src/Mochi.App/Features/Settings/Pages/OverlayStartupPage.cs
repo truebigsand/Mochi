@@ -75,7 +75,7 @@ public sealed class OverlayStartupPage : UserControl
             {
                 startupPanel.Children.Add(new TextBlock
                 {
-                    Text = $"检测到旧版启动项路径：{stale}，勾选后可覆盖为当前路径。",
+                    Text = $"检测到其他路径的启动项：{stale}，勾选后可覆盖为当前路径。",
                     FontSize = 11.5,
                     Foreground = theme.Brush("MochiWarningBrush"),
                     TextWrapping = TextWrapping.Wrap,

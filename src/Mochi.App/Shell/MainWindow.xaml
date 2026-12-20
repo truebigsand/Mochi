@@ -58,7 +58,7 @@
                     Background="{StaticResource MochiSurfaceAltBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusSm}"
+                    CornerRadius="8"
                     Padding="2"
                     VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="2">
@@ -90,7 +90,7 @@
                         Background="{StaticResource MochiSurfaceBrush}"
                         BorderBrush="{StaticResource MochiBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="{StaticResource RadiusSm}"
+                        CornerRadius="8"
                         Padding="10,0"
                         AutomationProperties.Name="打开命令与搜索">
                     <Grid ColumnSpacing="8">

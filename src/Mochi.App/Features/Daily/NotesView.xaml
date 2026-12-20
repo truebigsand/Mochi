@@ -91,7 +91,7 @@
                     Background="{StaticResource MochiSurfaceBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusSm}"
+                    CornerRadius="8"
                     Padding="12,6">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
@@ -132,7 +132,7 @@
                     Background="{StaticResource MochiSurfaceBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusMd}"
+                    CornerRadius="10"
                     Padding="18,16">
                 <TextBox x:Name="BodyBox"
                          PlaceholderText="在这里书写正文（支持纯文本或 Markdown 语法）…"

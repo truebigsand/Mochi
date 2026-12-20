@@ -61,34 +61,38 @@ public partial class App : Application
             StartActivateListener(_activateCts.Token);
         }
 
-        _host = new AppHost(dataRoot);
-        Host = _host;
-
-        _mainWindow = new MainWindow(_host);
-        CurrentMainWindow = _mainWindow;
-        _host.Theme.RegisterWindow(_mainWindow);
-
-        _overlayWindow = new OverlayWindow(_host, ShowMainWindow);
-        _host.Theme.RegisterWindow(_overlayWindow);
-
-        _mainWindow.Closing += () =>
+        try
         {
-            if (!_exiting)
+            _host = new AppHost(dataRoot);
+            Host = _host;
+
+            _mainWindow = new MainWindow(_host);
+            CurrentMainWindow = _mainWindow;
+            _host.Theme.RegisterWindow(_mainWindow);
+
+            _overlayWindow = new OverlayWindow(_host, ShowMainWindow);
+            _host.Theme.RegisterWindow(_overlayWindow);
+
+            _mainWindow.Closing += () =>
             {
-                // 保持悬浮窗与托盘逻辑独立，退出前统一回收。
+            };
+
+            _host.Navigation.OverlayToggleRequested += ToggleOverlay;
+
+            InitializeTray();
+
+            _mainWindow.Activate();
+            _host.StartBackgroundMcpRefresh();
+
+            if (_host.Settings.Get(SettingKeys.OverlayVisible, false))
+            {
+                _overlayWindow.ShowOverlay();
             }
-        };
-
-        _host.Navigation.OverlayToggleRequested += ToggleOverlay;
-
-        InitializeTray();
-
-        _mainWindow.Activate();
-        _host.StartBackgroundMcpRefresh();
-
-        if (_host.Settings.Get(SettingKeys.OverlayVisible, false))
+        }
+        catch (Exception ex)
         {
-            _overlayWindow.ShowOverlay();
+            LogCrash(dataRoot, "OnLaunched", ex);
+            Exit();
         }
     }
 
@@ -252,8 +256,23 @@ public partial class App : Application
         return AppPaths.DefaultDataRoot;
     }
 
+    private static void LogCrash(string dataRoot, string stage, Exception? ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(dataRoot);
+            File.AppendAllText(
+                Path.Combine(dataRoot, "error.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {stage}: {ex}\n\n");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
+        LogCrash(ResolveDataRoot(), $"UnhandledException({e.Message})", e.Exception);
         e.Handled = true;
     }
 }

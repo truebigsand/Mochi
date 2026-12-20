@@ -23,7 +23,7 @@ public sealed class AppearancePage : UserControl
         Grid.SetColumn(mochiCard, 1);
         paletteRow.Children.Add(mochiCard);
 
-        var modeCombo = new ComboBox { Width = 220 };
+        var modeCombo = new ComboBox { Width = 300 };
         modeCombo.Items.Add(new ComboBoxItem { Content = "跟随系统", Tag = ThemeMode.System });
         modeCombo.Items.Add(new ComboBoxItem { Content = "浅色", Tag = ThemeMode.Light });
         modeCombo.Items.Add(new ComboBoxItem { Content = "深色", Tag = ThemeMode.Dark });
@@ -41,7 +41,7 @@ public sealed class AppearancePage : UserControl
             }
         };
 
-        var sendCombo = new ComboBox { Width = 220 };
+        var sendCombo = new ComboBox { Width = 300 };
         sendCombo.Items.Add(new ComboBoxItem { Content = "Enter 发送（Shift+Enter 换行）", Tag = "enter" });
         sendCombo.Items.Add(new ComboBoxItem { Content = "Ctrl+Enter 发送（Enter 换行）", Tag = "ctrlEnter" });
         var currentSend = host.Settings.Get(SettingKeys.SendKeyMode, "enter");
@@ -120,6 +120,7 @@ public sealed class AppearancePage : UserControl
             },
         };
         btn.Click += (_, _) => theme.SetPalette(palette);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, title);
         return btn;
     }
 }
