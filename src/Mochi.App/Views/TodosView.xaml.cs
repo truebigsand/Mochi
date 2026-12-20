@@ -58,10 +58,12 @@ public sealed partial class TodosView : UserControl
     {
         var query = SearchBox.Text.Trim();
         var all = query.Length == 0 ? _services.Data.ListTodos() : _services.Data.SearchTodos(query);
+        var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
         var todos = _todoFilter switch
         {
             "open" => all.Where(todo => todo.Status == TodoStatuses.Open).ToList(),
             "done" => all.Where(todo => todo.Status == TodoStatuses.Done).ToList(),
+            "overdue" => all.Where(todo => todo.Status == TodoStatuses.Open && todo.DueDate is long due && due < now).ToList(),
             _ => all,
         };
         var dark = ActualTheme == ElementTheme.Dark;
@@ -84,6 +86,10 @@ public sealed partial class TodosView : UserControl
         {
             EmptyText.Text = "还没有已完成的待办。";
         }
+        else if (_todoFilter == "overdue" && all.Count > 0)
+        {
+            EmptyText.Text = "没有逾期的待办。";
+        }
         else
         {
             EmptyText.Text = noTodos;
@@ -94,7 +100,7 @@ public sealed partial class TodosView : UserControl
 
     private void Filter_Click(object sender, RoutedEventArgs e)
     {
-        _todoFilter = ReferenceEquals(sender, FilterOpenButton) ? "open" : ReferenceEquals(sender, FilterDoneButton) ? "done" : "all";
+        _todoFilter = ReferenceEquals(sender, FilterOpenButton) ? "open" : ReferenceEquals(sender, FilterDoneButton) ? "done" : ReferenceEquals(sender, FilterOverdueButton) ? "overdue" : "all";
         UpdateFilterButtons();
         Reload();
     }
@@ -104,6 +110,7 @@ public sealed partial class TodosView : UserControl
         FilterAllButton.IsChecked = _todoFilter == "all";
         FilterOpenButton.IsChecked = _todoFilter == "open";
         FilterDoneButton.IsChecked = _todoFilter == "done";
+        FilterOverdueButton.IsChecked = _todoFilter == "overdue";
     }
 
     private Border BuildCard(TodoRecord todo, bool dark)

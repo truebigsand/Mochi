@@ -16,6 +16,7 @@
             <ToggleButton x:Name="FilterAllButton" Content="全部" IsChecked="True" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="全部待办" />
             <ToggleButton x:Name="FilterOpenButton" Content="未完成" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="未完成待办" />
             <ToggleButton x:Name="FilterDoneButton" Content="已完成" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="已完成待办" />
+            <ToggleButton x:Name="FilterOverdueButton" Content="已逾期" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="已逾期待办" />
         </StackPanel>
         <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
