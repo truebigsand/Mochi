@@ -110,4 +110,30 @@ public class PathPolicyTests
         host.Policies.SetOverride("notes_create", ToolPolicyKind.Deny);
         Assert.False(AgentFactory.ShouldAutoApprove(Call("notes_create"), context));
     }
+
+    [Fact]
+    public void SymlinkOutsideRootIsNotInsideAllowedRoots()
+    {
+        using var host = new AgentTestHost();
+        var root = Path.Combine(host.Temp.Root, "work");
+        var outside = Path.Combine(host.Temp.Root, "outside");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(outside);
+        var secret = Path.Combine(outside, "secret.txt");
+        File.WriteAllText(secret, "SECRET");
+        var link = Path.Combine(root, "link.txt");
+        try
+        {
+            File.CreateSymbolicLink(link, secret);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return;
+        }
+
+        var policy = new PathPolicy(root);
+        Assert.False(policy.IsInsideAllowedRoots(link));
+        Assert.False(policy.IsInsideAllowedRoots("link.txt"));
+        Assert.Equal(Path.GetFullPath(secret).ToUpperInvariant(), policy.Resolve("link.txt").ToUpperInvariant());
+    }
 }

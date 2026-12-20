@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Microsoft.Extensions.AI;
 using Mochi.Core.Agent;
 using Mochi.Core.Security;
@@ -116,5 +119,43 @@ public class FileAndShellToolsTests
         Assert.Contains("只支持 http/https", result);
         Assert.Equal("标题 Hello", WebToolSet.HtmlToText("<html><head><style>x{}</style><script>alert(1)</script></head><body><h1>标题</h1><p>Hello</p></body></html>").Replace("标题 ", "标题 "));
         Assert.DoesNotContain("alert", WebToolSet.HtmlToText("<script>alert(1)</script><p>Hello</p>"));
+    }
+
+    [Fact]
+    public async Task WebFetchFetchesLocalHttpPage()
+    {
+        using var host = new AgentTestHost();
+        var root = Path.Combine(host.Temp.Root, "work");
+        Directory.CreateDirectory(root);
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var server = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            using var stream = client.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, leaveOpen: true);
+            while (await reader.ReadLineAsync() is { Length: > 0 })
+            {
+            }
+            var body = Encoding.UTF8.GetBytes("<html><head><title>本地页</title></head><body><h1>抓取成功</h1><p>LOCAL-HTTP-OK</p></body></html>");
+            var header = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(header);
+            await stream.WriteAsync(body);
+            await stream.FlushAsync();
+        });
+
+        try
+        {
+            var result = await Invoke(host, root, "web_fetch", ("url", $"http://127.0.0.1:{port}/local"));
+            Assert.Contains("状态码：200 OK", result);
+            Assert.Contains("本地页", result);
+            Assert.Contains("LOCAL-HTTP-OK", result);
+        }
+        finally
+        {
+            listener.Stop();
+            await server;
+        }
     }
 }
