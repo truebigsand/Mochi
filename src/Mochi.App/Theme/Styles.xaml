@@ -5,8 +5,8 @@
     </ResourceDictionary.MergedDictionaries>
 
     <!--
-        所有自定义按钮样式均使用独立 ControlTemplate 与 VisualStateManager，
-        避免默认 Button 模板的 PointerOver/Normal 动画把 ButtonForeground 写回导致文字色无法还原。
+        所有自定义按钮样式均使用独立 ControlTemplate 与显式 Normal/PointerOver/Pressed/Disabled VisualState，
+        确保悬停往返与主题切换时背景、边框与文字颜色均能准确归位。
     -->
 
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
@@ -26,8 +26,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="{StaticResource MochiAccentBrush}"
+                            BorderBrush="{StaticResource MochiAccentBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -37,18 +37,26 @@
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           ContentTransitions="{TemplateBinding ContentTransitions}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiAccentTextBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiAccentBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiAccentTextBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiAccentHoverBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentHoverBrush}" />
                                         <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiAccentTextBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
@@ -56,7 +64,7 @@
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiAccentPressedBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentPressedBrush}" />
                                         <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiAccentTextBrush}" />
-                                        <Setter Target="RootBorder.Opacity" Value="0.92" />
+                                        <Setter Target="RootBorder.Opacity" Value="0.94" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -88,8 +96,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="{StaticResource MochiSurfaceBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -99,18 +107,26 @@
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           ContentTransitions="{TemplateBinding ContentTransitions}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
                                         <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
@@ -118,6 +134,7 @@
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
                                         <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -149,8 +166,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -159,13 +176,19 @@
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextSecondaryBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
@@ -181,6 +204,60 @@
                                 <VisualState x:Name="Disabled">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MiniActionButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource MochiTextMutedBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="7,2" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="Transparent"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border.BackgroundTransition>
+                            <BrushTransition Duration="0:0:0.10" />
+                        </Border.BackgroundTransition>
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextMutedBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextMutedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -208,8 +285,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="{StaticResource MochiDangerSoftBrush}"
+                            BorderBrush="{StaticResource MochiDangerBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -218,25 +295,32 @@
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiDangerBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiDangerSoftBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiDangerBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiDangerBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiDangerBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiDangerBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="White" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiDangerOnFillBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiDangerHoverBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiDangerHoverBrush}" />
-                                        <Setter Target="ContentPresenter.Foreground" Value="White" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiDangerOnFillBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -268,22 +352,26 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Background="Transparent"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
                             <BrushTransition Duration="0:0:0.10" />
                         </Border.BackgroundTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextSecondaryBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
+                                        <Setter Target="RootBorder.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
@@ -299,6 +387,62 @@
                                 <VisualState x:Name="Disabled">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="IconButtonActiveStyle" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="{StaticResource MochiSurfaceHoverBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -325,8 +469,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -334,13 +478,18 @@
                         </Border.BackgroundTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextSecondaryBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
@@ -366,11 +515,60 @@
         </Setter>
     </Style>
 
-    <Style x:Key="SegmentButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+    <Style x:Key="SegmentButtonActiveStyle" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource MochiSurfaceBrush}" />
         <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="{StaticResource MochiSurfaceBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="NavButtonStyle" TargetType="Button">
@@ -389,8 +587,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -398,13 +596,18 @@
                         </Border.BackgroundTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextSecondaryBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
@@ -430,13 +633,170 @@
         </Setter>
     </Style>
 
-    <Style x:Key="NavButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+    <Style x:Key="NavButtonActiveStyle" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
         <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="{StaticResource MochiSurfaceHoverBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PaletteCardStyle" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource MochiSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="{StaticResource MochiSurfaceBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PaletteCardActiveStyle" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource MochiSurfaceAltBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource MochiAccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="14,12" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="RootBorder"
+                            Background="{StaticResource MochiSurfaceAltBrush}"
+                            BorderBrush="{StaticResource MochiAccentBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{StaticResource MochiTextBrush}"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceAltBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentHoverBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfacePressedBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiAccentPressedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="SearchPillButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource MochiSurfaceBrush}" />
+        <Setter Property="Background" Value="{StaticResource MochiSurfaceMicaBrush}" />
         <Setter Property="Foreground" Value="{StaticResource MochiTextMutedBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -450,8 +810,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
+                            Background="{StaticResource MochiSurfaceMicaBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.BackgroundTransition>
@@ -459,23 +819,31 @@
                         </Border.BackgroundTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
+                                          Foreground="{StaticResource MochiTextMutedBrush}"
                                           Padding="{TemplateBinding Padding}"
                                           HorizontalContentAlignment="Stretch"
                                           VerticalContentAlignment="Center" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceMicaBrush}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextMutedBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceAltBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="RootBorder.Background" Value="{StaticResource MochiSurfaceHoverBrush}" />
                                         <Setter Target="RootBorder.BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{StaticResource MochiTextBrush}" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>

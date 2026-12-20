@@ -18,7 +18,7 @@ public sealed partial class SettingsShellView : UserControl
     [
         ("常规", [
             ("appearance", "\uE790", "外观与交互"),
-            ("overlay", "\uE8A7", "悬浮窗与启动"),
+            ("overlay", "\uE8A7", "悬浮窗与常驻"),
         ]),
         ("模型与扩展", [
             ("models", "\uE950", "模型提供方"),

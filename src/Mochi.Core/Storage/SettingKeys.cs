@@ -35,6 +35,7 @@ public static class SettingKeys
     public const string HotkeyModifiers = "hotkeyModifiers";
     public const string HotkeyVirtualKey = "hotkeyVirtualKey";
     public const string SendKeyMode = "sendKeyMode";
+    public const string CloseToTray = "closeToTray";
 
     public const string MainX = "mainX";
     public const string MainY = "mainY";

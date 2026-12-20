@@ -187,7 +187,7 @@ public sealed class TrayService : IDisposable
             uFlags = NifMessage | NifIcon | NifTip,
             uCallbackMessage = TrayCallbackMessage,
             hIcon = _trayIcon,
-            szTip = "Mochi 麻薯",
+            szTip = "Mochi 麻薯（左键打开主窗口，右键菜单）",
             szInfo = "",
             szInfoTitle = "",
         };
@@ -247,8 +247,9 @@ public sealed class TrayService : IDisposable
         AppendMenuW(menu, MfString, (UIntPtr)2, "打开日常");
         AppendMenuW(menu, MfString, (UIntPtr)3, "打开工作");
         AppendMenuW(menu, MfString, (UIntPtr)4, "设置");
+        AppendMenuW(menu, MfString, (UIntPtr)6, "切换配色主题");
         AppendMenuW(menu, MfSeparator, UIntPtr.Zero, null);
-        AppendMenuW(menu, MfString, (UIntPtr)5, "退出");
+        AppendMenuW(menu, MfString, (UIntPtr)5, "退出 Mochi");
 
         GetCursorPos(out var point);
         SetForegroundWindow(_hwnd);
@@ -262,6 +263,7 @@ public sealed class TrayService : IDisposable
             2 => "daily",
             3 => "work",
             4 => "settings",
+            6 => "togglePalette",
             5 => "exit",
             _ => "",
         };

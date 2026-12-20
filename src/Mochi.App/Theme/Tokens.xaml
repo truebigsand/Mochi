@@ -1,47 +1,65 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- 颜色令牌：由 ThemeService 运行时原地更新 SolidColorBrush.Color -->
-    <SolidColorBrush x:Key="MochiBgBrush" Color="#F7F7F5" />
-    <SolidColorBrush x:Key="MochiBgMicaBrush" Color="#EBF7F7F5" />
-    <SolidColorBrush x:Key="MochiSidebarBrush" Color="#EFEFED" />
-    <SolidColorBrush x:Key="MochiSidebarMicaBrush" Color="#CCEFEFED" />
+    <!-- 颜色令牌：由 ThemeService 运行时原地更新 SolidColorBrush / GradientStop -->
+    <SolidColorBrush x:Key="MochiBgBrush" Color="#F5F5F3" />
+    <SolidColorBrush x:Key="MochiBgMicaBrush" Color="#24F7F7F5" />
+    <SolidColorBrush x:Key="MochiSidebarBrush" Color="#ECECE9" />
+    <SolidColorBrush x:Key="MochiSidebarMicaBrush" Color="#5AEFEFED" />
     <SolidColorBrush x:Key="MochiSurfaceBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="MochiSurfaceAltBrush" Color="#F2F2EF" />
-    <SolidColorBrush x:Key="MochiSurfaceHoverBrush" Color="#E7E7E2" />
-    <SolidColorBrush x:Key="MochiSurfacePressedBrush" Color="#DCDBD5" />
-    <SolidColorBrush x:Key="MochiBorderBrush" Color="#E2E2DC" />
-    <SolidColorBrush x:Key="MochiBorderStrongBrush" Color="#C9C8C1" />
+    <SolidColorBrush x:Key="MochiSurfaceMicaBrush" Color="#C7FFFFFF" />
+    <SolidColorBrush x:Key="MochiSurfaceAltBrush" Color="#F0F0EC" />
+    <SolidColorBrush x:Key="MochiSurfaceHoverBrush" Color="#E4E4DF" />
+    <SolidColorBrush x:Key="MochiSurfacePressedBrush" Color="#D8D7D0" />
+    <SolidColorBrush x:Key="MochiBorderBrush" Color="#DCDCD6" />
+    <SolidColorBrush x:Key="MochiBorderStrongBrush" Color="#C2C1B9" />
     <SolidColorBrush x:Key="MochiTextBrush" Color="#17181C" />
-    <SolidColorBrush x:Key="MochiTextSecondaryBrush" Color="#595D66" />
-    <SolidColorBrush x:Key="MochiTextMutedBrush" Color="#7D828C" />
+    <SolidColorBrush x:Key="MochiTextSecondaryBrush" Color="#4F535C" />
+    <SolidColorBrush x:Key="MochiTextMutedBrush" Color="#646974" />
     <SolidColorBrush x:Key="MochiAccentBrush" Color="#1D1F24" />
     <SolidColorBrush x:Key="MochiAccentHoverBrush" Color="#31353E" />
     <SolidColorBrush x:Key="MochiAccentPressedBrush" Color="#0F1114" />
-    <SolidColorBrush x:Key="MochiAccentSoftBrush" Color="#E8E8E4" />
+    <SolidColorBrush x:Key="MochiAccentSoftBrush" Color="#E6E6E1" />
     <SolidColorBrush x:Key="MochiAccentTextBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="MochiUserBubbleBrush" Color="#EBEBE6" />
-    <SolidColorBrush x:Key="MochiCodeBgBrush" Color="#F4F4F0" />
+    <SolidColorBrush x:Key="MochiUserBubbleBrush" Color="#E8E8E3" />
+    <SolidColorBrush x:Key="MochiCodeBgBrush" Color="#F3F3EF" />
     <SolidColorBrush x:Key="MochiCodeKeywordBrush" Color="#1D4ED8" />
     <SolidColorBrush x:Key="MochiCodeStringBrush" Color="#166534" />
-    <SolidColorBrush x:Key="MochiCodeCommentBrush" Color="#6B7280" />
+    <SolidColorBrush x:Key="MochiCodeCommentBrush" Color="#636973" />
     <SolidColorBrush x:Key="MochiSuccessBrush" Color="#1B734D" />
     <SolidColorBrush x:Key="MochiSuccessSoftBrush" Color="#E4F3EB" />
     <SolidColorBrush x:Key="MochiWarningBrush" Color="#9D5A07" />
     <SolidColorBrush x:Key="MochiWarningSoftBrush" Color="#FCF0DA" />
     <SolidColorBrush x:Key="MochiDangerBrush" Color="#BC2F36" />
-    <SolidColorBrush x:Key="MochiDangerHoverBrush" Color="#A1252B" />
+    <SolidColorBrush x:Key="MochiDangerHoverBrush" Color="#9E2329" />
     <SolidColorBrush x:Key="MochiDangerSoftBrush" Color="#FCE8E9" />
-    <SolidColorBrush x:Key="MochiInfoBrush" Color="#225EDB" />
+    <SolidColorBrush x:Key="MochiDangerOnFillBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="MochiInfoBrush" Color="#1F57CC" />
     <SolidColorBrush x:Key="MochiInfoSoftBrush" Color="#E8F0FE" />
     <SolidColorBrush x:Key="MochiOverlayBadgeBgBrush" Color="#1D1F24" />
     <SolidColorBrush x:Key="MochiOverlayBadgeFgBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#E6F7F7F5" />
+    <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#ADF7F7F5" />
 
-    <!-- 系统控件指针与焦点色（同步原地更新，保持主题一致性） -->
-    <SolidColorBrush x:Key="MochiControlBgBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="MochiControlBorderBrush" Color="#E2E2DC" />
-    <SolidColorBrush x:Key="MochiControlBorderHoverBrush" Color="#C9C8C1" />
-    <SolidColorBrush x:Key="MochiControlFocusBrush" Color="#1D1F24" />
+    <!-- 品牌徽标与麻薯主题渐变层 -->
+    <LinearGradientBrush x:Key="MochiBrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1D1F24" Offset="0" />
+        <GradientStop Color="#333742" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="MochiBrandMarkTextBrush" Color="#FFFFFF" />
+
+    <LinearGradientBrush x:Key="MochiWindowGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#00000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="0.52" />
+        <GradientStop Color="#00000000" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="MochiWindowGlowPrimaryBrush" Center="0.14,0.03" GradientOrigin="0.14,0.03" RadiusX="0.62" RadiusY="0.72">
+        <GradientStop Color="#00000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="0.48" />
+        <GradientStop Color="#00000000" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="MochiWindowGlowSecondaryBrush" Center="0.92,0.92" GradientOrigin="0.92,0.92" RadiusX="0.55" RadiusY="0.62">
+        <GradientStop Color="#00000000" Offset="0" />
+        <GradientStop Color="#00000000" Offset="1" />
+    </RadialGradientBrush>
 
     <FontFamily x:Key="MochiFontFamily">Microsoft YaHei UI, Segoe UI Variable, Segoe UI</FontFamily>
     <FontFamily x:Key="MochiMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>

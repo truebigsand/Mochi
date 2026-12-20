@@ -168,7 +168,6 @@ public sealed partial class DailyShellView : UserControl
                 Text = title,
                 FontSize = 12.5,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = _host.Theme.Brush(isSelected ? "MochiTextBrush" : "MochiTextSecondaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
 

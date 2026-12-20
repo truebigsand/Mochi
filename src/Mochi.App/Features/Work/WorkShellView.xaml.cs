@@ -94,7 +94,7 @@ public sealed partial class WorkShellView : UserControl
         var open = _vm.RightPanelOpen;
         RightPanelHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         PanelSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        SplitterCol.Width = open ? new GridLength(5) : new GridLength(0);
+        SplitterCol.Width = open ? new GridLength(6) : new GridLength(0);
         RightPanelCol.Width = open ? new GridLength(_vm.RightPanelWidth) : new GridLength(0);
         ToggleRightPanelBtn.Content = open ? "隐藏右侧面板" : "显示右侧面板";
     }
@@ -250,15 +250,21 @@ public sealed partial class WorkShellView : UserControl
         RefreshConversationList();
     }
 
-    private void OnSplitterDragDelta(object sender, DragDeltaEventArgs e)
+    private void OnSplitterDragDelta(double horizontalChange)
     {
-        var next = Math.Clamp(RightPanelCol.ActualWidth - e.HorizontalChange, 280, 620);
+        var next = Math.Clamp(RightPanelCol.ActualWidth - horizontalChange, 280, 620);
         RightPanelCol.Width = new GridLength(next);
     }
 
-    private void OnSplitterDragCompleted(object sender, DragCompletedEventArgs e)
+    private void OnSplitterDragCompleted()
     {
         _vm.RightPanelWidth = RightPanelCol.ActualWidth;
+    }
+
+    private void OnSplitterDoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+    {
+        RightPanelCol.Width = new GridLength(360);
+        _vm.RightPanelWidth = 360;
     }
 
     private void OnToggleRightPanelClicked(object sender, RoutedEventArgs e)
@@ -295,6 +301,7 @@ public sealed partial class WorkShellView : UserControl
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
         UpdateRightTabStyles();
+        PanelSplitter.RefreshVisual();
         RefreshConversationList();
         RefreshModelStatus();
         _auditPanel.Refresh();

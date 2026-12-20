@@ -1,7 +1,7 @@
 <UserControl x:Class="Mochi.App.Features.Daily.NotesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Background="{StaticResource MochiBgBrush}">
+    <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="268" />
             <ColumnDefinition Width="*" />

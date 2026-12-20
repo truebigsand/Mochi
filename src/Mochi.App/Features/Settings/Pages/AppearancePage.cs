@@ -101,21 +101,14 @@ public sealed class AppearancePage : UserControl
 
         var btn = new Button
         {
-            Style = Application.Current.Resources["OutlineButtonStyle"] as Style,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = selected ? theme.Brush("MochiSurfaceAltBrush") : theme.Brush("MochiSurfaceBrush"),
-            BorderBrush = selected ? theme.Brush("MochiAccentBrush") : theme.Brush("MochiBorderBrush"),
-            BorderThickness = new Thickness(selected ? 2 : 1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14, 12, 14, 12),
+            Style = Application.Current.Resources[selected ? "PaletteCardActiveStyle" : "PaletteCardStyle"] as Style,
             Content = new StackPanel
             {
                 Spacing = 8,
                 Children =
                 {
                     swatches,
-                    new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 13.5, FontWeight = FontWeights.SemiBold },
                     new TextBlock { Text = desc, FontSize = 11.5, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
                 },
             },

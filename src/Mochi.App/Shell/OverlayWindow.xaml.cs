@@ -17,13 +17,14 @@ namespace Mochi.App.Shell;
 
 public sealed partial class OverlayWindow : Window
 {
-    private const int CollapsedSize = 64;
-    private const int ExpandedWidth = 320;
-    private const int ExpandedHeight = 440;
-    private const int SnapThreshold = 18;
+    private const int CollapsedSizeDip = 64;
+    private const int ExpandedWidthDip = 328;
+    private const int ExpandedHeightDip = 452;
+    private const int SnapThresholdDip = 18;
 
     private readonly AppHost _host;
     private readonly Action _showMain;
+    private readonly bool _acrylicSupported;
     private bool _expanded;
     private bool _askTab = true;
     private bool _dragging;
@@ -40,9 +41,10 @@ public sealed partial class OverlayWindow : Window
         InitializeComponent();
 
         ConfigureWindow();
-        TryEnableAcrylic();
+        _acrylicSupported = CheckAcrylicSupported();
         RestorePosition();
         ApplyBadgeAppearance();
+        UpdateBackdropForState();
         UpdateTabStyles();
         RefreshRecentCaptures();
 
@@ -57,7 +59,10 @@ public sealed partial class OverlayWindow : Window
     {
         IsShown = true;
         AppWindow.Show();
+        AppWindow.IsShownInSwitchers = false;
+        ApplyTopmost();
         ApplyBadgeAppearance();
+        UpdateBackdropForState();
     }
 
     public void HideOverlay()
@@ -102,7 +107,10 @@ public sealed partial class OverlayWindow : Window
         CollapsedBadge.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
 
-        var size = expanded ? new SizeInt32(ExpandedWidth, ExpandedHeight) : new SizeInt32(CollapsedSize, CollapsedSize);
+        var scale = GetDpiScale();
+        var size = expanded
+            ? new SizeInt32(Scale(ExpandedWidthDip, scale), Scale(ExpandedHeightDip, scale))
+            : new SizeInt32(Scale(CollapsedSizeDip, scale), Scale(CollapsedSizeDip, scale));
         var pos = AppWindow.Position;
         var work = GetWorkArea(pos);
 
@@ -124,6 +132,7 @@ public sealed partial class OverlayWindow : Window
             }
         }
 
+        UpdateBackdropForState();
         UpdateWindowRegion();
     }
 
@@ -146,18 +155,39 @@ public sealed partial class OverlayWindow : Window
         {
         }
 
-        AppWindow.Resize(new SizeInt32(CollapsedSize, CollapsedSize));
+        // 剥离标题栏/可变边框样式并标记为工具窗，允许窗口真正缩至 64×64 且不出现在任务栏/Alt+Tab。
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var exStyle = GetWindowLongPtr(hwnd, -20).ToInt64();
+            exStyle = (exStyle & ~0x00040000L) | 0x80L;
+            SetWindowLongPtr(hwnd, -20, new IntPtr(exStyle));
+            var style = GetWindowLongPtr(hwnd, -16).ToInt64();
+            style &= ~(0x00C00000L | 0x00040000L);
+            SetWindowLongPtr(hwnd, -16, new IntPtr(style));
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
+        }
+        catch (Exception)
+        {
+        }
+
+        RemoveDwmBorder(roundCorners: false);
+        var scale = GetDpiScale();
+        AppWindow.Resize(new SizeInt32(Scale(CollapsedSizeDip, scale), Scale(CollapsedSizeDip, scale)));
     }
 
     private void RestorePosition()
     {
-        var work = GetWorkArea(new PointInt32(0, 0));
-        var defaultX = work.X + work.Width - CollapsedSize - 24;
-        var defaultY = work.Y + work.Height - CollapsedSize - 80;
+        var scale = GetDpiScale();
+        var collapsedPx = Scale(CollapsedSizeDip, scale);
+        var work = GetPrimaryWorkArea();
+        var defaultX = work.X + work.Width - collapsedPx - Scale(28, scale);
+        var defaultY = work.Y + work.Height - collapsedPx - Scale(72, scale);
         var x = _host.Settings.Get(SettingKeys.OverlayX, defaultX);
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
-        var clampedX = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - CollapsedSize));
-        var clampedY = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - CollapsedSize));
+        var targetWork = GetWorkArea(new PointInt32(x, y));
+        var clampedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
+        var clampedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
         AppWindow.Move(new PointInt32(clampedX, clampedY));
     }
 
@@ -165,7 +195,7 @@ public sealed partial class OverlayWindow : Window
     {
         if (_host.Theme.Palette == ThemePalette.Mochi)
         {
-            CollapsedBadge.CornerRadius = new CornerRadius(30);
+            CollapsedBadge.CornerRadius = new CornerRadius(32);
             BadgeText.Text = "麻";
         }
         else
@@ -177,21 +207,54 @@ public sealed partial class OverlayWindow : Window
         UpdateWindowRegion();
     }
 
-    private void TryEnableAcrylic()
+    private static bool CheckAcrylicSupported()
     {
         try
         {
-            if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported())
+            return Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private void UpdateBackdropForState()
+    {
+        if (_expanded && _acrylicSupported)
+        {
+            // 仅展开态启用 Acrylic，避免收起态悬浮球两侧透出长方形亚克力框。
+            if (SystemBackdrop is not DesktopAcrylicBackdrop)
             {
                 SystemBackdrop = new DesktopAcrylicBackdrop();
-                return;
             }
+
+            ExpandedPanel.Background = _host.Theme.Brush("MochiAcrylicPanelBrush");
+        }
+        else
+        {
+            SystemBackdrop = null;
+            if (_expanded)
+            {
+                ExpandedPanel.Background = _host.Theme.Brush("MochiSurfaceBrush");
+            }
+        }
+    }
+
+    private void RemoveDwmBorder(bool roundCorners)
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            // DWMWA_COLOR_NONE = 0xFFFFFFFE，消除无边框窗口默认的白色/灰色 DWM 外框。
+            var borderNone = unchecked((int)0xFFFFFFFE);
+            DwmSetWindowAttribute(hwnd, 34, ref borderNone, sizeof(int));
+            var cornerPref = roundCorners ? 2 : 1; // DWMWCP_ROUND : DWMWCP_DONOTROUND
+            DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
         }
         catch (Exception)
         {
         }
-
-        ExpandedPanel.Background = _host.Theme.Brush("MochiSurfaceBrush");
     }
 
     private void UpdateWindowRegion()
@@ -201,39 +264,47 @@ public sealed partial class OverlayWindow : Window
             var hwnd = WindowNative.GetWindowHandle(this);
             if (_expanded)
             {
-                // 展开态优先使用 Windows 11 原生 DWM 圆角与投影，清除硬区域裁剪。
+                // 展开态使用 Windows 11 原生 DWM 圆角 + 投影，同时移除 DWM 系统描边。
                 var cornerPref = 2; // DWMWCP_ROUND
                 var hr = DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
+                var borderNone = unchecked((int)0xFFFFFFFE);
+                DwmSetWindowAttribute(hwnd, 34, ref borderNone, sizeof(int));
                 if (hr == 0)
                 {
                     SetWindowRgn(hwnd, IntPtr.Zero, bRedraw: true);
                     return;
                 }
             }
+            else
+            {
+                RemoveDwmBorder(roundCorners: false);
+            }
 
-            var dpiScale = GetDpiForWindow(hwnd) / 96.0;
-            if (dpiScale <= 0) dpiScale = 1.0;
-
+            var dpiScale = GetDpiScale();
             var winW = AppWindow.Size.Width;
             var winH = AppWindow.Size.Height;
             IntPtr rgn;
             if (_expanded)
             {
-                var r = (int)Math.Round(12 * dpiScale);
+                var r = Scale(8, dpiScale);
                 rgn = CreateRoundRectRgn(0, 0, winW + 1, winH + 1, r * 2, r * 2);
             }
             else
             {
-                var badgePx = (int)Math.Round(60 * dpiScale);
+                var badgePx = Scale(64, dpiScale);
                 var left = Math.Max(0, (winW - badgePx) / 2);
                 var top = Math.Max(0, (winH - badgePx) / 2);
-                var radius = _host.Theme.Palette == ThemePalette.Mochi ? badgePx : (int)Math.Round(16 * dpiScale * 2);
-                rgn = CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, radius, radius);
+                rgn = _host.Theme.Palette == ThemePalette.Mochi
+                    ? CreateEllipticRgn(left, top, left + badgePx + 1, top + badgePx + 1)
+                    : CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, Scale(32, dpiScale), Scale(32, dpiScale));
             }
 
             if (rgn != IntPtr.Zero)
             {
-                SetWindowRgn(hwnd, rgn, bRedraw: true);
+                if (SetWindowRgn(hwnd, rgn, bRedraw: true) == 0)
+                {
+                    DeleteObject(rgn);
+                }
             }
         }
         catch (Exception)
@@ -452,13 +523,14 @@ public sealed partial class OverlayWindow : Window
         var targetX = pos.X;
         var targetY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
 
+        var snapThreshold = Scale(SnapThresholdDip, GetDpiScale());
         if (_host.Settings.Get(SettingKeys.OverlaySnapEdge, true))
         {
-            if (Math.Abs(pos.X - work.X) <= SnapThreshold)
+            if (Math.Abs(pos.X - work.X) <= snapThreshold)
             {
                 targetX = work.X;
             }
-            else if (Math.Abs((pos.X + size.Width) - (work.X + work.Width)) <= SnapThreshold)
+            else if (Math.Abs((pos.X + size.Width) - (work.X + work.Width)) <= snapThreshold)
             {
                 targetX = work.X + work.Width - size.Width;
             }
@@ -493,6 +565,15 @@ public sealed partial class OverlayWindow : Window
             _host.Settings.Set(SettingKeys.OverlayVisible, false);
         };
         menu.Items.Add(hideItem);
+
+        menu.MenuFlyoutPresenterStyle = null;
+        if (menu.Items.Count > 0)
+        {
+            foreach (var item in menu.Items)
+            {
+                item.RequestedTheme = _host.Theme.CurrentElementTheme;
+            }
+        }
 
         // 显式指定位置，避免 WinUI 3 FlyoutPlacementMode.Auto 崩溃。
         var placement = AppWindow.Position.Y < GetWorkArea(AppWindow.Position).Height / 2
@@ -681,6 +762,33 @@ public sealed partial class OverlayWindow : Window
         }
     }
 
+    private RectInt32 GetPrimaryWorkArea()
+    {
+        try
+        {
+            return DisplayArea.Primary.WorkArea;
+        }
+        catch (Exception)
+        {
+            return new RectInt32(0, 0, 1920, 1040);
+        }
+    }
+
+    private double GetDpiScale()
+    {
+        try
+        {
+            var dpi = GetDpiForWindow(WindowNative.GetWindowHandle(this));
+            return dpi > 0 ? dpi / 96.0 : 1.0;
+        }
+        catch (Exception)
+        {
+            return 1.0;
+        }
+    }
+
+    private static int Scale(int dip, double scale) => Math.Max(1, (int)Math.Round(dip * scale));
+
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
@@ -697,8 +805,35 @@ public sealed partial class OverlayWindow : Window
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
 
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateEllipticRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    private static IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex)
+        => IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
+
+    private static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
+        => IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLong32(hWnd, nIndex, dwNewLong.ToInt32()));
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);

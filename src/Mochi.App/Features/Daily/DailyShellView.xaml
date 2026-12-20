@@ -1,7 +1,7 @@
 <UserControl x:Class="Mochi.App.Features.Daily.DailyShellView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Background="{StaticResource MochiBgBrush}">
+    <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="236" />
             <ColumnDefinition Width="*" />
@@ -126,7 +126,6 @@
                         <TextBlock x:Name="ModelStatusLabel"
                                    Grid.Column="1"
                                    FontSize="12"
-                                   Foreground="{StaticResource MochiTextSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
                     </Grid>

@@ -1,11 +1,12 @@
 <UserControl x:Class="Mochi.App.Features.Work.WorkShellView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Background="{StaticResource MochiBgBrush}">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Mochi.App.Features.Work">
+    <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="236" />
             <ColumnDefinition Width="*" />
-            <ColumnDefinition x:Name="SplitterCol" Width="5" />
+            <ColumnDefinition x:Name="SplitterCol" Width="6" />
             <ColumnDefinition x:Name="RightPanelCol" Width="360" />
         </Grid.ColumnDefinitions>
 
@@ -85,7 +86,6 @@
                         Click="OnModelStatusClicked">
                     <TextBlock x:Name="ModelStatusLabel"
                                FontSize="12"
-                               Foreground="{StaticResource MochiTextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis" />
                 </Button>
             </StackPanel>
@@ -97,17 +97,19 @@
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch" />
 
-        <!-- 可拖动分割条 -->
-        <Thumb x:Name="PanelSplitter"
-               Grid.Column="2"
-               Background="Transparent"
-               DragDelta="OnSplitterDragDelta"
-               DragCompleted="OnSplitterDragCompleted" />
+        <!-- 可拖动分割条（SizeWestEast 光标 + 悬停高亮 + 双击复位） -->
+        <local:ResizeThumb x:Name="PanelSplitter"
+                           Grid.Column="2"
+                           ResizeDelta="OnSplitterDragDelta"
+                           ResizeCompleted="OnSplitterDragCompleted"
+                           DoubleTapped="OnSplitterDoubleTapped"
+                           ToolTipService.ToolTip="拖动调整面板宽度，双击复位"
+                           AutomationProperties.Name="调整右侧面板宽度" />
 
         <!-- 右侧三标签工具面板 -->
         <Grid x:Name="RightPanelHost"
               Grid.Column="3"
-              Background="{StaticResource MochiSurfaceBrush}"
+              Background="{StaticResource MochiSurfaceMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="1,0,0,0">
             <Grid.RowDefinitions>
@@ -116,7 +118,7 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0"
-                    Background="{StaticResource MochiSidebarBrush}"
+                    Background="{StaticResource MochiSidebarMicaBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="6,0">

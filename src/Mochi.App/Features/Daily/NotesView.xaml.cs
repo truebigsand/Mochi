@@ -55,11 +55,7 @@ public sealed partial class NotesView : UserControl
 
             var btn = new Button
             {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = isSelected ? _host.Theme.Brush("MochiSurfaceHoverBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderBrush = isSelected ? _host.Theme.Brush("MochiBorderStrongBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(1),
+                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 8, 10, 8),
                 Content = new StackPanel
@@ -73,7 +69,6 @@ public sealed partial class NotesView : UserControl
                             FontSize = 13,
                             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                             TextTrimming = TextTrimming.CharacterEllipsis,
-                            Foreground = _host.Theme.Brush("MochiTextBrush"),
                         },
                         new TextBlock
                         {

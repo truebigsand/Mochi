@@ -245,7 +245,7 @@ public sealed partial class MainWindow : Window
         {
             if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
             {
-                SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt };
+                SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.Base };
                 return;
             }
         }
@@ -265,10 +265,7 @@ public sealed partial class MainWindow : Window
 
         DailyTabButton.Style = Application.Current.Resources[dailyActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
         WorkTabButton.Style = Application.Current.Resources[workActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        SettingsButton.Background = inSettings
-            ? _host.Theme.Brush("MochiSurfaceHoverBrush")
-            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        SettingsButton.Foreground = _host.Theme.Brush(inSettings ? "MochiTextBrush" : "MochiTextSecondaryBrush");
+        SettingsButton.Style = Application.Current.Resources[inSettings ? "IconButtonActiveStyle" : "IconButtonStyle"] as Style;
     }
 
     private void UpdateBrandBadge()
@@ -369,11 +366,22 @@ public sealed partial class MainWindow : Window
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         PersistWindowBounds();
-        if (!_forceClose)
+        if (_forceClose)
         {
-            args.Cancel = true;
-            Closing?.Invoke();
-            (Application.Current as App)?.ExitApplication();
+            return;
+        }
+
+        var app = Application.Current as App;
+        var closeToTray = _host.Settings.Get(SettingKeys.CloseToTray, true) && app?.HasTray == true;
+        args.Cancel = true;
+        Closing?.Invoke();
+        if (closeToTray)
+        {
+            sender.Hide();
+        }
+        else
+        {
+            app?.ExitApplication();
         }
     }
 

@@ -535,8 +535,7 @@ public sealed class MessageRenderer(
         var btn = new Button
         {
             Content = text,
-            Style = Application.Current.Resources["GhostButtonStyle"] as Style,
-            Foreground = theme.Brush("MochiTextMutedBrush"),
+            Style = Application.Current.Resources["MiniActionButtonStyle"] as Style,
             FontSize = 11.5,
             Padding = new Thickness(7, 2, 7, 2),
         };

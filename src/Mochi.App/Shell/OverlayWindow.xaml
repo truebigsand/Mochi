@@ -10,12 +10,11 @@
 
         <!-- 收起态 64×64 徽标 -->
         <Border x:Name="CollapsedBadge"
-                Width="60"
-                Height="60"
+                Width="64"
+                Height="64"
                 CornerRadius="16"
-                Background="{StaticResource MochiOverlayBadgeBgBrush}"
-                BorderBrush="{StaticResource MochiBorderStrongBrush}"
-                BorderThickness="1"
+                Background="{StaticResource MochiBrandMarkBrush}"
+                BorderThickness="0"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 PointerPressed="OnBadgePointerPressed"
@@ -28,30 +27,37 @@
                        Text="M"
                        FontSize="22"
                        FontWeight="Bold"
-                       Foreground="{StaticResource MochiOverlayBadgeFgBrush}"
+                       Foreground="{StaticResource MochiBrandMarkTextBrush}"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
         </Border>
 
-        <!-- 展开态 320×440 双标签面板 -->
+        <!-- 展开态 328×452 双标签面板（CornerRadius 与 DWMWCP_ROUND 8px 对齐） -->
         <Border x:Name="ExpandedPanel"
                 Visibility="Collapsed"
                 Background="{StaticResource MochiAcrylicPanelBrush}"
-                BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                BorderBrush="{StaticResource MochiBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="12">
+                CornerRadius="8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="40" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
+                <!-- 麻薯主题光晕叠加（Neutral 下透明） -->
+                <Border Grid.RowSpan="2"
+                        Background="{StaticResource MochiWindowGlowPrimaryBrush}"
+                        CornerRadius="8"
+                        IsHitTestVisible="False" />
+
                 <!-- 顶栏（可拖动） -->
                 <Grid x:Name="PanelHeader"
                       Grid.Row="0"
-                      Background="{StaticResource MochiSidebarBrush}"
+                      Background="{StaticResource MochiSidebarMicaBrush}"
                       BorderBrush="{StaticResource MochiBorderBrush}"
                       BorderThickness="0,0,0,1"
+                      CornerRadius="7,7,0,0"
                       Padding="8,0,6,0"
                       PointerPressed="OnHeaderPointerPressed"
                       PointerMoved="OnHeaderPointerMoved"
@@ -126,6 +132,7 @@
                                      AcceptsReturn="False"
                                      BorderThickness="0"
                                      Background="Transparent"
+                                     Padding="8,6"
                                      FontSize="12.5"
                                      KeyDown="OnAskInputKeyDown">
                                 <TextBox.Resources>

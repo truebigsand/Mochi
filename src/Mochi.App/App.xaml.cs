@@ -84,7 +84,7 @@ public partial class App : Application
             _mainWindow.Activate();
             _host.StartBackgroundMcpRefresh();
 
-            if (_host.Settings.Get(SettingKeys.OverlayVisible, false))
+            if (_host.Settings.Get(SettingKeys.OverlayVisible, true))
             {
                 _overlayWindow.ShowOverlay();
             }
@@ -106,6 +106,31 @@ public partial class App : Application
         _mainWindow.Activate();
         _mainWindow.RestoreAndBringToFront();
     }
+
+    public bool HasTray => _tray is not null;
+
+    public bool IsOverlayVisible => _overlayWindow?.IsShown ?? false;
+
+    public void SetOverlayVisible(bool visible)
+    {
+        if (_overlayWindow is null || _host is null)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            _overlayWindow.ShowOverlay();
+        }
+        else
+        {
+            _overlayWindow.HideOverlay();
+        }
+
+        _host.Settings.Set(SettingKeys.OverlayVisible, visible);
+    }
+
+    public void ApplyOverlayTopmost() => _overlayWindow?.ApplyTopmost();
 
     public void ToggleOverlay()
     {
@@ -216,6 +241,10 @@ public partial class App : Application
             case "settings":
                 ShowMainWindow();
                 _host.Navigation.OpenSettings();
+                break;
+
+            case "togglePalette":
+                _host.Theme.TogglePalette();
                 break;
 
             case "exit":
