@@ -82,11 +82,16 @@ public sealed partial class HomeView : UserControl
             });
             var panel = new StackPanel { Spacing = 2 };
             panel.Children.Add(new TextBlock { Text = session.Title, FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            panel.Children.Add(new TextBlock { Text = mode + " · " + time, FontSize = 11, Opacity = 0.55 });
+            panel.Children.Add(new TextBlock { Text = (session.Pinned ? "置顶 · " : "") + mode + " · " + time, FontSize = 11, Opacity = 0.55 });
             Grid.SetColumn(panel, 1);
             row.Children.Add(panel);
             var item = new ListViewItem { Content = row, Tag = session };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
+            if (session.Pinned)
+            {
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(item, "已置顶");
+            }
+
             RecentsList.Items.Add(item);
         }
     }

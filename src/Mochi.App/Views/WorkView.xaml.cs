@@ -283,6 +283,11 @@ public sealed partial class WorkView : UserControl
         row.Children.Add(panel);
         var item = new ListViewItem { Tag = session.Id, Content = row, HorizontalAlignment = HorizontalAlignment.Stretch };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
+        if (session.Pinned)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(item, "已置顶");
+        }
+
         return item;
     }
 
