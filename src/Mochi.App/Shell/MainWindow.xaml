@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Mochi">
     <Grid x:Name="RootGrid"
-          Background="{StaticResource MochiBgBrush}">
+          Background="{StaticResource MochiBgMicaBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="42" />
             <RowDefinition Height="*" />
@@ -16,7 +16,7 @@
         <!-- 42px 顶栏 -->
         <Grid x:Name="AppBarGrid"
               Grid.Row="0"
-              Background="{StaticResource MochiSidebarBrush}"
+              Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,0,1"
               Padding="12,0,148,0">
@@ -84,14 +84,7 @@
                         Click="OnSearchPillClicked"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
-                        Height="28"
-                        MinWidth="220"
-                        MaxWidth="340"
-                        Background="{StaticResource MochiSurfaceBrush}"
-                        BorderBrush="{StaticResource MochiBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="10,0"
+                        Style="{StaticResource SearchPillButtonStyle}"
                         AutomationProperties.Name="打开命令与搜索">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>

@@ -29,7 +29,13 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         ConfigureWindowChrome();
+        TryEnableMica();
         RestoreWindowBounds();
+
+        Activated += (_, e) =>
+        {
+            AppBarGrid.Opacity = e.WindowActivationState == WindowActivationState.Deactivated ? 0.78 : 1.0;
+        };
 
         var commaAccel = new KeyboardAccelerator
         {
@@ -233,23 +239,36 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void TryEnableMica()
+    {
+        try
+        {
+            if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
+            {
+                SystemBackdrop = new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt };
+                return;
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        // 不支持 Mica 的系统回退到纯色背景。
+        RootGrid.Background = _host.Theme.Brush("MochiBgBrush");
+        AppBarGrid.Background = _host.Theme.Brush("MochiSidebarBrush");
+    }
+
     private void UpdateSegmentStyles(AppMode activeMode, bool inSettings)
     {
-        var activeBg = _host.Theme.Brush("MochiSurfaceBrush");
-        var activeFg = _host.Theme.Brush("MochiTextBrush");
-        var idleBg = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var idleFg = _host.Theme.Brush("MochiTextSecondaryBrush");
-
         var dailyActive = !inSettings && activeMode == AppMode.Daily;
         var workActive = !inSettings && activeMode == AppMode.Work;
 
-        DailyTabButton.Background = dailyActive ? activeBg : idleBg;
-        DailyTabButton.Foreground = dailyActive ? activeFg : idleFg;
-        WorkTabButton.Background = workActive ? activeBg : idleBg;
-        WorkTabButton.Foreground = workActive ? activeFg : idleFg;
-
-        SettingsButton.Background = inSettings ? _host.Theme.Brush("MochiSurfaceHoverBrush") : idleBg;
-        SettingsButton.Foreground = inSettings ? activeFg : idleFg;
+        DailyTabButton.Style = Application.Current.Resources[dailyActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        WorkTabButton.Style = Application.Current.Resources[workActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        SettingsButton.Background = inSettings
+            ? _host.Theme.Brush("MochiSurfaceHoverBrush")
+            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        SettingsButton.Foreground = _host.Theme.Brush(inSettings ? "MochiTextBrush" : "MochiTextSecondaryBrush");
     }
 
     private void UpdateBrandBadge()

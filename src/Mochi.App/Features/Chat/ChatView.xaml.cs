@@ -24,6 +24,7 @@ public sealed partial class ChatView : UserControl
     private bool _suppressComposerChange;
     private readonly List<MessageReference> _pendingRefs = [];
     private readonly List<AttachmentInput> _pendingAttachments = [];
+    private readonly List<string> _renderedMessageIds = [];
     private string? _popupMode;
 
     public ChatView(AppHost host, Window ownerWindow, AppMode mode)
@@ -89,7 +90,7 @@ public sealed partial class ChatView : UserControl
         RefreshToolGroupsLabel();
         RefreshHarnessBar();
         RefreshBannerAndButtons();
-        RenderAllMessages();
+        RenderAllMessages(forceFull: true);
     }
 
     public void AppendDraftText(string text)
@@ -145,19 +146,56 @@ public sealed partial class ChatView : UserControl
         draft.Attachments.AddRange(_pendingAttachments);
     }
 
-    private void RenderAllMessages()
+    private void RenderAllMessages(bool forceFull = false)
     {
-        MessagesContainer.Children.Clear();
         var messages = _vm.LoadMessages();
         if (messages.Count == 0)
         {
+            _renderedMessageIds.Clear();
+            MessagesContainer.Children.Clear();
             RenderEmptyState();
             return;
         }
 
         var maxWidth = _vm.Mode == AppMode.Work ? 1040.0 : 820.0;
+
+        // 流式生成或末尾状态更新时，仅原地替换最后一条消息，保留历史消息的滚动与选区状态。
+        if (!forceFull
+            && _renderedMessageIds.Count > 0
+            && messages.Count == _renderedMessageIds.Count
+            && MessagesContainer.Children.Count == _renderedMessageIds.Count
+            && PrefixMatches(_renderedMessageIds, messages, messages.Count))
+        {
+            MessagesContainer.Children[^1] = _renderer.Render(messages[^1], maxWidth);
+            if (_stickyBottom)
+            {
+                ScrollToBottom();
+            }
+
+            return;
+        }
+
+        if (!forceFull
+            && _renderedMessageIds.Count > 0
+            && messages.Count == _renderedMessageIds.Count + 1
+            && MessagesContainer.Children.Count == _renderedMessageIds.Count
+            && PrefixMatches(_renderedMessageIds, messages, _renderedMessageIds.Count))
+        {
+            _renderedMessageIds.Add(messages[^1].Id);
+            MessagesContainer.Children.Add(_renderer.Render(messages[^1], maxWidth));
+            if (_stickyBottom)
+            {
+                ScrollToBottom();
+            }
+
+            return;
+        }
+
+        _renderedMessageIds.Clear();
+        MessagesContainer.Children.Clear();
         foreach (var msg in messages)
         {
+            _renderedMessageIds.Add(msg.Id);
             MessagesContainer.Children.Add(_renderer.Render(msg, maxWidth));
         }
 
@@ -165,6 +203,19 @@ public sealed partial class ChatView : UserControl
         {
             ScrollToBottom();
         }
+    }
+
+    private static bool PrefixMatches(List<string> renderedIds, List<MessageEntry> messages, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            if (!string.Equals(renderedIds[i], messages[i].Id, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void RenderEmptyState()
@@ -316,11 +367,9 @@ public sealed partial class ChatView : UserControl
         var removeBtn = new Button
         {
             Content = "×",
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(4, 0, 0, 0),
+            Style = Application.Current.Resources["GhostButtonStyle"] as Style,
+            Padding = new Thickness(5, 0, 5, 0),
             FontSize = 12,
-            Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
         };
         removeBtn.Click += (_, _) => onRemove();
 
@@ -443,11 +492,7 @@ public sealed partial class ChatView : UserControl
             var captured = cmd;
             var btn = new Button
             {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(6),
+                Style = Application.Current.Resources["NavButtonStyle"] as Style,
                 Padding = new Thickness(8, 6, 8, 6),
                 Content = new StackPanel
                 {
@@ -515,14 +560,9 @@ public sealed partial class ChatView : UserControl
             var btn = new Button
             {
                 Content = label,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(6),
+                Style = Application.Current.Resources["NavButtonStyle"] as Style,
                 Padding = new Thickness(8, 6, 8, 6),
                 FontSize = 12.5,
-                Foreground = _host.Theme.Brush("MochiTextBrush"),
             };
             btn.Click += (_, _) =>
             {
@@ -836,11 +876,11 @@ public sealed partial class ChatView : UserControl
         switch (appEvent)
         {
             case MessageUpsertedEvent msg when msg.Message.ConversationId == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(RenderAllMessages);
+                DispatcherQueue.TryEnqueue(() => RenderAllMessages());
                 break;
 
             case ConversationResetEvent reset when reset.ConversationId == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(RenderAllMessages);
+                DispatcherQueue.TryEnqueue(() => RenderAllMessages(forceFull: true));
                 break;
 
             case ConversationChangedEvent changed when changed.Conversation.Id == _vm.Conversation.Id:
@@ -857,5 +897,5 @@ public sealed partial class ChatView : UserControl
         }
     }
 
-    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(RenderAllMessages);
+    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() => RenderAllMessages(forceFull: true));
 }

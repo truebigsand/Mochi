@@ -36,7 +36,7 @@
         <!-- 展开态 320×440 双标签面板 -->
         <Border x:Name="ExpandedPanel"
                 Visibility="Collapsed"
-                Background="{StaticResource MochiSurfaceBrush}"
+                Background="{StaticResource MochiAcrylicPanelBrush}"
                 BorderBrush="{StaticResource MochiBorderStrongBrush}"
                 BorderThickness="1"
                 CornerRadius="12">
@@ -69,12 +69,14 @@
                                 Content="快问"
                                 Style="{StaticResource SegmentButtonStyle}"
                                 Padding="10,4"
-                                Click="OnAskTabClicked" />
+                                Click="OnAskTabClicked"
+                                AutomationProperties.Name="切换到快问" />
                         <Button x:Name="CaptureTabButton"
                                 Content="速记"
                                 Style="{StaticResource SegmentButtonStyle}"
                                 Padding="10,4"
-                                Click="OnCaptureTabClicked" />
+                                Click="OnCaptureTabClicked"
+                                AutomationProperties.Name="切换到速记" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -130,6 +132,10 @@
                                     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
                                     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
                                 </TextBox.Resources>
                             </TextBox>
                             <Button x:Name="AskSendButton"

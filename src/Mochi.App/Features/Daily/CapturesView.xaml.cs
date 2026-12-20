@@ -102,8 +102,7 @@ public sealed partial class CapturesView : UserControl
             var delBtn = new Button
             {
                 Content = "删除",
-                Style = Application.Current.Resources["GhostButtonStyle"] as Style,
-                Foreground = _host.Theme.Brush("MochiDangerBrush"),
+                Style = Application.Current.Resources["DangerButtonStyle"] as Style,
                 FontSize = 11.5,
                 Padding = new Thickness(8, 2, 8, 2),
             };
@@ -139,7 +138,7 @@ public sealed partial class CapturesView : UserControl
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(14, 12, 14, 10),
-                MinWidth = 560,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Child = row,
             });
         }

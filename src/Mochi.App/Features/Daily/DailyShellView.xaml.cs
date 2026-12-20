@@ -175,14 +175,11 @@ public sealed partial class DailyShellView : UserControl
             var btn = new Button
             {
                 Content = row,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = isSelected ? _host.Theme.Brush("MochiSurfaceHoverBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(6),
+                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
                 Padding = new Thickness(10, 6, 10, 6),
                 ContextFlyout = BuildConversationMenu(captured),
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, captured.Title);
             btn.Click += (_, _) => OpenConversation(captured.Id);
             ConversationListPanel.Children.Add(btn);
         }
@@ -259,8 +256,7 @@ public sealed partial class DailyShellView : UserControl
 
     private void SetNavStyle(Button btn, bool active)
     {
-        btn.Background = active ? _host.Theme.Brush("MochiSurfaceHoverBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        btn.Foreground = _host.Theme.Brush(active ? "MochiTextBrush" : "MochiTextSecondaryBrush");
+        btn.Style = Application.Current.Resources[active ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style;
     }
 
     private void OnNavClicked(object sender, RoutedEventArgs e)

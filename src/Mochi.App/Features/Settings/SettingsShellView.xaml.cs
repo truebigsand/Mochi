@@ -100,6 +100,7 @@ public sealed partial class SettingsShellView : UserControl
                     },
                 };
                 btn.Click += (_, _) => SelectSection(captured);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, label);
                 _navButtons[key] = btn;
                 NavPanel.Children.Add(btn);
             }
@@ -111,8 +112,7 @@ public sealed partial class SettingsShellView : UserControl
         foreach (var (key, btn) in _navButtons)
         {
             var active = key == _activeSection;
-            btn.Background = active ? _host.Theme.Brush("MochiSurfaceHoverBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            btn.Foreground = _host.Theme.Brush(active ? "MochiTextBrush" : "MochiTextSecondaryBrush");
+            btn.Style = Application.Current.Resources[active ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style;
         }
     }
 
@@ -121,6 +121,10 @@ public sealed partial class SettingsShellView : UserControl
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
         UpdateNavStyles();
-        PageHost.Content = CreatePage(_activeSection);
+        // 仅外观页在切换主题后刷新选中边框，其余设置页依靠画刷原地换色保留表单输入。
+        if (_activeSection == "appearance")
+        {
+            PageHost.Content = CreatePage(_activeSection);
+        }
     });
 }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
@@ -153,13 +154,9 @@ public static class MarkdownRenderer
         var copyButton = new Button
         {
             Content = "复制",
+            Style = Application.Current.Resources["OutlineButtonStyle"] as Style,
             FontSize = 11.5,
             Padding = new Thickness(8, 2, 8, 2),
-            CornerRadius = new CornerRadius(5),
-            Background = theme.Brush("MochiSurfaceBrush"),
-            BorderBrush = theme.Brush("MochiBorderBrush"),
-            BorderThickness = new Thickness(1),
-            Foreground = theme.Brush("MochiTextSecondaryBrush"),
         };
         copyButton.Click += (_, _) =>
         {
@@ -201,15 +198,7 @@ public static class MarkdownRenderer
         Grid.SetColumn(copyButton, 1);
         header.Children.Add(copyButton);
 
-        var codeView = new TextBlock
-        {
-            Text = code,
-            FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
-            FontSize = 12.5,
-            IsTextSelectionEnabled = true,
-            Foreground = theme.Brush("MochiTextBrush"),
-            LineHeight = 19,
-        };
+        var codeView = BuildHighlightedCode(code, language, theme);
 
         var scroller = new ScrollViewer
         {
@@ -231,6 +220,70 @@ public static class MarkdownRenderer
             CornerRadius = new CornerRadius(8),
             Child = stack,
         };
+    }
+
+    private static readonly Regex HighlightRegex = new(
+        @"(?<comment>//[^\n]*|#[^\n]*)|(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*')|(?<keyword>\b(?:var|const|let|public|private|internal|protected|static|readonly|sealed|class|struct|record|enum|interface|namespace|using|return|if|else|switch|case|default|for|foreach|while|try|catch|finally|throw|new|async|await|void|bool|int|string|def|import|from|function|true|false|null|None)\b)",
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(500));
+
+    private static UIElement BuildHighlightedCode(string code, string? language, ThemeService theme)
+    {
+        var font = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas");
+        var block = new RichTextBlock
+        {
+            FontFamily = font,
+            FontSize = 12.5,
+            IsTextSelectionEnabled = true,
+            Foreground = theme.Brush("MochiTextBrush"),
+            LineHeight = 19,
+        };
+        var paragraph = new Paragraph();
+
+        if (code.Length > 12_000)
+        {
+            paragraph.Inlines.Add(new Run { Text = code });
+            block.Blocks.Add(paragraph);
+            return block;
+        }
+
+        try
+        {
+            var lastIndex = 0;
+            foreach (Match match in HighlightRegex.Matches(code))
+            {
+                if (match.Index > lastIndex)
+                {
+                    paragraph.Inlines.Add(new Run { Text = code[lastIndex..match.Index] });
+                }
+
+                var brushKey = match.Groups["comment"].Success
+                    ? "MochiCodeCommentBrush"
+                    : match.Groups["string"].Success
+                        ? "MochiCodeStringBrush"
+                        : "MochiCodeKeywordBrush";
+
+                paragraph.Inlines.Add(new Run
+                {
+                    Text = match.Value,
+                    Foreground = theme.Brush(brushKey),
+                });
+                lastIndex = match.Index + match.Length;
+            }
+
+            if (lastIndex < code.Length)
+            {
+                paragraph.Inlines.Add(new Run { Text = code[lastIndex..] });
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            paragraph.Inlines.Clear();
+            paragraph.Inlines.Add(new Run { Text = code });
+        }
+
+        block.Blocks.Add(paragraph);
+        return block;
     }
 
     private static UIElement RenderTable(Table table, ThemeService theme, double fontSize)

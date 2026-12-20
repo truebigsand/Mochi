@@ -9,7 +9,7 @@
 
         <!-- 236px 左侧栏 -->
         <Grid Grid.Column="0"
-              Background="{StaticResource MochiSidebarBrush}"
+              Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
               Padding="10,12,10,10">
@@ -37,7 +37,7 @@
 
             <!-- 四项导航 + 实时计数 -->
             <StackPanel Grid.Row="1" Spacing="2" Margin="0,0,0,10">
-                <Button x:Name="NavChatBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="chat">
+                <Button x:Name="NavChatBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="chat" AutomationProperties.Name="日常对话">
                     <Grid>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE8BD;" FontSize="13" />
@@ -45,7 +45,7 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button x:Name="NavCapturesBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="captures">
+                <Button x:Name="NavCapturesBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="captures" AutomationProperties.Name="速记">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -58,7 +58,7 @@
                         <TextBlock x:Name="CapturesCountText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
-                <Button x:Name="NavNotesBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="notes">
+                <Button x:Name="NavNotesBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="notes" AutomationProperties.Name="笔记">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -71,7 +71,7 @@
                         <TextBlock x:Name="NotesCountText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
-                <Button x:Name="NavTodosBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="todos">
+                <Button x:Name="NavTodosBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="todos" AutomationProperties.Name="待办">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

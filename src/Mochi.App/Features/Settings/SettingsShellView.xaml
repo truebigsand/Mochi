@@ -8,7 +8,7 @@
         </Grid.ColumnDefinitions>
 
         <Grid Grid.Column="0"
-              Background="{StaticResource MochiSidebarBrush}"
+              Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
               Padding="10,12">

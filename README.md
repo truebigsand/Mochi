@@ -4,15 +4,17 @@ Mochi 是一款基于 .NET 10 与 WinUI 3 构建的 Windows 桌面 AI 助手，�
 
 ## 界面预览
 
-| 日常模式（中性石墨） | 日常模式（麻薯粉） |
+| 日常模式（中性石墨 · 深色） | 日常模式（中性石墨 · 浅色） |
 | --- | --- |
-| ![日常模式 中性石墨](docs/images/daily-neutral.png) | ![日常模式 麻薯粉](docs/images/daily-mochi.png) |
+| ![日常模式 中性石墨 深色](docs/images/daily-neutral.png) | ![日常模式 中性石墨 浅色](docs/images/daily-neutral-light.png) |
 
-| 工作模式与审计日志 | 外观与设置 |
+| 日常模式（麻薯粉 · 深色） | 工作模式与审计日志 |
 | --- | --- |
-| ![工作模式与审计日志](docs/images/work.png) | ![外观与设置](docs/images/settings.png) |
+| ![日常模式 麻薯粉 深色](docs/images/daily-mochi.png) | ![工作模式与审计日志](docs/images/work.png) |
 
-![悬浮窗快问与速记](docs/images/overlay.png)
+| 外观与设置 | 悬浮窗（快问与速记） |
+| --- | --- |
+| ![外观与设置](docs/images/settings.png) | ![悬浮窗快问与速记](docs/images/overlay.png) |
 
 ## 主要功能
 

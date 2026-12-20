@@ -11,7 +11,7 @@
 
         <!-- 236px 工作区 + 对话栏 -->
         <Grid Grid.Column="0"
-              Background="{StaticResource MochiSidebarBrush}"
+              Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
               Padding="10,12,10,10">
@@ -121,9 +121,9 @@
                     BorderThickness="0,0,0,1"
                     Padding="6,0">
                 <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <Button x:Name="TabFilesBtn" Content="文件" Tag="files" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
-                    <Button x:Name="TabBrowserBtn" Content="浏览器" Tag="browser" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
-                    <Button x:Name="TabAuditBtn" Content="审计日志" Tag="audit" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
+                    <Button x:Name="TabFilesBtn" Content="文件" Tag="files" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" AutomationProperties.Name="文件面板" />
+                    <Button x:Name="TabBrowserBtn" Content="浏览器" Tag="browser" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" AutomationProperties.Name="浏览器面板" />
+                    <Button x:Name="TabAuditBtn" Content="审计日志" Tag="audit" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" AutomationProperties.Name="审计日志面板" />
                 </StackPanel>
             </Border>
 

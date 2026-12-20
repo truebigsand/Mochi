@@ -112,8 +112,7 @@ public sealed partial class TodosView : UserControl
             var delBtn = new Button
             {
                 Content = "删除",
-                Style = Application.Current.Resources["GhostButtonStyle"] as Style,
-                Foreground = _host.Theme.Brush("MochiDangerBrush"),
+                Style = Application.Current.Resources["DangerButtonStyle"] as Style,
                 FontSize = 11.5,
                 Padding = new Thickness(8, 2, 8, 2),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -140,7 +139,7 @@ public sealed partial class TodosView : UserControl
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 10, 12, 10),
-                MinWidth = 560,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Child = row,
             });
         }

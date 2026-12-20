@@ -535,12 +535,10 @@ public sealed class MessageRenderer(
         var btn = new Button
         {
             Content = text,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
+            Style = Application.Current.Resources["GhostButtonStyle"] as Style,
             Foreground = theme.Brush("MochiTextMutedBrush"),
             FontSize = 11.5,
-            Padding = new Thickness(6, 2, 6, 2),
-            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(7, 2, 7, 2),
         };
         btn.Click += (_, _) => onClick();
         return btn;

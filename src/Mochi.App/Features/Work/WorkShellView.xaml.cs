@@ -152,16 +152,12 @@ public sealed partial class WorkShellView : UserControl
                     Text = captured.Pinned ? $"★ {captured.Title}" : captured.Title,
                     FontSize = 12.5,
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    Foreground = _host.Theme.Brush(isSelected ? "MochiTextBrush" : "MochiTextSecondaryBrush"),
                 },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = isSelected ? _host.Theme.Brush("MochiSurfaceHoverBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(6),
+                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
                 Padding = new Thickness(10, 6, 10, 6),
                 ContextFlyout = BuildConversationMenu(captured),
             };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, captured.Title);
             btn.Click += (_, _) => OpenConversation(captured.Id);
             ConversationListPanel.Children.Add(btn);
         }
@@ -230,17 +226,9 @@ public sealed partial class WorkShellView : UserControl
 
     private void UpdateRightTabStyles()
     {
-        var activeBg = _host.Theme.Brush("MochiSurfaceBrush");
-        var activeFg = _host.Theme.Brush("MochiTextBrush");
-        var idleBg = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var idleFg = _host.Theme.Brush("MochiTextSecondaryBrush");
-
-        TabFilesBtn.Background = _vm.RightTab == "files" ? activeBg : idleBg;
-        TabFilesBtn.Foreground = _vm.RightTab == "files" ? activeFg : idleFg;
-        TabBrowserBtn.Background = _vm.RightTab == "browser" ? activeBg : idleBg;
-        TabBrowserBtn.Foreground = _vm.RightTab == "browser" ? activeFg : idleFg;
-        TabAuditBtn.Background = _vm.RightTab == "audit" ? activeBg : idleBg;
-        TabAuditBtn.Foreground = _vm.RightTab == "audit" ? activeFg : idleFg;
+        TabFilesBtn.Style = Application.Current.Resources[_vm.RightTab == "files" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        TabBrowserBtn.Style = Application.Current.Resources[_vm.RightTab == "browser" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        TabAuditBtn.Style = Application.Current.Resources[_vm.RightTab == "audit" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
     }
 
     private void OnWorkspaceSelectionChanged(object sender, SelectionChangedEventArgs e)

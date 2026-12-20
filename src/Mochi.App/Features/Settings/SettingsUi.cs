@@ -12,8 +12,8 @@ internal static class SettingsUi
         var stack = new StackPanel
         {
             Spacing = 14,
-            MaxWidth = 780,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            MaxWidth = 820,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(32, 24, 32, 32),
         };
 
@@ -33,10 +33,19 @@ internal static class SettingsUi
             stack.Children.Add(child);
         }
 
+        var wrapper = new Grid
+        {
+            Padding = new Thickness(32, 24, 32, 32),
+            Children = { stack },
+        };
+        stack.Margin = new Thickness(0);
+
         return new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = stack,
+            HorizontalScrollMode = ScrollMode.Disabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = wrapper,
         };
     }
 
@@ -47,7 +56,7 @@ internal static class SettingsUi
         BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(10),
         Padding = new Thickness(padding),
-        MinWidth = 600,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
         Child = content,
     };
 

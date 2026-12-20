@@ -101,6 +101,7 @@ public sealed class AppearancePage : UserControl
 
         var btn = new Button
         {
+            Style = Application.Current.Resources["OutlineButtonStyle"] as Style,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             Background = selected ? theme.Brush("MochiSurfaceAltBrush") : theme.Brush("MochiSurfaceBrush"),

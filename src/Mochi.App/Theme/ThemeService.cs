@@ -106,7 +106,7 @@ public sealed class ThemeService(SettingsRepository settings)
                 titleBar.ButtonInactiveForegroundColor = CurrentColors.TextMuted;
                 titleBar.ButtonHoverBackgroundColor = CurrentColors.SurfaceHover;
                 titleBar.ButtonHoverForegroundColor = CurrentColors.TextPrimary;
-                titleBar.ButtonPressedBackgroundColor = CurrentColors.Border;
+                titleBar.ButtonPressedBackgroundColor = CurrentColors.SurfacePressed;
                 titleBar.ButtonPressedForegroundColor = CurrentColors.TextPrimary;
             }
         }
@@ -119,10 +119,13 @@ public sealed class ThemeService(SettingsRepository settings)
     {
         var resources = Application.Current.Resources;
         SetBrush(resources, "MochiBgBrush", c.WindowBg);
+        SetBrush(resources, "MochiBgMicaBrush", c.WindowBgMica);
         SetBrush(resources, "MochiSidebarBrush", c.SidebarBg);
+        SetBrush(resources, "MochiSidebarMicaBrush", c.SidebarBgMica);
         SetBrush(resources, "MochiSurfaceBrush", c.Surface);
         SetBrush(resources, "MochiSurfaceAltBrush", c.SurfaceAlt);
         SetBrush(resources, "MochiSurfaceHoverBrush", c.SurfaceHover);
+        SetBrush(resources, "MochiSurfacePressedBrush", c.SurfacePressed);
         SetBrush(resources, "MochiBorderBrush", c.Border);
         SetBrush(resources, "MochiBorderStrongBrush", c.BorderStrong);
         SetBrush(resources, "MochiTextBrush", c.TextPrimary);
@@ -130,36 +133,73 @@ public sealed class ThemeService(SettingsRepository settings)
         SetBrush(resources, "MochiTextMutedBrush", c.TextMuted);
         SetBrush(resources, "MochiAccentBrush", c.Accent);
         SetBrush(resources, "MochiAccentHoverBrush", c.AccentHover);
+        SetBrush(resources, "MochiAccentPressedBrush", c.AccentPressed);
         SetBrush(resources, "MochiAccentSoftBrush", c.AccentSoft);
         SetBrush(resources, "MochiAccentTextBrush", c.AccentText);
         SetBrush(resources, "MochiUserBubbleBrush", c.UserBubble);
         SetBrush(resources, "MochiCodeBgBrush", c.CodeBg);
+        SetBrush(resources, "MochiCodeKeywordBrush", c.CodeKeyword);
+        SetBrush(resources, "MochiCodeStringBrush", c.CodeString);
+        SetBrush(resources, "MochiCodeCommentBrush", c.CodeComment);
         SetBrush(resources, "MochiSuccessBrush", c.Success);
         SetBrush(resources, "MochiSuccessSoftBrush", c.SuccessSoft);
         SetBrush(resources, "MochiWarningBrush", c.Warning);
         SetBrush(resources, "MochiWarningSoftBrush", c.WarningSoft);
         SetBrush(resources, "MochiDangerBrush", c.Danger);
+        SetBrush(resources, "MochiDangerHoverBrush", c.DangerHover);
         SetBrush(resources, "MochiDangerSoftBrush", c.DangerSoft);
         SetBrush(resources, "MochiInfoBrush", c.Info);
         SetBrush(resources, "MochiInfoSoftBrush", c.InfoSoft);
         SetBrush(resources, "MochiOverlayBadgeBgBrush", c.OverlayBadgeBg);
         SetBrush(resources, "MochiOverlayBadgeFgBrush", c.OverlayBadgeFg);
+        SetBrush(resources, "MochiAcrylicPanelBrush", c.AcrylicPanelBg);
 
-        resources["TextControlBackground"] = new SolidColorBrush(c.Surface);
-        resources["TextControlBackgroundPointerOver"] = new SolidColorBrush(c.Surface);
-        resources["TextControlBackgroundFocused"] = new SolidColorBrush(c.Surface);
-        resources["TextControlForeground"] = new SolidColorBrush(c.TextPrimary);
-        resources["TextControlBorderBrush"] = new SolidColorBrush(c.Border);
-        resources["TextControlBorderBrushPointerOver"] = new SolidColorBrush(c.BorderStrong);
-        resources["TextControlBorderBrushFocused"] = new SolidColorBrush(c.Accent);
-        resources["TextControlSelectionHighlightColor"] = new SolidColorBrush(c.Accent);
-        resources["ButtonBackground"] = new SolidColorBrush(c.Surface);
-        resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(c.SurfaceHover);
-        resources["ButtonBackgroundPressed"] = new SolidColorBrush(c.Border);
-        resources["ButtonForeground"] = new SolidColorBrush(c.TextPrimary);
-        resources["ButtonBorderBrush"] = new SolidColorBrush(c.Border);
-        resources["ContentDialogBackground"] = new SolidColorBrush(c.Surface);
-        resources["ContentDialogBorderBrush"] = new SolidColorBrush(c.BorderStrong);
+        // 原地更新系统控件色彩（不污染未定制模板的 ButtonForeground，以免干扰默认控件状态）。
+        SetOrCreateBrush(resources, "TextControlBackground", c.Surface);
+        SetOrCreateBrush(resources, "TextControlBackgroundPointerOver", c.Surface);
+        SetOrCreateBrush(resources, "TextControlBackgroundFocused", c.Surface);
+        SetOrCreateBrush(resources, "TextControlForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "TextControlForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "TextControlForegroundFocused", c.TextPrimary);
+        SetOrCreateBrush(resources, "TextControlPlaceholderForeground", c.TextMuted);
+        SetOrCreateBrush(resources, "TextControlPlaceholderForegroundPointerOver", c.TextMuted);
+        SetOrCreateBrush(resources, "TextControlPlaceholderForegroundFocused", c.TextMuted);
+        SetOrCreateBrush(resources, "TextControlBorderBrush", c.Border);
+        SetOrCreateBrush(resources, "TextControlBorderBrushPointerOver", c.BorderStrong);
+        SetOrCreateBrush(resources, "TextControlBorderBrushFocused", c.Accent);
+        SetOrCreateBrush(resources, "TextControlSelectionHighlightColor", c.Accent);
+
+        SetOrCreateBrush(resources, "ComboBoxBackground", c.Surface);
+        SetOrCreateBrush(resources, "ComboBoxBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "ComboBoxBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "ComboBoxForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "ComboBoxForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "ComboBoxForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "ComboBoxBorderBrush", c.Border);
+        SetOrCreateBrush(resources, "ComboBoxBorderBrushPointerOver", c.BorderStrong);
+        SetOrCreateBrush(resources, "ComboBoxDropDownBackground", c.Surface);
+        SetOrCreateBrush(resources, "ComboBoxDropDownBorderBrush", c.BorderStrong);
+
+        SetOrCreateBrush(resources, "ContentDialogBackground", c.Surface);
+        SetOrCreateBrush(resources, "ContentDialogBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(resources, "ContentDialogTopOverlay", c.Surface);
+
+        SetOrCreateBrush(resources, "MenuFlyoutPresenterBackground", c.Surface);
+        SetOrCreateBrush(resources, "MenuFlyoutPresenterBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(resources, "FlyoutPresenterBackground", c.Surface);
+        SetOrCreateBrush(resources, "FlyoutBorderThemeBrush", c.BorderStrong);
+
+        SetOrCreateBrush(resources, "ExpanderHeaderBackground", c.SurfaceAlt);
+        SetOrCreateBrush(resources, "ExpanderContentBackground", c.Surface);
+        SetOrCreateBrush(resources, "ExpanderHeaderBorderBrush", c.Border);
+        SetOrCreateBrush(resources, "ExpanderContentBorderBrush", c.Border);
+        SetOrCreateBrush(resources, "ExpanderChevronForeground", c.TextSecondary);
+
+        SetOrCreateBrush(resources, "AccentFillColorDefaultBrush", c.Accent);
+        SetOrCreateBrush(resources, "AccentFillColorSecondaryBrush", c.AccentHover);
+        SetOrCreateBrush(resources, "AccentFillColorTertiaryBrush", c.AccentPressed);
+        SetOrCreateBrush(resources, "TextOnAccentFillColorPrimaryBrush", c.AccentText);
+        SetOrCreateBrush(resources, "FocusStrokeColorOuterBrush", c.Accent);
     }
 
     private static void SetBrush(ResourceDictionary resources, string key, Color color)
@@ -167,6 +207,18 @@ public sealed class ThemeService(SettingsRepository settings)
         if (TryFindBrush(resources, key, out var existing))
         {
             existing.Color = color;
+        }
+        else
+        {
+            resources[key] = new SolidColorBrush(color);
+        }
+    }
+
+    private static void SetOrCreateBrush(ResourceDictionary resources, string key, Color color)
+    {
+        if (resources.TryGetValue(key, out var val) && val is SolidColorBrush brush)
+        {
+            brush.Color = color;
         }
         else
         {

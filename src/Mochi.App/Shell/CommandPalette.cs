@@ -128,11 +128,7 @@ public sealed class CommandPalette
                 var button = new Button
                 {
                     Content = row,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(6),
+                    Style = Application.Current.Resources["NavButtonStyle"] as Style,
                     Padding = new Thickness(10, 7, 10, 7),
                 };
                 var captured = item;

@@ -40,6 +40,7 @@ public sealed partial class OverlayWindow : Window
         InitializeComponent();
 
         ConfigureWindow();
+        TryEnableAcrylic();
         RestorePosition();
         ApplyBadgeAppearance();
         UpdateTabStyles();
@@ -115,6 +116,11 @@ public sealed partial class OverlayWindow : Window
             if (_askTab)
             {
                 RenderAskMessages();
+                DispatcherQueue.TryEnqueue(() => AskInputBox.Focus(FocusState.Programmatic));
+            }
+            else
+            {
+                DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
             }
         }
 
@@ -171,11 +177,40 @@ public sealed partial class OverlayWindow : Window
         UpdateWindowRegion();
     }
 
+    private void TryEnableAcrylic()
+    {
+        try
+        {
+            if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported())
+            {
+                SystemBackdrop = new DesktopAcrylicBackdrop();
+                return;
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        ExpandedPanel.Background = _host.Theme.Brush("MochiSurfaceBrush");
+    }
+
     private void UpdateWindowRegion()
     {
         try
         {
             var hwnd = WindowNative.GetWindowHandle(this);
+            if (_expanded)
+            {
+                // 展开态优先使用 Windows 11 原生 DWM 圆角与投影，清除硬区域裁剪。
+                var cornerPref = 2; // DWMWCP_ROUND
+                var hr = DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
+                if (hr == 0)
+                {
+                    SetWindowRgn(hwnd, IntPtr.Zero, bRedraw: true);
+                    return;
+                }
+            }
+
             var dpiScale = GetDpiForWindow(hwnd) / 96.0;
             if (dpiScale <= 0) dpiScale = 1.0;
 
@@ -208,15 +243,8 @@ public sealed partial class OverlayWindow : Window
 
     private void UpdateTabStyles()
     {
-        var activeBg = _host.Theme.Brush("MochiSurfaceBrush");
-        var activeFg = _host.Theme.Brush("MochiTextBrush");
-        var idleBg = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var idleFg = _host.Theme.Brush("MochiTextSecondaryBrush");
-
-        AskTabButton.Background = _askTab ? activeBg : idleBg;
-        AskTabButton.Foreground = _askTab ? activeFg : idleFg;
-        CaptureTabButton.Background = !_askTab ? activeBg : idleBg;
-        CaptureTabButton.Foreground = !_askTab ? activeFg : idleFg;
+        AskTabButton.Style = Application.Current.Resources[_askTab ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        CaptureTabButton.Style = Application.Current.Resources[!_askTab ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
 
         AskPane.Visibility = _askTab ? Visibility.Visible : Visibility.Collapsed;
         CapturePane.Visibility = !_askTab ? Visibility.Visible : Visibility.Collapsed;
@@ -671,4 +699,7 @@ public sealed partial class OverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 }

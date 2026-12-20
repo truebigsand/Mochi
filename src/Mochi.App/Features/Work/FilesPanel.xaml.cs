@@ -136,13 +136,8 @@ public sealed partial class FilesPanel : UserControl
                 Content = captured,
                 FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
                 FontSize = 11.5,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(5),
+                Style = Application.Current.Resources["NavButtonStyle"] as Style,
                 Padding = new Thickness(8, 4, 8, 4),
-                Foreground = _host.Theme.Brush("MochiTextSecondaryBrush"),
             };
             btn.Click += (_, _) => PreviewFile(captured);
             FilesListPanel.Children.Add(btn);
