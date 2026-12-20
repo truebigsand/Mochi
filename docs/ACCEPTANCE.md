@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,497,297 字节，`SHA256 ae5886291c88533e5021cf1fa1437730965185947dbb08720335bebd4a130d3b`
-- `Mochi.msix`：108,018,538 字节，`SHA256 8717ca5c480b9ec20228527771314f99b4265888fb2fbd16223f66be523230d0`
+- `Mochi-win-x64.zip`：122,497,354 字节，`SHA256 e53e90fde3b9d011e35c6fd9b952c8f7b82de7eae5e5d9334d9400c9126928d7`
+- `Mochi.msix`：108,018,576 字节，`SHA256 3154b5523a5237cf37d567ff849acf94c0e344224f8f93db43c0915c65fa45d0`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -266,4 +266,5 @@
 - **碎片记录卡片复制按钮**：记录卡片新增「复制」按钮（可访问名称「复制记录：<摘录>」），点击调用 `ClipboardService.WriteText(fragment.Text)` 并提示「已复制记录。」，失败提示「复制失败：<原因>」。UIA 实测（`data-recordcopy-test`）：4 张记录卡片均出现「复制记录：…」按钮（首个「复制记录：周四下午三点，设计评审。」）；锁屏会话下系统剪贴板不可写，点击目标按钮后状态栏显示「复制失败：无法写入剪贴板」且应用未崩溃。`ClipboardService.WriteText` 成功写入与剪贴板内容在锁屏环境无法验证。
 - **会话模型配置失效时回退默认模型**：`ChatRunner.ResolveProfile` 在会话 `LastModelProfileId` 或指定配置不存在时回退到 `defaultModelProfileId`（存在有效默认配置时），`RunTurnAsync` 解析后写回会话 `LastModelProfileId`；审批恢复、重新生成/分叉与 Harness 状态查询共用该解析。新增 Core 测试 `StaleModelProfileFallsBackToDefault`：把会话 `LastModelProfileId` 设为 `missing-profile` 后运行，助手回复「回退成功」，助手消息与会话的模型配置均变为默认 `host.Profile.Id`；Core 测试 53/53。UI 端未单独复验（日常/工作模型选择器本就会回退默认，桌宠与默认模型查询受益）。
 - **工具权限全部恢复默认**：`ToolPoliciesSettingsView` 工具栏新增 `ResetAllButton`「全部恢复默认」，仅 `ListOverrides().Count > 0` 时可用；点击弹「恢复默认工具权限」确认框（「恢复默认」/「取消」），确认后逐项 `_services.ToolPolicies.SetOverride(name, null)`、`BuildRows` 并提示「已恢复全部默认权限。」。UIA 实测（`data-policyreset-test` 预置 `web_fetch=Deny` 与动态 `mcp__srv__x=Allow`）：初始按钮可用、动态工具行存在；点按钮后出现「取消」「恢复默认」，点「取消」后数据库两条覆盖仍在且按钮仍可用；再次点击并确认后按钮禁用、`mcp__srv__x` 行消失、状态栏「已恢复全部默认权限。」、数据库 `tool_policies` 0 行。
+- **数据统计刷新与模板/MCP 计数**：`DataSettingsView.LoadStats` 文本加入「模板 N · MCP 服务 N」，并在 `Loaded` 时重新刷新统计。UIA 实测（`data-datastats-test`）：打开设置「数据」分区显示「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 3 · MCP 服务 0」；切到「子代理模板」删除当前模板（数据库剩 2）后切回「数据」，文本变为「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 2 · MCP 服务 0」，数据库 `agent_templates` 2 行。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

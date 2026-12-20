@@ -16,6 +16,7 @@ public sealed partial class DataSettingsView : UserControl
         InitializeComponent();
         DataRootText.Text = _services.DataRoot;
         LoadStats();
+        Loaded += (_, _) => LoadStats();
     }
 
     private void LoadStats()
@@ -24,7 +25,7 @@ public sealed partial class DataSettingsView : UserControl
         {
             var sessions = _services.Sessions.ListSessions();
             var messages = sessions.Sum(session => _services.Sessions.GetMessages(session.Id).Count);
-            StatsText.Text = $"会话 {sessions.Count} · 消息 {messages} · 笔记 {_services.Data.ListNotes().Count} · 待办 {_services.Data.ListTodos("all").Count} · 碎片 {_services.Data.ListFragments().Count}";
+            StatsText.Text = $"会话 {sessions.Count} · 消息 {messages} · 笔记 {_services.Data.ListNotes().Count} · 待办 {_services.Data.ListTodos("all").Count} · 碎片 {_services.Data.ListFragments().Count} · 模板 {_services.Templates.List().Count} · MCP 服务 {_services.McpServers.List().Count}";
         }
         catch (Exception exception)
         {
