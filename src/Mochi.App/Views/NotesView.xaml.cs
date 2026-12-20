@@ -107,6 +107,7 @@ public sealed partial class NotesView : UserControl
             panel.Children.Add(title);
             panel.Children.Add(meta);
             var item = new ListViewItem { Tag = note.Id, Content = panel };
+            ToolTipService.SetToolTip(item, note.Title);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, note.Title);
             NotesList.Items.Add(item);
             if (note.Id == (preferId ?? _editingId))

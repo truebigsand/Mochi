@@ -26,8 +26,15 @@ public sealed partial class FilePanel : UserControl
     public void SetWorkspace(string? root)
     {
         _root = string.IsNullOrWhiteSpace(root) ? null : root;
-        RootText.Text = _root ?? "未选择工作区";
+        SetRootText(_root ?? "未选择工作区", _root ?? "未选择工作区");
         Reload();
+    }
+
+    private void SetRootText(string text, string tip)
+    {
+        RootText.Text = text;
+        ToolTipService.SetToolTip(RootText, tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(RootText, tip);
     }
 
     private void Reload()
@@ -41,7 +48,7 @@ public sealed partial class FilePanel : UserControl
         {
             if (_root is not null)
             {
-                RootText.Text = _root + "（目录不存在）";
+                SetRootText(_root + "（目录不存在）", _root + "（目录不存在）");
             }
 
             return;

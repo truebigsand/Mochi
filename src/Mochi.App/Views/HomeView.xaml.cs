@@ -86,6 +86,7 @@ public sealed partial class HomeView : UserControl
             Grid.SetColumn(panel, 1);
             row.Children.Add(panel);
             var item = new ListViewItem { Content = row, Tag = session };
+            ToolTipService.SetToolTip(item, session.Title);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
             if (session.Pinned)
             {

@@ -196,6 +196,7 @@ public sealed partial class DailyView : UserControl
         Grid.SetColumn(panel, 1);
         row.Children.Add(panel);
         var item = new ListViewItem { Tag = session.Id, Content = row, HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTipService.SetToolTip(item, session.Title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, session.Title);
         if (session.Pinned)
         {
@@ -1122,6 +1123,7 @@ public sealed partial class DailyView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = MochiPalette.UserText(dark),
         };
+        ToolTipService.SetToolTip(label, text);
         var remove = new Button
         {
             Content = "×",
