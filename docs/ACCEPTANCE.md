@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,496,253 字节，`SHA256 0e77cdfd7afc291eba1a27a123593f8e78149132bb3be953f6f2d9473d69bf30`
-- `Mochi.msix`：108,017,567 字节，`SHA256 c22064f800be7041d1c5371a08c09d8440cf7b1805942a5a1a6b34d03ea6b70c`
+- `Mochi-win-x64.zip`：122,496,242 字节，`SHA256 bb80de20a9fc9947dae7d60f703ead45ee0e9accad9ce4009ef4f02dfa435c5a`
+- `Mochi.msix`：108,017,570 字节，`SHA256 e8754638a399a3e413c4b1d88376b4fc023c8761a3255cd3cba89e8145844d35`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -260,4 +260,5 @@
 - **未发送输入草稿按会话保留**：`DailyView`/`WorkView` 使用静态 `ComposerDrafts` 按会话 ID 保存 `InputBox` 文本，`InputBox_TextChanged` 写入（空白移除），`LoadChat` 时恢复并抑制斜杠/引用菜单；发送清空输入框即清除草稿。UIA 实测（`data-draft-test`）：日常「整理今天的记录」输入「日常草稿96」→ 切首页 → 点「日常模式」返回仍为「日常草稿96」；切到「桌宠对话」输入为空，输入「桌宠草稿96」后切回「整理今天的记录」恢复「日常草稿96」，再切「桌宠对话」恢复「桌宠草稿96」；清空该草稿后切换会话再回来为空；工作页输入「工作草稿96」→ 首页 → 工作模式返回仍为「工作草稿96」。进程内草稿不跨重启保存。
 - **待发送引用按会话保留**：`DailyView`/`WorkView` 新增静态 `ReferenceDrafts`/`AttachmentDrafts`，`RebuildComposerChips` 前调用 `SyncPendingDrafts` 同步当前会话列表，`LoadChat` 用 `RestorePendingDrafts` 恢复；移除标签或发送清空后同步移除。UIA 实测（`data-refdraft-test`）：日常「整理今天的记录」输入 `@` 并选「笔记｜Mochi 使用心得」，标签移除按钮「移除引用：Mochi 使用心得」出现且输入框清空；切首页再回日常标签仍在；切到「桌宠对话」无该标签，添加「笔记｜周会纪要 · 12 月 19 日」后切回「整理今天的记录」仅保留 Mochi 引用，再切「桌宠对话」仅保留周会引用；点「移除引用：周会纪要 · 12 月 19 日」后切换会话再回标签未恢复。附件列表共用同一同步/恢复路径，未单独 UI 实测。
 - **搜索状态下删除当前会话不误建会话**：日常页与工作页 `EnsureValidSelection` 在删除当前会话后先清空会话搜索框再刷新并选择。UIA 实测：日常数据（`data-deletesearch-test`）搜索「检查」（会话搜索也匹配消息内容，列表为「整理今天的记录 | 检查示例项目结构」），删除当前「整理今天的记录」后搜索框清空、列表为「桌宠对话 | 检查示例项目结构」且标题为「桌宠对话」，数据库剩 2 个会话；工作页数据（`data-workdeletesearch-test`，工作区含「检查示例项目结构」与「评审准备」）搜索「检查」仅剩当前项，删除后搜索框清空、列表与标题为「评审准备」，数据库 3 个会话且无新增「新对话」。
+- **切换工作区清空文件筛选**：`FilePanel.SetWorkspace` 在切换工作区时清空 `FilterBox` 再加载目录树。UIA 实测（`data-filefilterswitch-test`，从空目录 Beta 工作区切到 `ws-demo`）：Beta 中筛选「foo」显示根节点与「（无匹配文件）」（2 个 TreeItem）；切换「Mochi 示例项目」后筛选框清空、无匹配占位消失，TreeItem 为 `ws-demo | docs | src | .gitignore` 等 5 项。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

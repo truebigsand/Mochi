@@ -27,6 +27,11 @@ public sealed partial class FilePanel : UserControl
     {
         _root = string.IsNullOrWhiteSpace(root) ? null : root;
         SetRootText(_root ?? "未选择工作区", _root ?? "未选择工作区");
+        if (FilterBox.Text.Length > 0)
+        {
+            FilterBox.Text = "";
+        }
+
         Reload();
     }
 
