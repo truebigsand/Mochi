@@ -13,7 +13,6 @@ public sealed class MochiDb
         {
             DataSource = path,
             Mode = SqliteOpenMode.ReadWriteCreate,
-            ForeignKeys = true,
         }.ToString();
     }
 
@@ -38,14 +37,26 @@ public sealed class MochiDb
         using var connection = Open();
         using (var pragma = connection.CreateCommand())
         {
-            pragma.CommandText = "PRAGMA journal_mode=WAL;";
+            pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;";
             pragma.ExecuteNonQuery();
         }
 
         using var command = connection.CreateCommand();
         command.CommandText = Schema;
         command.ExecuteNonQuery();
+
+        using var versionCommand = connection.CreateCommand();
+        versionCommand.CommandText = "PRAGMA user_version;";
+        var version = Convert.ToInt32(versionCommand.ExecuteScalar());
+        if (version < CurrentSchemaVersion)
+        {
+            using var setVersion = connection.CreateCommand();
+            setVersion.CommandText = $"PRAGMA user_version = {CurrentSchemaVersion};";
+            setVersion.ExecuteNonQuery();
+        }
     }
+
+    private const int CurrentSchemaVersion = 1;
 
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS workspaces (

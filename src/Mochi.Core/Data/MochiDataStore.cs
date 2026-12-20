@@ -5,11 +5,13 @@ namespace Mochi.Core.Data;
 
 public sealed class MochiDataStore(MochiDb db)
 {
+    public const int DefaultSearchLimit = 200;
+
     public event Action<string>? Changed;
 
     public FragmentRecord AddFragment(FragmentSource source, string text, string? fileRef = null, string? tags = null)
     {
-        var now = SessionStore.NowMs();
+        var now = SqliteUtil.NowMs();
         var record = new FragmentRecord(Guid.NewGuid().ToString("N"), source, text, fileRef, tags, now, now);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
@@ -37,8 +39,9 @@ public sealed class MochiDataStore(MochiDb db)
 
     public List<FragmentRecord> ListFragmentsByLocalDay(DateTime localDay, int limit = 200)
     {
-        var start = new DateTimeOffset(localDay.Date);
-        var end = start.AddDays(1);
+        var dayStart = DateTime.SpecifyKind(localDay.Date, DateTimeKind.Local);
+        var start = new DateTimeOffset(dayStart);
+        var end = new DateTimeOffset(DateTime.SpecifyKind(dayStart.AddDays(1), DateTimeKind.Local));
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Id, Source, Text, FileRef, Tags, CreatedAt, UpdatedAt FROM fragments WHERE CreatedAt >= $start AND CreatedAt < $end ORDER BY CreatedAt DESC LIMIT $limit";
@@ -59,13 +62,14 @@ public sealed class MochiDataStore(MochiDb db)
         return reader.Read() ? MapFragment(reader) : null;
     }
 
-    public List<FragmentRecord> SearchFragments(string query)
+    public List<FragmentRecord> SearchFragments(string query, int limit = DefaultSearchLimit)
     {
-        var pattern = LikePattern(query);
+        var pattern = SqliteUtil.LikePattern(query);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Source, Text, FileRef, Tags, CreatedAt, UpdatedAt FROM fragments WHERE Text LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY CreatedAt DESC LIMIT 50";
+        command.CommandText = "SELECT Id, Source, Text, FileRef, Tags, CreatedAt, UpdatedAt FROM fragments WHERE Text LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY CreatedAt DESC LIMIT $limit";
         command.Parameters.AddWithValue("$q", pattern);
+        command.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 1000));
         using var reader = command.ExecuteReader();
         return ReadFragments(reader);
     }
@@ -78,7 +82,7 @@ public sealed class MochiDataStore(MochiDb db)
         command.Parameters.AddWithValue("$text", fragment.Text);
         command.Parameters.AddWithValue("$file", (object?)fragment.FileRef ?? DBNull.Value);
         command.Parameters.AddWithValue("$tags", (object?)fragment.Tags ?? DBNull.Value);
-        command.Parameters.AddWithValue("$updated", SessionStore.NowMs());
+        command.Parameters.AddWithValue("$updated", SqliteUtil.NowMs());
         command.Parameters.AddWithValue("$id", fragment.Id);
         command.ExecuteNonQuery();
         Notify("fragments");
@@ -97,7 +101,7 @@ public sealed class MochiDataStore(MochiDb db)
 
     public NoteRecord AddNote(string title, string contentMd, string? tags = null, string? sourceSessionId = null)
     {
-        var now = SessionStore.NowMs();
+        var now = SqliteUtil.NowMs();
         var record = new NoteRecord(Guid.NewGuid().ToString("N"), title, contentMd, tags, sourceSessionId, now, now);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
@@ -133,13 +137,14 @@ public sealed class MochiDataStore(MochiDb db)
         return reader.Read() ? MapNote(reader) : null;
     }
 
-    public List<NoteRecord> SearchNotes(string query)
+    public List<NoteRecord> SearchNotes(string query, int limit = DefaultSearchLimit)
     {
-        var pattern = LikePattern(query);
+        var pattern = SqliteUtil.LikePattern(query);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Title, ContentMd, Tags, SourceSessionId, CreatedAt, UpdatedAt FROM notes WHERE Title LIKE $q ESCAPE '\\' OR ContentMd LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY UpdatedAt DESC LIMIT 50";
+        command.CommandText = "SELECT Id, Title, ContentMd, Tags, SourceSessionId, CreatedAt, UpdatedAt FROM notes WHERE Title LIKE $q ESCAPE '\\' OR ContentMd LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY UpdatedAt DESC LIMIT $limit";
         command.Parameters.AddWithValue("$q", pattern);
+        command.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 1000));
         using var reader = command.ExecuteReader();
         return ReadNotes(reader);
     }
@@ -152,7 +157,7 @@ public sealed class MochiDataStore(MochiDb db)
         command.Parameters.AddWithValue("$title", note.Title);
         command.Parameters.AddWithValue("$content", note.ContentMd);
         command.Parameters.AddWithValue("$tags", (object?)note.Tags ?? DBNull.Value);
-        command.Parameters.AddWithValue("$updated", SessionStore.NowMs());
+        command.Parameters.AddWithValue("$updated", SqliteUtil.NowMs());
         command.Parameters.AddWithValue("$id", note.Id);
         command.ExecuteNonQuery();
         Notify("notes");
@@ -171,7 +176,7 @@ public sealed class MochiDataStore(MochiDb db)
 
     public TodoRecord AddTodo(string title, string? notes = null, string? tags = null, string? sourceSessionId = null, long? dueDate = null)
     {
-        var now = SessionStore.NowMs();
+        var now = SqliteUtil.NowMs();
         var record = new TodoRecord(Guid.NewGuid().ToString("N"), title, notes, TodoStatuses.Open, dueDate, tags, sourceSessionId, now, null);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
@@ -213,13 +218,14 @@ public sealed class MochiDataStore(MochiDb db)
         return reader.Read() ? MapTodo(reader) : null;
     }
 
-    public List<TodoRecord> SearchTodos(string query)
+    public List<TodoRecord> SearchTodos(string query, int limit = DefaultSearchLimit)
     {
-        var pattern = LikePattern(query);
+        var pattern = SqliteUtil.LikePattern(query);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Title, Notes, Status, DueDate, Tags, SourceSessionId, CreatedAt, CompletedAt FROM todos WHERE Title LIKE $q ESCAPE '\\' OR Notes LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY CreatedAt DESC LIMIT 50";
+        command.CommandText = "SELECT Id, Title, Notes, Status, DueDate, Tags, SourceSessionId, CreatedAt, CompletedAt FROM todos WHERE Title LIKE $q ESCAPE '\\' OR Notes LIKE $q ESCAPE '\\' OR Tags LIKE $q ESCAPE '\\' ORDER BY CreatedAt DESC LIMIT $limit";
         command.Parameters.AddWithValue("$q", pattern);
+        command.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 1000));
         using var reader = command.ExecuteReader();
         return ReadTodos(reader);
     }
@@ -248,7 +254,8 @@ public sealed class MochiDataStore(MochiDb db)
             return;
         }
 
-        UpdateTodo(todo with { Status = status, CompletedAt = status == TodoStatuses.Done ? SessionStore.NowMs() : null });
+        var normalized = status == TodoStatuses.Done ? TodoStatuses.Done : TodoStatuses.Open;
+        UpdateTodo(todo with { Status = normalized, CompletedAt = normalized == TodoStatuses.Done ? SqliteUtil.NowMs() : null });
     }
 
     public bool DeleteTodo(string id)
@@ -273,6 +280,12 @@ public sealed class MochiDataStore(MochiDb db)
         return DateTime.TryParseExact(day.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
     }
 
+    public static long EndOfLocalDayMs(DateTime localDay)
+    {
+        var nextDayStart = DateTime.SpecifyKind(localDay.Date.AddDays(1), DateTimeKind.Local);
+        return new DateTimeOffset(nextDayStart).ToUnixTimeMilliseconds() - 1;
+    }
+
     private bool Execute(string sql, string id)
     {
         using var connection = db.Open();
@@ -282,10 +295,26 @@ public sealed class MochiDataStore(MochiDb db)
         return command.ExecuteNonQuery() > 0;
     }
 
-    private void Notify(string kind) => Changed?.Invoke(kind);
+    private void Notify(string kind)
+    {
+        var handlers = Changed;
+        if (handlers is null)
+        {
+            return;
+        }
 
-    private static string LikePattern(string query)
-        => "%" + query.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        foreach (var handler in handlers.GetInvocationList().Cast<Action<string>>())
+        {
+            try
+            {
+                handler(kind);
+            }
+            catch
+            {
+                // 隔离单个订阅者异常，避免中断写入调用方或其他视图刷新。
+            }
+        }
+    }
 
     private static List<FragmentRecord> ReadFragments(SqliteDataReader reader)
     {
@@ -300,7 +329,7 @@ public sealed class MochiDataStore(MochiDb db)
 
     private static FragmentRecord MapFragment(SqliteDataReader reader) => new(
         reader.GetString(0),
-        Enum.Parse<FragmentSource>(reader.GetString(1)),
+        SqliteUtil.ParseEnum(reader.GetString(1), FragmentSource.Manual),
         reader.GetString(2),
         reader.IsDBNull(3) ? null : reader.GetString(3),
         reader.IsDBNull(4) ? null : reader.GetString(4),

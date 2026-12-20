@@ -6,7 +6,7 @@ public sealed class WorkspaceStore(MochiDb db)
 {
     public WorkspaceRecord Add(string name, string rootPath)
     {
-        var record = new WorkspaceRecord(Guid.NewGuid().ToString("N"), name.Trim(), Path.GetFullPath(rootPath), SessionStore.NowMs());
+        var record = new WorkspaceRecord(Guid.NewGuid().ToString("N"), name.Trim(), Path.GetFullPath(rootPath), SqliteUtil.NowMs());
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "INSERT INTO workspaces (Id, Name, RootPath, CreatedAt) VALUES ($id, $name, $root, $created)";
@@ -57,9 +57,23 @@ public sealed class WorkspaceStore(MochiDb db)
     public void Delete(string id)
     {
         using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM workspaces WHERE Id = $id";
-        command.Parameters.AddWithValue("$id", id);
-        command.ExecuteNonQuery();
+        using var transaction = connection.BeginTransaction();
+        using (var clear = connection.CreateCommand())
+        {
+            clear.Transaction = transaction;
+            clear.CommandText = "UPDATE sessions SET WorkspaceId = NULL WHERE WorkspaceId = $id";
+            clear.Parameters.AddWithValue("$id", id);
+            clear.ExecuteNonQuery();
+        }
+
+        using (var delete = connection.CreateCommand())
+        {
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM workspaces WHERE Id = $id";
+            delete.Parameters.AddWithValue("$id", id);
+            delete.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 }

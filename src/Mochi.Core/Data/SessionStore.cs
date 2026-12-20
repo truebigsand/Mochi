@@ -5,7 +5,7 @@ namespace Mochi.Core.Data;
 
 public sealed class SessionStore(MochiDb db)
 {
-    public static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    public static long NowMs() => SqliteUtil.NowMs();
 
     public SessionRecord CreateSession(string title, SessionOrigin origin, string? workspaceId = null)
     {
@@ -58,6 +58,14 @@ public sealed class SessionStore(MochiDb db)
         return list;
     }
 
+    public int CountAllMessages()
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM messages";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
     public void UpdateSession(SessionRecord session)
     {
         using var connection = db.Open();
@@ -73,7 +81,7 @@ public sealed class SessionStore(MochiDb db)
         command.ExecuteNonQuery();
     }
 
-    public void DeleteSession(string sessionId)
+    public void DeleteSession(string sessionId, string? dataRoot = null)
     {
         using var connection = db.Open();
         using var transaction = connection.BeginTransaction();
@@ -93,6 +101,11 @@ public sealed class SessionStore(MochiDb db)
         }
 
         transaction.Commit();
+
+        if (!string.IsNullOrWhiteSpace(dataRoot))
+        {
+            new AttachmentStore(dataRoot).DeleteSessionDirectory(sessionId);
+        }
     }
 
     public string? GetSnapshot(string sessionId)
@@ -122,6 +135,82 @@ public sealed class SessionStore(MochiDb db)
         command.CommandText = "UPDATE sessions SET CurrentSnapshotJson = (SELECT SnapshotJson FROM turns t WHERE t.SessionId = $id ORDER BY t.UserMessageSeq DESC LIMIT 1) WHERE Id = $id";
         command.Parameters.AddWithValue("$id", sessionId);
         command.ExecuteNonQuery();
+    }
+
+    public void CompleteTurn(MessageRecord assistant, int userMessageSeq, string? snapshotJson)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        UpdateMessageCore(connection, transaction, assistant);
+        if (snapshotJson is not null)
+        {
+            using var saveTurn = connection.CreateCommand();
+            saveTurn.Transaction = transaction;
+            saveTurn.CommandText = "INSERT INTO turns (Id, SessionId, UserMessageSeq, CompletedAt, SnapshotJson) VALUES ($id, $session, $seq, $completed, $snapshot) ON CONFLICT(SessionId, UserMessageSeq) DO UPDATE SET CompletedAt = excluded.CompletedAt, SnapshotJson = excluded.SnapshotJson";
+            saveTurn.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("N"));
+            saveTurn.Parameters.AddWithValue("$session", assistant.SessionId);
+            saveTurn.Parameters.AddWithValue("$seq", userMessageSeq);
+            saveTurn.Parameters.AddWithValue("$completed", NowMs());
+            saveTurn.Parameters.AddWithValue("$snapshot", snapshotJson);
+            saveTurn.ExecuteNonQuery();
+
+            using var saveSnapshot = connection.CreateCommand();
+            saveSnapshot.Transaction = transaction;
+            saveSnapshot.CommandText = "UPDATE sessions SET CurrentSnapshotJson = $json WHERE Id = $id";
+            saveSnapshot.Parameters.AddWithValue("$json", snapshotJson);
+            saveSnapshot.Parameters.AddWithValue("$id", assistant.SessionId);
+            saveSnapshot.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void PauseTurnForApproval(MessageRecord assistant, string requestId, string toolName, string argsJson, string requestJson, AgentMode mode, string snapshotJson)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        UpdateMessageCore(connection, transaction, assistant);
+        ApprovalStore.AddPending(connection, transaction, assistant.SessionId, assistant.Id, requestId, toolName, argsJson, requestJson, mode);
+        using var saveSnapshot = connection.CreateCommand();
+        saveSnapshot.Transaction = transaction;
+        saveSnapshot.CommandText = "UPDATE sessions SET CurrentSnapshotJson = $json WHERE Id = $id";
+        saveSnapshot.Parameters.AddWithValue("$json", snapshotJson);
+        saveSnapshot.Parameters.AddWithValue("$id", assistant.SessionId);
+        saveSnapshot.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    public void TruncateFromSeq(string sessionId, int minSeq)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        using (var delMessages = connection.CreateCommand())
+        {
+            delMessages.Transaction = transaction;
+            delMessages.CommandText = "DELETE FROM messages WHERE SessionId = $id AND Seq >= $seq";
+            delMessages.Parameters.AddWithValue("$id", sessionId);
+            delMessages.Parameters.AddWithValue("$seq", minSeq);
+            delMessages.ExecuteNonQuery();
+        }
+
+        using (var delTurns = connection.CreateCommand())
+        {
+            delTurns.Transaction = transaction;
+            delTurns.CommandText = "DELETE FROM turns WHERE SessionId = $id AND UserMessageSeq >= $seq";
+            delTurns.Parameters.AddWithValue("$id", sessionId);
+            delTurns.Parameters.AddWithValue("$seq", minSeq);
+            delTurns.ExecuteNonQuery();
+        }
+
+        using (var restore = connection.CreateCommand())
+        {
+            restore.Transaction = transaction;
+            restore.CommandText = "UPDATE sessions SET CurrentSnapshotJson = (SELECT SnapshotJson FROM turns t WHERE t.SessionId = $id ORDER BY t.UserMessageSeq DESC LIMIT 1) WHERE Id = $id";
+            restore.Parameters.AddWithValue("$id", sessionId);
+            restore.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 
     public void DeleteMessagesFromSeq(string sessionId, int minSeq)
@@ -199,14 +288,7 @@ public sealed class SessionStore(MochiDb db)
     public void UpdateMessage(MessageRecord message)
     {
         using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE messages SET BlocksJson = $blocks, Status = $status, ModelProfileId = $profile, MetaJson = $meta WHERE Id = $id";
-        command.Parameters.AddWithValue("$blocks", JsonSerializer.Serialize(message.Blocks, JsonDefaults.Options));
-        command.Parameters.AddWithValue("$status", message.Status.ToString());
-        command.Parameters.AddWithValue("$profile", (object?)message.ModelProfileId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$meta", (object?)message.MetaJson ?? DBNull.Value);
-        command.Parameters.AddWithValue("$id", message.Id);
-        command.ExecuteNonQuery();
+        UpdateMessageCore(connection, null, message);
     }
 
     public MessageRecord? GetPendingAssistantMessage(string sessionId)
@@ -222,9 +304,31 @@ public sealed class SessionStore(MochiDb db)
     public void RecoverStreamingMessages()
     {
         using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE messages SET Status = 'Interrupted' WHERE Status = 'Streaming'";
-        command.ExecuteNonQuery();
+        using var transaction = connection.BeginTransaction();
+        var affected = new List<MessageRecord>();
+        using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = "SELECT Id, SessionId, Seq, Role, BlocksJson, Status, CreatedAt, ModelProfileId, MetaJson FROM messages WHERE Status = 'Streaming'";
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+            {
+                affected.Add(MapMessage(reader));
+            }
+        }
+
+        foreach (var message in affected)
+        {
+            message.Status = MessageStatus.Interrupted;
+            foreach (var block in message.Blocks.Where(b => b.Kind == BlockKind.Card && b.Decision == "pending"))
+            {
+                block.Decision = "expired";
+            }
+
+            UpdateMessageCore(connection, transaction, message);
+        }
+
+        transaction.Commit();
     }
 
     public TurnRecord? GetLatestTurn(string sessionId)
@@ -276,7 +380,7 @@ public sealed class SessionStore(MochiDb db)
             return ListSessions();
         }
 
-        var pattern = "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        var pattern = SqliteUtil.LikePattern(term);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Id, Title, Origin, WorkspaceId, CreatedAt, UpdatedAt, LastModelProfileId, Pinned FROM sessions WHERE Title LIKE $q ESCAPE '\\' OR EXISTS (SELECT 1 FROM messages m WHERE m.SessionId = sessions.Id AND m.BlocksJson LIKE $q ESCAPE '\\') ORDER BY Pinned DESC, UpdatedAt DESC";
@@ -291,11 +395,24 @@ public sealed class SessionStore(MochiDb db)
         return list;
     }
 
+    private static void UpdateMessageCore(SqliteConnection connection, SqliteTransaction? transaction, MessageRecord message)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE messages SET BlocksJson = $blocks, Status = $status, ModelProfileId = $profile, MetaJson = $meta WHERE Id = $id";
+        command.Parameters.AddWithValue("$blocks", JsonSerializer.Serialize(message.Blocks, JsonDefaults.Options));
+        command.Parameters.AddWithValue("$status", message.Status.ToString());
+        command.Parameters.AddWithValue("$profile", (object?)message.ModelProfileId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$meta", (object?)message.MetaJson ?? DBNull.Value);
+        command.Parameters.AddWithValue("$id", message.Id);
+        command.ExecuteNonQuery();
+    }
+
     private static SessionRecord MapSession(SqliteDataReader reader) => new()
     {
         Id = reader.GetString(0),
         Title = reader.GetString(1),
-        Origin = Enum.Parse<SessionOrigin>(reader.GetString(2)),
+        Origin = SqliteUtil.ParseEnum(reader.GetString(2), SessionOrigin.Daily),
         WorkspaceId = reader.IsDBNull(3) ? null : reader.GetString(3),
         CreatedAt = reader.GetInt64(4),
         UpdatedAt = reader.GetInt64(5),
@@ -303,16 +420,29 @@ public sealed class SessionStore(MochiDb db)
         Pinned = reader.GetInt64(7) != 0,
     };
 
-    private static MessageRecord MapMessage(SqliteDataReader reader) => new()
+    private static MessageRecord MapMessage(SqliteDataReader reader)
     {
-        Id = reader.GetString(0),
-        SessionId = reader.GetString(1),
-        Seq = reader.GetInt32(2),
-        Role = Enum.Parse<MessageRole>(reader.GetString(3)),
-        Blocks = JsonSerializer.Deserialize<List<MessageBlock>>(reader.GetString(4), JsonDefaults.Options) ?? [],
-        Status = Enum.Parse<MessageStatus>(reader.GetString(5)),
-        CreatedAt = reader.GetInt64(6),
-        ModelProfileId = reader.IsDBNull(7) ? null : reader.GetString(7),
-        MetaJson = reader.IsDBNull(8) ? null : reader.GetString(8),
-    };
+        List<MessageBlock> blocks;
+        try
+        {
+            blocks = JsonSerializer.Deserialize<List<MessageBlock>>(reader.GetString(4), JsonDefaults.Options) ?? [];
+        }
+        catch (JsonException)
+        {
+            blocks = [new MessageBlock { Kind = BlockKind.Error, Text = "消息内容解析失败（数据可能已损坏）。" }];
+        }
+
+        return new MessageRecord
+        {
+            Id = reader.GetString(0),
+            SessionId = reader.GetString(1),
+            Seq = reader.GetInt32(2),
+            Role = SqliteUtil.ParseEnum(reader.GetString(3), MessageRole.Assistant),
+            Blocks = blocks,
+            Status = SqliteUtil.ParseEnum(reader.GetString(5), MessageStatus.Interrupted),
+            CreatedAt = reader.GetInt64(6),
+            ModelProfileId = reader.IsDBNull(7) ? null : reader.GetString(7),
+            MetaJson = reader.IsDBNull(8) ? null : reader.GetString(8),
+        };
+    }
 }

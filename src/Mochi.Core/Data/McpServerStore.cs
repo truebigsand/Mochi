@@ -14,7 +14,8 @@ public sealed record McpConnectionConfig(
     IReadOnlyDictionary<string, string> Headers,
     IReadOnlyDictionary<string, string> Env,
     bool Enabled,
-    IReadOnlyList<string> AutoAllowTools);
+    IReadOnlyList<string> AutoAllowTools,
+    IReadOnlyList<string>? Warnings = null);
 
 public sealed record McpImportEntry(
     string Name,
@@ -56,49 +57,55 @@ public sealed class McpServerStore(MochiDb db)
 
     public McpServerRecord Add(string name, string transport, string? command, IEnumerable<string>? args, string? url, IReadOnlyDictionary<string, string>? headers, IReadOnlyDictionary<string, string>? env, bool enabled, IEnumerable<string>? autoAllowTools)
     {
-        Validate(name, transport, command, url);
-        var now = SessionStore.NowMs();
+        var normalizedTransport = Validate(name, transport, command, url);
+        var trimmedName = name.Trim();
+        using var connection = db.Open();
+        EnsureUniqueName(connection, trimmedName, null);
+        var now = SqliteUtil.NowMs();
         var record = new McpServerRecord(
             Guid.NewGuid().ToString("N"),
-            name.Trim(),
-            NormalizeTransport(transport),
-            string.IsNullOrWhiteSpace(command) ? null : command.Trim(),
-            SerializeList(args),
-            string.IsNullOrWhiteSpace(url) ? null : url.Trim(),
-            ProtectDictionary(headers),
-            ProtectDictionary(env),
+            trimmedName,
+            normalizedTransport,
+            normalizedTransport == "stdio" ? NormalizeOptional(command) : null,
+            normalizedTransport == "stdio" ? SerializeList(args) : "[]",
+            normalizedTransport == "http" ? NormalizeOptional(url) : null,
+            normalizedTransport == "http" ? ProtectDictionary(headers) : null,
+            normalizedTransport == "stdio" ? ProtectDictionary(env) : null,
             enabled,
             SerializeList(autoAllowTools),
             now);
-        using var connection = db.Open();
-        using var command2 = connection.CreateCommand();
-        command2.CommandText = "INSERT INTO mcp_servers (Id, Name, Transport, Command, ArgsJson, Url, HeadersProtectedJson, EnvProtectedJson, Enabled, AutoAllowToolsJson, CreatedAt) VALUES ($id, $name, $transport, $command, $args, $url, $headers, $env, $enabled, $auto, $created)";
-        Bind(command2, record);
-        command2.ExecuteNonQuery();
+        using var insert = connection.CreateCommand();
+        insert.CommandText = "INSERT INTO mcp_servers (Id, Name, Transport, Command, ArgsJson, Url, HeadersProtectedJson, EnvProtectedJson, Enabled, AutoAllowToolsJson, CreatedAt) VALUES ($id, $name, $transport, $command, $args, $url, $headers, $env, $enabled, $auto, $created)";
+        Bind(insert, record);
+        insert.ExecuteNonQuery();
         return record;
     }
 
     public void Update(string id, string name, string transport, string? command, IEnumerable<string>? args, string? url, IReadOnlyDictionary<string, string>? headers, IReadOnlyDictionary<string, string>? env, bool enabled, IEnumerable<string>? autoAllowTools)
     {
-        Validate(name, transport, command, url);
-        var existing = Get(id) ?? throw new InvalidOperationException("MCP 服务不存在");
+        var normalizedTransport = Validate(name, transport, command, url);
+        var trimmedName = name.Trim();
+        using var connection = db.Open();
+        EnsureUniqueName(connection, trimmedName, id);
         var record = new McpServerRecord(
             id,
-            name.Trim(),
-            NormalizeTransport(transport),
-            string.IsNullOrWhiteSpace(command) ? null : command.Trim(),
-            SerializeList(args),
-            string.IsNullOrWhiteSpace(url) ? null : url.Trim(),
-            ProtectDictionary(headers),
-            ProtectDictionary(env),
+            trimmedName,
+            normalizedTransport,
+            normalizedTransport == "stdio" ? NormalizeOptional(command) : null,
+            normalizedTransport == "stdio" ? SerializeList(args) : "[]",
+            normalizedTransport == "http" ? NormalizeOptional(url) : null,
+            normalizedTransport == "http" ? ProtectDictionary(headers) : null,
+            normalizedTransport == "stdio" ? ProtectDictionary(env) : null,
             enabled,
             SerializeList(autoAllowTools),
-            existing.CreatedAt);
-        using var connection = db.Open();
-        using var command2 = connection.CreateCommand();
-        command2.CommandText = "UPDATE mcp_servers SET Name = $name, Transport = $transport, Command = $command, ArgsJson = $args, Url = $url, HeadersProtectedJson = $headers, EnvProtectedJson = $env, Enabled = $enabled, AutoAllowToolsJson = $auto WHERE Id = $id";
-        Bind(command2, record);
-        command2.ExecuteNonQuery();
+            0);
+        using var update = connection.CreateCommand();
+        update.CommandText = "UPDATE mcp_servers SET Name = $name, Transport = $transport, Command = $command, ArgsJson = $args, Url = $url, HeadersProtectedJson = $headers, EnvProtectedJson = $env, Enabled = $enabled, AutoAllowToolsJson = $auto WHERE Id = $id";
+        Bind(update, record);
+        if (update.ExecuteNonQuery() == 0)
+        {
+            throw new InvalidOperationException("MCP 服务不存在。");
+        }
     }
 
     public void Delete(string id)
@@ -110,20 +117,50 @@ public sealed class McpServerStore(MochiDb db)
         command.ExecuteNonQuery();
     }
 
-    public McpConnectionConfig Resolve(McpServerRecord record) => new(
-        record.Id,
-        record.Name,
-        record.Transport,
-        record.Command,
-        DecodeList(record.ArgsJson),
-        record.Url,
-        DecodeDictionary(record.HeadersProtectedJson),
-        DecodeDictionary(record.EnvProtectedJson),
-        record.Enabled,
-        DecodeList(record.AutoAllowToolsJson));
+    public McpConnectionConfig Resolve(McpServerRecord record)
+    {
+        var warnings = new List<string>();
+        var headers = DecodeDictionary(record.HeadersProtectedJson, "请求头", warnings);
+        var env = DecodeDictionary(record.EnvProtectedJson, "环境变量", warnings);
+        return new McpConnectionConfig(
+            record.Id,
+            record.Name,
+            record.Transport,
+            record.Command,
+            DecodeList(record.ArgsJson),
+            record.Url,
+            headers,
+            env,
+            record.Enabled,
+            DecodeList(record.AutoAllowToolsJson),
+            warnings);
+    }
 
     public static string SerializeList(IEnumerable<string>? values)
         => JsonSerializer.Serialize(values?.Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim()).ToList() ?? [], JsonDefaults.Options);
+
+    private static void EnsureUniqueName(SqliteConnection connection, string trimmedName, string? excludingId)
+    {
+        using var check = connection.CreateCommand();
+        if (excludingId is null)
+        {
+            check.CommandText = "SELECT 1 FROM mcp_servers WHERE Name = $name COLLATE NOCASE LIMIT 1";
+        }
+        else
+        {
+            check.CommandText = "SELECT 1 FROM mcp_servers WHERE Name = $name COLLATE NOCASE AND Id <> $id LIMIT 1";
+            check.Parameters.AddWithValue("$id", excludingId);
+        }
+
+        check.Parameters.AddWithValue("$name", trimmedName);
+        if (check.ExecuteScalar() is not null)
+        {
+            throw new InvalidOperationException($"已存在同名的 MCP 服务：{trimmedName}");
+        }
+    }
+
+    private static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string? ProtectDictionary(IReadOnlyDictionary<string, string>? values)
     {
@@ -152,48 +189,70 @@ public sealed class McpServerStore(MochiDb db)
         }
     }
 
-    private static Dictionary<string, string> DecodeDictionary(string? protectedJson)
+    private static Dictionary<string, string> DecodeDictionary(string? protectedJson, string fieldLabel, List<string> warnings)
     {
         if (string.IsNullOrWhiteSpace(protectedJson))
         {
             return new Dictionary<string, string>();
         }
 
+        if (!SecretProtector.TryUnprotect(protectedJson, out var json, out var error))
+        {
+            warnings.Add($"{fieldLabel}{error}");
+            return new Dictionary<string, string>();
+        }
+
         try
         {
-            var json = SecretProtector.Unprotect(protectedJson);
             return JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonDefaults.Options) ?? new Dictionary<string, string>();
         }
-        catch (Exception exception) when (exception is JsonException or FormatException or System.Security.Cryptography.CryptographicException)
+        catch (JsonException)
         {
+            warnings.Add($"{fieldLabel}格式损坏，请重新填写并保存。");
             return new Dictionary<string, string>();
         }
     }
 
-    private static void Validate(string name, string transport, string? command, string? url)
+    private static string Validate(string name, string transport, string? command, string? url)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("MCP 服务名称不能为空。");
         }
 
-        if (NormalizeTransport(transport) == "stdio" && string.IsNullOrWhiteSpace(command))
+        var normalized = NormalizeTransport(transport);
+        if (normalized == "stdio" && string.IsNullOrWhiteSpace(command))
         {
             throw new ArgumentException("stdio 类型需要填写命令。");
         }
 
-        if (NormalizeTransport(transport) == "http" && string.IsNullOrWhiteSpace(url))
+        if (normalized == "http")
         {
-            throw new ArgumentException("HTTP 类型需要填写 URL。");
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new ArgumentException("HTTP 类型需要填写 URL。");
+            }
+
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            {
+                throw new ArgumentException("MCP 服务 URL 必须是有效的 http 或 https 地址。");
+            }
         }
+
+        return normalized;
     }
 
     private static string NormalizeTransport(string transport)
     {
         var normalized = transport.Trim().ToLowerInvariant();
-        if (normalized is "stdio" or "http" or "streamablehttp")
+        if (normalized is "stdio")
         {
-            return normalized is "stdio" ? "stdio" : "http";
+            return "stdio";
+        }
+
+        if (normalized is "http" or "streamablehttp" or "streamable-http" or "streamable_http")
+        {
+            return "http";
         }
 
         throw new ArgumentException("MCP 传输方式只支持 stdio 或 http。");
@@ -226,104 +285,4 @@ public sealed class McpServerStore(MochiDb db)
         reader.GetInt64(8) != 0,
         reader.IsDBNull(9) ? null : reader.GetString(9),
         reader.GetInt64(10));
-}
-
-public static class McpJsonImporter
-{
-    public static List<McpImportEntry> Parse(string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        var entries = new List<McpImportEntry>();
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            throw new ArgumentException("MCP JSON 必须是对象。");
-        }
-
-        if (root.TryGetProperty("mcpServers", out var servers) && servers.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var property in servers.EnumerateObject())
-            {
-                if (property.Value.ValueKind == JsonValueKind.Object)
-                {
-                    entries.Add(ParseEntry(property.Name, property.Value));
-                }
-            }
-        }
-        else if (root.TryGetProperty("command", out _) || root.TryGetProperty("url", out _))
-        {
-            var name = root.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
-                ? nameElement.GetString() ?? "imported"
-                : "imported";
-            entries.Add(ParseEntry(name, root));
-        }
-        else
-        {
-            foreach (var property in root.EnumerateObject())
-            {
-                if (property.Value.ValueKind == JsonValueKind.Object)
-                {
-                    entries.Add(ParseEntry(property.Name, property.Value));
-                }
-            }
-        }
-
-        if (entries.Count == 0)
-        {
-            throw new ArgumentException("JSON 中没有找到 MCP 服务。");
-        }
-
-        return entries;
-    }
-
-    private static McpImportEntry ParseEntry(string name, JsonElement element)
-    {
-        var command = GetString(element, "command");
-        var url = GetString(element, "url");
-        var type = GetString(element, "type") ?? GetString(element, "transport");
-        var transport = !string.IsNullOrWhiteSpace(command) || type == "stdio" ? "stdio" : "http";
-        var args = new List<string>();
-        if (element.TryGetProperty("args", out var argsElement) && argsElement.ValueKind == JsonValueKind.Array)
-        {
-            args.AddRange(argsElement.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString() ?? ""));
-        }
-
-        var disabled = element.TryGetProperty("disabled", out var disabledElement) && disabledElement.ValueKind is JsonValueKind.True;
-        var autoAllow = new List<string>();
-        if (element.TryGetProperty("autoAllowTools", out var autoElement) && autoElement.ValueKind == JsonValueKind.Array)
-        {
-            autoAllow.AddRange(autoElement.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString() ?? ""));
-        }
-
-        return new McpImportEntry(
-            name,
-            transport,
-            command,
-            args,
-            url,
-            GetStringMap(element, "headers"),
-            GetStringMap(element, "env"),
-            !disabled,
-            autoAllow);
-    }
-
-    private static string? GetString(JsonElement element, string name)
-        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static Dictionary<string, string> GetStringMap(JsonElement element, string name)
-    {
-        var map = new Dictionary<string, string>();
-        if (element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var property in value.EnumerateObject())
-            {
-                if (property.Value.ValueKind == JsonValueKind.String)
-                {
-                    map[property.Name] = property.Value.GetString() ?? "";
-                }
-            }
-        }
-
-        return map;
-    }
 }

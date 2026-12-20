@@ -4,14 +4,14 @@ namespace Mochi.Core.Tools;
 
 internal static class ToolText
 {
-    public static string Truncate(string? text, int maxLength)
+    public static string Truncate(string? text, int maxLength, string suffix = "…（已截断）")
     {
         if (string.IsNullOrEmpty(text))
         {
             return "";
         }
 
-        return text.Length <= maxLength ? text : text[..maxLength] + "…（已截断）";
+        return text.Length <= maxLength ? text : text[..maxLength] + suffix;
     }
 
     public static string DescribeProcess(ProcessResult result, int maxChars = 12000, string? timeoutMessage = null)

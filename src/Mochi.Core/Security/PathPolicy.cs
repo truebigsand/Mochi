@@ -48,7 +48,7 @@ public sealed class PathPolicy
         raw = Environment.ExpandEnvironmentVariables(raw);
         var combined = Path.IsPathRooted(raw) ? raw : Path.Combine(WorkingRoot, raw);
         var full = Path.GetFullPath(combined);
-        return ResolveRealPath(full);
+        return ResolveRealPath(full, depth: 0);
     }
 
     public bool IsInsideAllowedRoots(string? path)
@@ -58,7 +58,7 @@ public sealed class PathPolicy
             var resolved = Resolve(path);
             return AllowedRoots.Any(root => IsWithin(resolved, root));
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException or IOException)
         {
             return false;
         }
@@ -136,14 +136,37 @@ public sealed class PathPolicy
     public static string Normalize(string path)
     {
         var full = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim()));
-        return ResolveRealPath(full);
+        return ResolveRealPath(full, depth: 0);
     }
 
-    private static string ResolveRealPath(string fullPath)
+    private static string ResolveRealPath(string fullPath, int depth)
     {
+        if (depth > 32)
+        {
+            throw new IOException("路径符号链接嵌套过深。");
+        }
+
+        // 先检测当前节点本身是否为符号链接/挂载点（包含目标不存在的断链）
+        if (TryResolveLinkEntry(fullPath, out var linkTarget))
+        {
+            if (linkTarget is null)
+            {
+                throw new UnauthorizedAccessException("无法解析符号链接目标。");
+            }
+
+            return ResolveRealPath(Path.GetFullPath(linkTarget), depth + 1);
+        }
+
         if (File.Exists(fullPath) || Directory.Exists(fullPath))
         {
-            return TryGetFinalPath(fullPath) ?? fullPath;
+            var finalPath = TryGetFinalPath(fullPath);
+            if (finalPath is not null)
+            {
+                return finalPath;
+            }
+
+            // 存在但无法通过句柄解析最终路径时按不安全处理（fail-closed）
+            throw new UnauthorizedAccessException("无法解析路径的真实位置。");
         }
 
         var parent = Path.GetDirectoryName(fullPath);
@@ -152,9 +175,58 @@ public sealed class PathPolicy
             return fullPath;
         }
 
-        var resolvedParent = ResolveRealPath(parent);
+        var resolvedParent = ResolveRealPath(parent, depth + 1);
         var name = Path.GetFileName(fullPath);
         return string.IsNullOrEmpty(name) ? resolvedParent : Path.Combine(resolvedParent, name);
+    }
+
+    private static bool TryResolveLinkEntry(string fullPath, out string? targetPath)
+    {
+        targetPath = null;
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(fullPath);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or PathTooLongException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+
+        if ((attributes & FileAttributes.ReparsePoint) == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            FileSystemInfo info = (attributes & FileAttributes.Directory) != 0
+                ? new DirectoryInfo(fullPath)
+                : new FileInfo(fullPath);
+            var resolved = info.ResolveLinkTarget(returnFinalTarget: true);
+            if (resolved is not null)
+            {
+                targetPath = resolved.FullName;
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.LinkTarget))
+            {
+                var parent = Path.GetDirectoryName(fullPath) ?? fullPath;
+                targetPath = Path.IsPathRooted(info.LinkTarget)
+                    ? Path.GetFullPath(info.LinkTarget)
+                    : Path.GetFullPath(Path.Combine(parent, info.LinkTarget));
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // 属于 reparse point 但无法读取目标：返回 true + targetPath=null 触发 fail-closed
+            return true;
+        }
+
+        // 其他无法解析目标的 reparse point（如未知标签）：同样 fail-closed
+        return true;
     }
 
     private static string? TryGetFinalPath(string path)
@@ -167,6 +239,12 @@ public sealed class PathPolicy
 
         var buffer = new StringBuilder(1024);
         var length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
+        if (length >= buffer.Capacity)
+        {
+            buffer.EnsureCapacity((int)length + 1);
+            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
+        }
+
         if (length == 0 || length >= buffer.Capacity)
         {
             return null;

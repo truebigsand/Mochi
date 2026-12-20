@@ -7,7 +7,7 @@ public sealed class ProviderStore(MochiDb db)
 {
     public ProviderProfile Add(string name, ProviderKind kind, string baseUrl, string model, string apiKey, bool hostedSearch = false, string? extraJson = null)
     {
-        var now = SessionStore.NowMs();
+        var now = SqliteUtil.NowMs();
         var profile = new ProviderProfile
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -46,7 +46,7 @@ public sealed class ProviderStore(MochiDb db)
             profile.ApiKeyProtected = SecretProtector.Protect(apiKey);
         }
 
-        profile.UpdatedAt = SessionStore.NowMs();
+        profile.UpdatedAt = SqliteUtil.NowMs();
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "UPDATE provider_profiles SET Name = $name, Kind = $kind, BaseUrl = $base, ApiKeyProtected = $key, Model = $model, ExtraJson = $extra, HostedSearch = $hosted, UpdatedAt = $updated WHERE Id = $id";
@@ -65,10 +65,25 @@ public sealed class ProviderStore(MochiDb db)
     public void Delete(string id)
     {
         using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM provider_profiles WHERE Id = $id";
-        command.Parameters.AddWithValue("$id", id);
-        command.ExecuteNonQuery();
+        using var transaction = connection.BeginTransaction();
+        foreach (var sql in new[]
+                 {
+                     "UPDATE sessions SET LastModelProfileId = NULL WHERE LastModelProfileId = $id",
+                     "UPDATE agent_templates SET ModelProfileId = NULL WHERE ModelProfileId = $id",
+                     "DELETE FROM settings WHERE Key = $defaultKey AND ValueJson = $idJson",
+                     "DELETE FROM provider_profiles WHERE Id = $id",
+                 })
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$defaultKey", SettingKeys.DefaultModelProfileId);
+            command.Parameters.AddWithValue("$idJson", System.Text.Json.JsonSerializer.Serialize(id, JsonDefaults.Options));
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
     }
 
     public List<ProviderProfile> List()
@@ -98,19 +113,36 @@ public sealed class ProviderStore(MochiDb db)
 
     public string GetApiKey(string id)
     {
+        if (!TryGetApiKey(id, out var apiKey, out var error))
+        {
+            throw new InvalidOperationException(error);
+        }
+
+        return apiKey;
+    }
+
+    public bool TryGetApiKey(string id, out string apiKey, out string? error)
+    {
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT ApiKeyProtected FROM provider_profiles WHERE Id = $id";
         command.Parameters.AddWithValue("$id", id);
         var value = command.ExecuteScalar();
-        return value is string protectedKey ? SecretProtector.Unprotect(protectedKey) : "";
+        if (value is not string protectedKey)
+        {
+            apiKey = "";
+            error = null;
+            return true;
+        }
+
+        return SecretProtector.TryUnprotect(protectedKey, out apiKey, out error);
     }
 
     private static ProviderProfile Map(SqliteDataReader reader) => new()
     {
         Id = reader.GetString(0),
         Name = reader.GetString(1),
-        Kind = Enum.Parse<ProviderKind>(reader.GetString(2)),
+        Kind = SqliteUtil.ParseEnum(reader.GetString(2), ProviderKind.OpenAICompatible),
         BaseUrl = reader.GetString(3),
         ApiKeyProtected = reader.GetString(4),
         Model = reader.GetString(5),

@@ -44,7 +44,7 @@ public sealed class AgentTemplateStore(MochiDb db)
     public AgentTemplateRecord Add(string name, string description, string instructions, string toolCategories = "read", string? modelProfileId = null)
     {
         Validate(name, instructions, null);
-        var now = SessionStore.NowMs();
+        var now = SqliteUtil.NowMs();
         var record = new AgentTemplateRecord(Guid.NewGuid().ToString("N"), name.Trim(), description.Trim(), instructions.Trim(), string.IsNullOrWhiteSpace(toolCategories) ? "read" : toolCategories.Trim(), string.IsNullOrWhiteSpace(modelProfileId) ? null : modelProfileId, now, now);
         using var connection = db.Open();
         using var command = connection.CreateCommand();
@@ -72,7 +72,7 @@ public sealed class AgentTemplateStore(MochiDb db)
         command.Parameters.AddWithValue("$instructions", record.Instructions.Trim());
         command.Parameters.AddWithValue("$tools", string.IsNullOrWhiteSpace(record.ToolCategories) ? "read" : record.ToolCategories.Trim());
         command.Parameters.AddWithValue("$model", (object?)record.ModelProfileId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$updated", SessionStore.NowMs());
+        command.Parameters.AddWithValue("$updated", SqliteUtil.NowMs());
         command.Parameters.AddWithValue("$id", record.Id);
         command.ExecuteNonQuery();
     }
@@ -98,7 +98,20 @@ public sealed class AgentTemplateStore(MochiDb db)
             throw new ArgumentException("模板指令不能为空。");
         }
 
-        if (List().Any(item => item.Id != excludingId && string.Equals(item.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        if (excludingId is null)
+        {
+            command.CommandText = "SELECT 1 FROM agent_templates WHERE Name = $name COLLATE NOCASE LIMIT 1";
+        }
+        else
+        {
+            command.CommandText = "SELECT 1 FROM agent_templates WHERE Name = $name COLLATE NOCASE AND Id <> $id LIMIT 1";
+            command.Parameters.AddWithValue("$id", excludingId);
+        }
+
+        command.Parameters.AddWithValue("$name", name.Trim());
+        if (command.ExecuteScalar() is not null)
         {
             throw new InvalidOperationException("已存在同名的子代理模板。");
         }

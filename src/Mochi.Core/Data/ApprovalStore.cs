@@ -6,6 +6,12 @@ public sealed class ApprovalStore(MochiDb db)
 {
     public PendingApprovalRecord AddPending(string sessionId, string messageId, string requestId, string toolName, string argsJson, string requestJson, AgentMode mode)
     {
+        using var connection = db.Open();
+        return AddPending(connection, null, sessionId, messageId, requestId, toolName, argsJson, requestJson, mode);
+    }
+
+    internal static PendingApprovalRecord AddPending(SqliteConnection connection, SqliteTransaction? transaction, string sessionId, string messageId, string requestId, string toolName, string argsJson, string requestJson, AgentMode mode)
+    {
         var record = new PendingApprovalRecord
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -16,11 +22,11 @@ public sealed class ApprovalStore(MochiDb db)
             ArgsJson = argsJson,
             RequestJson = requestJson,
             Mode = mode,
-            CreatedAt = SessionStore.NowMs(),
+            CreatedAt = SqliteUtil.NowMs(),
         };
 
-        using var connection = db.Open();
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "INSERT INTO approvals (Id, SessionId, MessageId, RequestId, ToolName, ArgsJson, RequestJson, Mode, Decision, Scope, Reason, CreatedAt, DecidedAt) VALUES ($id, $session, $message, $request, $tool, $args, $json, $mode, NULL, NULL, NULL, $created, NULL)";
         command.Parameters.AddWithValue("$id", record.Id);
         command.Parameters.AddWithValue("$session", record.SessionId);
@@ -69,7 +75,7 @@ public sealed class ApprovalStore(MochiDb db)
         command.Parameters.AddWithValue("$decision", decision.ToString());
         command.Parameters.AddWithValue("$scope", scope.ToString());
         command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
-        command.Parameters.AddWithValue("$now", SessionStore.NowMs());
+        command.Parameters.AddWithValue("$now", SqliteUtil.NowMs());
         command.Parameters.AddWithValue("$request", requestId);
         command.ExecuteNonQuery();
     }
@@ -92,9 +98,9 @@ public sealed class ApprovalStore(MochiDb db)
         ToolName = reader.GetString(4),
         ArgsJson = reader.GetString(5),
         RequestJson = reader.GetString(6),
-        Mode = Enum.Parse<AgentMode>(reader.GetString(7)),
-        Decision = reader.IsDBNull(8) ? null : Enum.Parse<ApprovalDecision>(reader.GetString(8)),
-        Scope = reader.IsDBNull(9) ? null : Enum.Parse<ApprovalScope>(reader.GetString(9)),
+        Mode = SqliteUtil.ParseEnum(reader.GetString(7), AgentMode.Daily),
+        Decision = reader.IsDBNull(8) ? null : SqliteUtil.ParseEnum(reader.GetString(8), ApprovalDecision.Denied),
+        Scope = reader.IsDBNull(9) ? null : SqliteUtil.ParseEnum(reader.GetString(9), ApprovalScope.Once),
         Reason = reader.IsDBNull(10) ? null : reader.GetString(10),
         CreatedAt = reader.GetInt64(11),
         DecidedAt = reader.IsDBNull(12) ? null : reader.GetInt64(12),

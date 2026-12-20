@@ -9,7 +9,19 @@ public sealed class ClipboardService
 
     public string ReadText()
     {
-        if (!OpenClipboard(IntPtr.Zero))
+        var opened = false;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (OpenClipboard(IntPtr.Zero))
+            {
+                opened = true;
+                break;
+            }
+
+            Thread.Sleep(40);
+        }
+
+        if (!opened)
         {
             throw new InvalidOperationException("无法打开剪贴板");
         }
@@ -79,7 +91,11 @@ public sealed class ClipboardService
                     try
                     {
                         EmptyClipboard();
-                        SetClipboardData(CfUnicodeText, handle);
+                        if (SetClipboardData(CfUnicodeText, handle) == IntPtr.Zero)
+                        {
+                            throw new InvalidOperationException("写入剪贴板数据失败");
+                        }
+
                         moved = true;
                     }
                     finally

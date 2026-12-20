@@ -9,7 +9,9 @@ public sealed class ToolPolicyStore(MochiDb db)
         command.CommandText = "SELECT Policy FROM tool_policies WHERE ToolName = $name";
         command.Parameters.AddWithValue("$name", toolName);
         var value = command.ExecuteScalar();
-        return value is string policy ? Enum.Parse<ToolPolicyKind>(policy) : null;
+        return value is string policy && Enum.TryParse<ToolPolicyKind>(policy, ignoreCase: true, out var parsed)
+            ? parsed
+            : null;
     }
 
     public void SetOverride(string toolName, ToolPolicyKind? policy)
@@ -26,10 +28,18 @@ public sealed class ToolPolicyStore(MochiDb db)
             command.CommandText = "INSERT INTO tool_policies (ToolName, Policy, UpdatedAt) VALUES ($name, $policy, $updated) ON CONFLICT(ToolName) DO UPDATE SET Policy = excluded.Policy, UpdatedAt = excluded.UpdatedAt";
             command.Parameters.AddWithValue("$name", toolName);
             command.Parameters.AddWithValue("$policy", policy.Value.ToString());
-            command.Parameters.AddWithValue("$updated", SessionStore.NowMs());
+            command.Parameters.AddWithValue("$updated", SqliteUtil.NowMs());
         }
 
         command.ExecuteNonQuery();
+    }
+
+    public int ClearOverrides()
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM tool_policies";
+        return command.ExecuteNonQuery();
     }
 
     public Dictionary<string, ToolPolicyKind> ListOverrides()
@@ -41,7 +51,10 @@ public sealed class ToolPolicyStore(MochiDb db)
         var result = new Dictionary<string, ToolPolicyKind>();
         while (reader.Read())
         {
-            result[reader.GetString(0)] = Enum.Parse<ToolPolicyKind>(reader.GetString(1));
+            if (Enum.TryParse<ToolPolicyKind>(reader.GetString(1), ignoreCase: true, out var parsed))
+            {
+                result[reader.GetString(0)] = parsed;
+            }
         }
 
         return result;

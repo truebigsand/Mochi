@@ -4,6 +4,8 @@ namespace Mochi.Core.Data;
 
 public sealed class SettingsService(MochiDb db, string dataRoot)
 {
+    private readonly object _whitelistLock = new();
+
     public string DataRoot { get; } = dataRoot;
 
     public T Get<T>(string key, T fallback)
@@ -47,54 +49,65 @@ public sealed class SettingsService(MochiDb db, string dataRoot)
         command.ExecuteNonQuery();
     }
 
-    public string? GetDefaultModelProfileId() => Get<string?>("defaultModelProfileId", null);
+    public string? GetDefaultModelProfileId() => Get<string?>(SettingKeys.DefaultModelProfileId, null);
 
     public void SetDefaultModelProfileId(string? id)
     {
         if (string.IsNullOrEmpty(id))
         {
-            Remove("defaultModelProfileId");
+            Remove(SettingKeys.DefaultModelProfileId);
         }
         else
         {
-            Set("defaultModelProfileId", id);
+            Set(SettingKeys.DefaultModelProfileId, id);
         }
     }
 
     public string GetDefaultWorkingDirectory()
     {
-        var configured = Get<string?>("defaultWorkingDirectory", null);
+        var configured = Get<string?>(SettingKeys.DefaultWorkingDirectory, null);
         return string.IsNullOrWhiteSpace(configured) ? MochiPaths.DefaultWorkingDirectory : configured;
     }
 
-    public void SetDefaultWorkingDirectory(string path) => Set("defaultWorkingDirectory", path);
+    public void SetDefaultWorkingDirectory(string path) => Set(SettingKeys.DefaultWorkingDirectory, path);
 
-    public SearchConfig GetSearchConfig() => Get("searchConfig", new SearchConfig());
+    public SearchConfig GetSearchConfig() => Get(SettingKeys.SearchConfig, new SearchConfig());
 
-    public void SetSearchConfig(SearchConfig config) => Set("searchConfig", config);
+    public void SetSearchConfig(SearchConfig config) => Set(SettingKeys.SearchConfig, config);
 
-    public List<string> GetWhitelistDirectories() => Get<List<string>>("whitelistDirectories", []);
+    public List<string> GetWhitelistDirectories() => Get<List<string>>(SettingKeys.WhitelistDirectories, []);
 
     public void SetWhitelistDirectories(IEnumerable<string> directories)
-        => Set("whitelistDirectories", directories.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => Path.GetFullPath(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+    {
+        lock (_whitelistLock)
+        {
+            Set(SettingKeys.WhitelistDirectories, directories.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => Path.GetFullPath(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+        }
+    }
 
     public bool AddWhitelistDirectory(string path)
     {
         var full = Path.GetFullPath(path);
-        var directories = GetWhitelistDirectories();
-        if (directories.Any(existing => string.Equals(existing, full, StringComparison.OrdinalIgnoreCase)))
+        lock (_whitelistLock)
         {
-            return false;
-        }
+            var directories = GetWhitelistDirectories();
+            if (directories.Any(existing => string.Equals(existing, full, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
 
-        directories.Add(full);
-        SetWhitelistDirectories(directories);
-        return true;
+            directories.Add(full);
+            Set(SettingKeys.WhitelistDirectories, directories.Select(p => Path.GetFullPath(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+            return true;
+        }
     }
 
     public void RemoveWhitelistDirectory(string path)
     {
-        var directories = GetWhitelistDirectories().Where(existing => !string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)).ToList();
-        SetWhitelistDirectories(directories);
+        lock (_whitelistLock)
+        {
+            var directories = GetWhitelistDirectories().Where(existing => !string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)).ToList();
+            Set(SettingKeys.WhitelistDirectories, directories);
+        }
     }
 }
