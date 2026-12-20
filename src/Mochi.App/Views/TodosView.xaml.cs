@@ -66,6 +66,17 @@ public sealed partial class TodosView : UserControl
             "overdue" => all.Where(todo => todo.Status == TodoStatuses.Open && todo.DueDate is long due && due < now).ToList(),
             _ => all,
         };
+        if (_todoFilter != "done")
+        {
+            var open = todos.Where(todo => todo.Status == TodoStatuses.Open)
+                .OrderBy(todo => todo.DueDate ?? long.MaxValue)
+                .ThenByDescending(todo => todo.CreatedAt)
+                .ToList();
+            todos = _todoFilter == "all"
+                ? open.Concat(todos.Where(todo => todo.Status == TodoStatuses.Done)).ToList()
+                : open;
+        }
+
         var dark = ActualTheme == ElementTheme.Dark;
         ItemsPanel.Children.Clear();
         foreach (var todo in todos)
