@@ -224,11 +224,27 @@ public sealed partial class TodosView : UserControl
             PlaceholderText = "到期日（yyyy-MM-dd，可选）",
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dueBox, "待办到期日");
+        var dueStyles = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
+        Button QuickDue(string label, string name, string value)
+        {
+            var button = new Button { Content = label, FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = dueStyles };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+            button.Click += (_, _) => dueBox.Text = value;
+            return button;
+        }
+
+        var dueRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        dueRow.Children.Add(QuickDue("今天", "到期日设为今天", DateTime.Today.ToString("yyyy-MM-dd")));
+        dueRow.Children.Add(QuickDue("明天", "到期日设为明天", DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")));
+        dueRow.Children.Add(QuickDue("清除", "清除到期日", ""));
+        var dueField = new StackPanel { Spacing = 4 };
+        dueField.Children.Add(dueBox);
+        dueField.Children.Add(dueRow);
         var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "待办标签");
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(titleBox);
-        panel.Children.Add(dueBox);
+        panel.Children.Add(dueField);
         panel.Children.Add(notesBox);
         panel.Children.Add(tagsBox);
         var dialog = new ContentDialog
