@@ -26,6 +26,7 @@ public sealed partial class WorkView : UserControl
     private readonly Action _onHome;
     private readonly Action<string?> _onDaily;
     private readonly Action _onSettings;
+    private static readonly Dictionary<string, string> ComposerDrafts = new();
     private readonly string? _initialSessionId;
     private readonly Dictionary<string, MessageView> _messageViews = new();
     private readonly HashSet<string> _resolving = new();
@@ -323,6 +324,7 @@ public sealed partial class WorkView : UserControl
         _pendingReferences.Clear();
         _pendingAttachments.Clear();
         RebuildComposerChips();
+        RestoreComposerDraft(id);
         var messages = _services.Sessions.GetMessages(id);
         if (messages.Count == 0)
         {
@@ -1342,6 +1344,38 @@ public sealed partial class WorkView : UserControl
         }
     }
 
+    private void SaveComposerDraft()
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        if (InputBox.Text.Length == 0)
+        {
+            ComposerDrafts.Remove(_currentSessionId);
+        }
+        else
+        {
+            ComposerDrafts[_currentSessionId] = InputBox.Text;
+        }
+    }
+
+    private void RestoreComposerDraft(string id)
+    {
+        var text = ComposerDrafts.GetValueOrDefault(id) ?? "";
+        _suppressInputChanged = true;
+        try
+        {
+            InputBox.Text = text;
+            InputBox.SelectionStart = text.Length;
+        }
+        finally
+        {
+            _suppressInputChanged = false;
+        }
+    }
+
     private void SetTitle(string title)
     {
         TitleText.Text = title;
@@ -1545,6 +1579,7 @@ public sealed partial class WorkView : UserControl
 
     private void InputBox_TextChanged(object sender, TextChangedEventArgs e)
     {
+        SaveComposerDraft();
         if (_suppressInputChanged)
         {
             return;
