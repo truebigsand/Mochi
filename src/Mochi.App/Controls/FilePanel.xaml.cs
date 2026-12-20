@@ -51,8 +51,77 @@ public sealed partial class FilePanel : UserControl
             Content = new FileNode(string.IsNullOrEmpty(name) ? _root : name, _root, true),
         };
         Tree.RootNodes.Add(rootNode);
-        LoadChildren(rootNode, _root);
+        var query = FilterBox.Text.Trim();
+        if (query.Length > 0)
+        {
+            LoadFiltered(rootNode, _root, query);
+        }
+        else
+        {
+            LoadChildren(rootNode, _root);
+        }
+
         rootNode.IsExpanded = true;
+    }
+
+    private void LoadFiltered(TreeViewNode node, string root, string query)
+    {
+        node.Children.Clear();
+        var matches = new List<string>();
+        var scanned = 0;
+        try
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                MaxRecursionDepth = 12,
+            };
+            foreach (var file in Directory.EnumerateFiles(root, "*", options))
+            {
+                scanned++;
+                if (scanned > 40000)
+                {
+                    break;
+                }
+
+                if (Path.GetFileName(file).Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches.Add(file);
+                    if (matches.Count >= 300)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            node.Children.Add(new TreeViewNode { Content = new FileNode("（无法读取）", root, false) });
+            node.HasUnrealizedChildren = false;
+            return;
+        }
+
+        foreach (var file in matches.OrderBy(file => Path.GetRelativePath(root, file), StringComparer.OrdinalIgnoreCase))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            node.Children.Add(new TreeViewNode { Content = new FileNode(relative, file, false) });
+        }
+
+        if (matches.Count == 0)
+        {
+            node.Children.Add(new TreeViewNode { Content = new FileNode("（无匹配文件）", root, true) });
+        }
+
+        node.HasUnrealizedChildren = false;
+    }
+
+    private void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_root is not null)
+        {
+            Reload();
+        }
     }
 
     private void LoadChildren(TreeViewNode node, string path)

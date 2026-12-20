@@ -6,6 +6,7 @@
     <Grid RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -19,9 +20,10 @@
             <Button Grid.Column="1" Content="刷新" FontSize="12" Padding="8,4" Click="Refresh_Click" />
             <Button Grid.Column="2" Content="资源管理器" FontSize="12" Padding="8,4" Click="Explorer_Click" />
         </Grid>
-        <TreeView Grid.Row="1" x:Name="Tree" SelectionMode="Single" ItemInvoked="Tree_ItemInvoked" Expanding="Tree_Expanding" AutomationProperties.Name="文件树">
+        <TextBox Grid.Row="1" x:Name="FilterBox" PlaceholderText="筛选文件名…" FontSize="12" TextChanged="FilterBox_TextChanged" AutomationProperties.Name="筛选文件" />
+        <TreeView Grid.Row="2" x:Name="Tree" SelectionMode="Single" ItemInvoked="Tree_ItemInvoked" Expanding="Tree_Expanding" AutomationProperties.Name="文件树">
         </TreeView>
-        <Border Grid.Row="2" x:Name="PreviewBox" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="220">
+        <Border Grid.Row="3" x:Name="PreviewBox" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="8" MaxHeight="220">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="6">
                     <TextBlock x:Name="PreviewName" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
