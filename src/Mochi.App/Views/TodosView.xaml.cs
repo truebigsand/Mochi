@@ -248,6 +248,7 @@ public sealed partial class TodosView : UserControl
             Visibility = Visibility.Collapsed,
             TextWrapping = TextWrapping.Wrap,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(dueError, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         dueField.Children.Add(dueError);
         var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "待办标签");

@@ -473,6 +473,7 @@ public sealed class MessageView : ContentControl
             Visibility = Visibility.Collapsed,
             TextWrapping = TextWrapping.Wrap,
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(error, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         foreach (var question in spec.Questions)
         {
             var selectedValues = existing.TryGetValue(question.Id ?? "", out var found) ? found : new List<string>();
