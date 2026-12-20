@@ -569,6 +569,11 @@ public sealed partial class WorkView : UserControl
 
     private void EnsureValidSelection()
     {
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
         RefreshSessionList();
         var target = FirstSessionId();
         if (target is null && _currentWorkspaceId is not null && !_dailyModeList)

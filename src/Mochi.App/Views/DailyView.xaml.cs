@@ -381,6 +381,11 @@ public sealed partial class DailyView : UserControl
 
     private void EnsureValidSelection()
     {
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
         var sessions = _services.Sessions.ListSessions();
         if (sessions.Count == 0)
         {
