@@ -33,6 +33,23 @@ public class AgentRuntimeTests
     }
 
     [Fact]
+    public async Task StaleModelProfileFallsBackToDefault()
+    {
+        using var host = new AgentTestHost();
+        var session = host.Sessions.CreateSession("新对话", SessionOrigin.Daily);
+        session.LastModelProfileId = "missing-profile";
+        host.Sessions.UpdateSession(session);
+        host.Chat.RespondText("回退成功");
+
+        await host.Runner.RunTurnAsync(session.Id, AgentMode.Daily, "测试回退");
+
+        var assistant = host.AssistantMessage(session.Id);
+        Assert.Equal("回退成功", assistant.Blocks[0].Text);
+        Assert.Equal(host.Profile.Id, assistant.ModelProfileId);
+        Assert.Equal(host.Profile.Id, host.Sessions.GetSession(session.Id)!.LastModelProfileId);
+    }
+
+    [Fact]
     public async Task PlainToolCallIsRecorded()
     {
         using var host = new AgentTestHost([TestTools.Echo()]);

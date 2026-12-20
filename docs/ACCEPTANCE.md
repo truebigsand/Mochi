@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,496,436 字节，`SHA256 1fc635f05fc6854c035293b9cbc40f926494c86ea53b27730fbd1398998668c1`
-- `Mochi.msix`：108,017,750 字节，`SHA256 38bfce635a04fd87779e9bfc0e20e98bd6b0098edfbf8b6eff3c4c1975539b0c`
+- `Mochi-win-x64.zip`：122,496,597 字节，`SHA256 f9ed44fd5be36d522773da5d9eae5bdbeee36cf5e284031e39fc4bfb7d244e36`
+- `Mochi.msix`：108,018,007 字节，`SHA256 6d470aa89451c36543510c91db92e9532cc78b873fbf350f76231423211510d1`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -148,7 +148,7 @@
 ## 四、证据索引
 
 - 截图：`docs/images/home.png`、`daily.png`、`records.png`、`work.png`、`settings.png`、`pet.png`、`pet-collapsed.png`。演示数据由仓库外的 `_scratch\DemoSeed` 生成，模型配置指向本地模拟服务（provider 名显示为 DeepSeek）；`first-run.png` 是空数据目录首次启动时的首页空状态；`notes-empty.png` / `notes-no-match.png` 分别是笔记列表为空与搜索无匹配时的界面；`work-min.png` 是工作模式在 1220×680 最小窗口下的界面；`delete-dialog.png` 与 `records-dialog.png` 分别是默认按钮为「取消」和「保存」的内容对话框；`markdown-links-before.png` 与 `combo-focus.png` 分别是链接配色修复前、以及链接与下拉框焦点提示条修复后的对话页；`menu-flyout.png` 与 `combo-dropdown.png` 分别是主题化后的消息操作菜单与模型下拉面板浮层；`light-home.png`、`light-daily.png`、`light-settings.png`、`light-dialog.png`、`light-menu.png`、`light-dropdown.png` 是临时强制浅色主题下验证浅色界面时的首页、日常页、桌宠设置分区、记录新增对话框、消息操作菜单与模型下拉面板；`max-daily.png`、`max-work.png`、`max-settings.png` 是 2576×1408 最大化窗口下的日常、工作与设置页；`password-field.png` 是模型配置页聚焦 API Key 密码框时的界面；`tree-selection.png` 是工作页文件树选中 README.md 时的界面；`text-selection-before.png`、`text-selection.png`、`text-selection-light.png` 分别是记录页文本选区修复前（系统蓝）与修复后深、浅主题的局部截图；`tooltip.png` 是附件按钮提示浮层主题化后的截图，`combo-dropdown-selected.png` 是下拉选中背景改为品牌柔粉叠加后的模型下拉面板；`scroll-to-bottom.png` / `scroll-work.png` 是日常与工作页上滚后出现回到底部浮钮的界面，`scroll-streaming-up.png` 是流式输出中上滚阅读的忙碌态，`scroll-follow-final.png` 是贴底发送后完整跟随到回复末尾的界面；`session-no-match.png` / `work-session-no-match.png` / `records-no-match.png` / `todos-no-match.png` 是日常、工作会话与记录、待办搜索无结果时的空状态提示；`message-copy-menu.png` 是助手消息操作菜单中新增「复制回复」项后的界面；`titlebar-maximized.png` / `titlebar-restored.png` 是标题栏空白区双击最大化后与再次双击还原后的界面；`work-composer-before.png` / `work-composer-after.png` 是工作页输入框占位文案换行修复前后的界面对比；`pet-menu.png` 是折叠桌宠的右键上下文菜单；`home-no-model.png`、`daily-no-model.png`、`work-no-model.png` 是未配置模型时三个页面的提示栏与「打开设置」按钮；`notes-autosave.png` 是笔记自动保存验证后的笔记页；`light-tree-focus-before.png` / `light-tree-selection.png` 是浅色主题文件树焦点框修复前后对比，`light-scroll-to-bottom.png` 与 `light-no-model.png` 分别是浅色下回到底部浮钮与无模型提示界面；`browser-empty-url.png` 是浏览器地址为空点击「前往」后底部显示「请输入网址。」提示的界面。
-- Core 测试：`tests/Mochi.Core.Tests`（49 个），覆盖阶段 1–7 的核心逻辑。
+- Core 测试：`tests/Mochi.Core.Tests`（53 个），覆盖阶段 1–7 的核心逻辑。
 - 手动 UI 回归脚本位于仓库外的 `_scratch`，未随仓库提交；自动化操作均通过 UIA/Win32 对真实运行中的 WinUI 应用执行。
 
 ## 五、界面返工复验（2026-12-19 至 2026-12-20）
@@ -264,4 +264,5 @@
 - **发送后输入与引用草稿清空**：发送清空 `InputBox` 与待发送引用/附件后，经 `InputBox_TextChanged` 与 `RebuildComposerChips` 的同步路径移除当前会话草稿。UIA 实测（`data-draftsend-test`，本地 mock 8765）：添加引用「Mochi 使用心得」并输入「草稿发送验证100」，点「发送」后收到测试回复，输入框为空且引用标签消失；切换到「桌宠对话」再切回「整理今天的记录」，输入框仍为空且引用未恢复。
 - **卡片与到期日错误文本实时区域**：`MessageView.BuildCard` 的 `error`（必答缺失/提交失败）与 `TodosView` 的 `dueError`（到期日格式）在代码中调用 `AutomationProperties.SetLiveSetting(..., AutomationLiveSetting.Polite)`；界面 `LiveSetting` 共 29 处（27 处 XAML 与 2 处代码）。Debug 构建 0 警告 0 错误；托管 UIA 对属性 30135 仍不支持，屏幕阅读器端到端播报未独立验证。
 - **碎片记录卡片复制按钮**：记录卡片新增「复制」按钮（可访问名称「复制记录：<摘录>」），点击调用 `ClipboardService.WriteText(fragment.Text)` 并提示「已复制记录。」，失败提示「复制失败：<原因>」。UIA 实测（`data-recordcopy-test`）：4 张记录卡片均出现「复制记录：…」按钮（首个「复制记录：周四下午三点，设计评审。」）；锁屏会话下系统剪贴板不可写，点击目标按钮后状态栏显示「复制失败：无法写入剪贴板」且应用未崩溃。`ClipboardService.WriteText` 成功写入与剪贴板内容在锁屏环境无法验证。
+- **会话模型配置失效时回退默认模型**：`ChatRunner.ResolveProfile` 在会话 `LastModelProfileId` 或指定配置不存在时回退到 `defaultModelProfileId`（存在有效默认配置时），`RunTurnAsync` 解析后写回会话 `LastModelProfileId`；审批恢复、重新生成/分叉与 Harness 状态查询共用该解析。新增 Core 测试 `StaleModelProfileFallsBackToDefault`：把会话 `LastModelProfileId` 设为 `missing-profile` 后运行，助手回复「回退成功」，助手消息与会话的模型配置均变为默认 `host.Profile.Id`；Core 测试 53/53。UI 端未单独复验（日常/工作模型选择器本就会回退默认，桌宠与默认模型查询受益）。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

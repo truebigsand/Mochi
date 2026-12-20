@@ -161,7 +161,7 @@ dotnet build src/Mochi.App/Mochi.App.csproj -c Debug -p:Platform=x64 -p:WindowsP
 
 ## 测试
 
-- `tests/Mochi.Core.Tests`：52 个 xUnit 测试，覆盖 SQLite 存储与迁移、DPAPI、工具策略与路径策略（含符号链接越界）、工具工厂、审批、流式文本、取消、快照恢复、重启恢复、MCP 存储与审批包装、搜索工具、网页抓取（含本地 HTTP 抓取）、模板、卡片、撤销/分叉/重新生成、会话导出与 Markdown 测试。
+- `tests/Mochi.Core.Tests`：53 个 xUnit 测试，覆盖 SQLite 存储与迁移、DPAPI、工具策略与路径策略（含符号链接越界）、工具工厂、审批、流式文本、取消、模型失效回退默认配置、快照恢复、重启恢复、MCP 存储与审批包装、搜索工具、网页抓取（含本地 HTTP 抓取）、模板、卡片、撤销/分叉/重新生成、会话导出与 Markdown 测试。
 - 应用层通过本地模拟 OpenAI 流式服务、模拟 MCP stdio 服务与 UI Automation 做了手动回归；完整记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 
 ## 文档

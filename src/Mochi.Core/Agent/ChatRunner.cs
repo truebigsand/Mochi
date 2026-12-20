@@ -31,6 +31,28 @@ public sealed class ChatRunner(
     private readonly TodoProvider _todoProvider = new();
     private readonly AgentModeProvider _modeProvider = new(new AgentModeProviderOptions());
 
+    private (string Id, ProviderProfile Profile) ResolveProfile(SessionRecord session, string? requestedId)
+    {
+        var configuredId = requestedId ?? session.LastModelProfileId ?? settings.GetDefaultModelProfileId();
+        if (string.IsNullOrEmpty(configuredId))
+        {
+            throw new InvalidOperationException("尚未配置模型，请先在设置中添加模型配置");
+        }
+
+        if (providers.Get(configuredId) is { } configured)
+        {
+            return (configuredId, configured);
+        }
+
+        var fallbackId = settings.GetDefaultModelProfileId();
+        if (!string.IsNullOrEmpty(fallbackId) && fallbackId != configuredId && providers.Get(fallbackId) is { } fallback)
+        {
+            return (fallbackId, fallback);
+        }
+
+        throw new InvalidOperationException("模型配置不存在");
+    }
+
     public async Task RunTurnAsync(string sessionId, AgentMode mode, string text, string? profileId = null, IReadOnlyList<MessageReference>? references = null, IReadOnlyList<AttachmentInput>? attachments = null, CancellationToken cancellationToken = default)
     {
         var gate = _locks.GetOrAdd(sessionId, _ => new SemaphoreSlim(1, 1));
@@ -47,13 +69,9 @@ public sealed class ChatRunner(
             }
 
             var session = sessions.GetSession(sessionId) ?? throw new InvalidOperationException("会话不存在");
-            profileId ??= session.LastModelProfileId ?? settings.GetDefaultModelProfileId();
-            if (string.IsNullOrEmpty(profileId))
-            {
-                throw new InvalidOperationException("尚未配置模型，请先在设置中添加模型配置");
-            }
-
-            var profile = providers.Get(profileId) ?? throw new InvalidOperationException("模型配置不存在");
+            var resolvedProfile = ResolveProfile(session, profileId);
+            var profile = resolvedProfile.Profile;
+            var resolvedProfileId = resolvedProfile.Id;
             var now = SessionStore.NowMs();
             var userSeq = sessions.GetNextSeq(sessionId);
             var referenceList = references ?? [];
@@ -79,12 +97,12 @@ public sealed class ChatRunner(
                 Role = MessageRole.Assistant,
                 Status = MessageStatus.Streaming,
                 CreatedAt = now,
-                ModelProfileId = profileId,
+                ModelProfileId = resolvedProfileId,
             };
             sessions.InsertMessage(assistant);
             Publish(new MessageUpsertedEvent(assistant));
 
-            session.LastModelProfileId = profileId;
+            session.LastModelProfileId = resolvedProfileId;
             session.UpdatedAt = now;
             if (session.Title == DefaultTitle && !string.IsNullOrWhiteSpace(text))
             {
@@ -98,7 +116,7 @@ public sealed class ChatRunner(
             AgentSession agentSession;
             try
             {
-                (agent, agentSession) = await BuildAgentAsync(session, mode, profile, profileId, cancellationToken);
+                (agent, agentSession) = await BuildAgentAsync(session, mode, profile, resolvedProfileId, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -106,7 +124,7 @@ public sealed class ChatRunner(
                 return;
             }
 
-            var state = new TurnState(session, assistant, agent, agentSession, userSeq, mode, profileId);
+            var state = new TurnState(session, assistant, agent, agentSession, userSeq, mode, resolvedProfileId);
             var workspace = session.WorkspaceId is null ? null : workspaces.Get(session.WorkspaceId);
             var userChatMessage = BuildUserChatMessage(text, referenceList, attachmentList, workspace?.RootPath ?? settings.GetDefaultWorkingDirectory());
             if (mode == AgentMode.Work)
@@ -157,8 +175,9 @@ public sealed class ChatRunner(
 
             var assistant = sessions.GetMessage(approval.MessageId) ?? throw new InvalidOperationException("待审批的消息不存在");
             var session = sessions.GetSession(sessionId) ?? throw new InvalidOperationException("会话不存在");
-            var profileId = session.LastModelProfileId ?? settings.GetDefaultModelProfileId() ?? throw new InvalidOperationException("尚未配置模型");
-            var profile = providers.Get(profileId) ?? throw new InvalidOperationException("模型配置不存在");
+            var resolvedProfile = ResolveProfile(session, null);
+            var profileId = resolvedProfile.Id;
+            var profile = resolvedProfile.Profile;
             var effectiveScope = decision == ApprovalDecision.Denied && scope == ApprovalScope.Session ? ApprovalScope.Once : scope;
             var request = JsonSerializer.Deserialize<ToolApprovalRequestContent>(approval.RequestJson, AIJsonUtilities.DefaultOptions)
                 ?? throw new InvalidOperationException("审批请求数据损坏");
@@ -435,12 +454,7 @@ public sealed class ChatRunner(
         try
         {
             var session = sessions.GetSession(sessionId) ?? throw new InvalidOperationException("会话不存在");
-            resolvedProfileId = profileId ?? session.LastModelProfileId ?? settings.GetDefaultModelProfileId()
-                ?? throw new InvalidOperationException("尚未配置模型，请先在设置中添加模型配置");
-            if (providers.Get(resolvedProfileId) is null)
-            {
-                throw new InvalidOperationException("模型配置不存在");
-            }
+            resolvedProfileId = ResolveProfile(session, profileId).Id;
 
             var message = sessions.GetMessages(sessionId).FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
                 ?? throw new InvalidOperationException("找不到要重新生成的用户消息");
@@ -849,14 +863,15 @@ public sealed class ChatRunner(
             return new HarnessState("plan", []);
         }
 
-        var profileId = session.LastModelProfileId ?? settings.GetDefaultModelProfileId();
-        if (string.IsNullOrEmpty(profileId))
+        ProviderProfile profile;
+        string profileId;
+        try
         {
-            return new HarnessState("plan", []);
+            var resolvedProfile = ResolveProfile(session, null);
+            profileId = resolvedProfile.Id;
+            profile = resolvedProfile.Profile;
         }
-
-        var profile = providers.Get(profileId);
-        if (profile is null)
+        catch (InvalidOperationException)
         {
             return new HarnessState("plan", []);
         }

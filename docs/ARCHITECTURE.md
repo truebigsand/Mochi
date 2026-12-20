@@ -57,7 +57,7 @@
 
 1. 获取会话级 `SemaphoreSlim`；如果已有回合在运行则抛出「该会话正在运行」。同一锁也被审批、撤销、分叉、重新生成等入口使用，保证主窗口与桌宠不会同时推进同一会话。
 2. 若会话有待审批操作则拒绝开启新回合。
-3. 解析模型配置（会话上次模型 → 默认模型），插入用户消息与 Streaming 状态的助手消息，自动标题（仅标题为「新对话」时）。
+3. 解析模型配置（会话上次模型或指定模型 → 默认模型）：`ResolveProfile` 发现配置不存在时回退到默认模型，并在回合开始时写回会话 `LastModelProfileId`；审批恢复、重新生成/分叉与 Harness 状态查询共用该解析。插入用户消息与 Streaming 状态的助手消息，自动标题（仅标题为「新对话」时）。
 4. `BuildAgentAsync` 组装 `AgentBuildContext`：工作区根/默认工作根、`PathPolicy`、`TodoProvider`/`AgentModeProvider`、MCP 工具与自动允许列表、后台子代理模板、技能目录、自建搜索服务、`RequestCard` 委托与 `PathPolicy` 白名单。
 5. `AgentFactory.Create` 调用 `ProviderFactory.CreateChatClient` 得到 `IChatClient`，再由 `AsHarnessAgent` 组合 `HarnessAgentOptions`：工具（带审批包装）、自定义上下文提供者、Skills、HostedWebSearch、OTel、序列化、最大迭代次数等。
 6. 加载或反序列化 `AgentSession` 快照，再调用 `RunStreamingAsync` 消费 `AgentResponseUpdate`。
