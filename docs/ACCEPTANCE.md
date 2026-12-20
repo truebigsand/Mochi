@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,793 字节，`SHA256 68cfd37b0f876e40b071b82b31b39bbe82d354c40571d9cb01d02760bcffb472`
-- `Mochi.msix`：108,015,522 字节，`SHA256 cd5d774b598ec6cfe776958b74a448ce8d58052e34e339c040dff0cd262043c9`
+- `Mochi-win-x64.zip`：122,493,884 字节，`SHA256 f65791ed55147ee8aac770b18d1b93d9f828c9775722bfad75f86c30169dc539`
+- `Mochi.msix`：108,015,620 字节，`SHA256 d3e2b6fcaa8c9ddf2ff49f55c87c6a503ff39e86af2c2e2bbf54b4398b95875b`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -243,4 +243,5 @@
 - **文件筛选上限提示**：`FilePanel` 匹配达到 300 项或扫描到 40000 项时在筛选框下方显示 `FilterNote`（「仅显示前 300 项匹配。」/「扫描到 40000 项后停止，结果可能不完整」）；普通筛选、无匹配与清空时不显示。UIA 实测：在含 305 个 `match-*.txt` 的工作区输入 `match`，树中出现 `match-001.txt` 等，提示文本为「仅显示前 300 项匹配。」且 `IsOffscreen=False`（虚拟化下 UIA 枚举到 91 个 TreeItem）；输入 `match-001` 时树为根节点与 `match-001.txt` 且无提示；输入 `zzz-not-found` 显示「（无匹配文件）」且无提示；清空后无提示。扫描 40000 项上限的提示仅代码路径，未构造该规模数据实测。
 - **动态空状态与筛选提示实时区域**：为 9 处文本增加 `AutomationProperties.LiveSetting="Polite"`：记录与待办 `EmptyText`、日常与工作 `SessionEmptyText`、首页 `EmptyRecents`、文件面板 `FilterNote`、模型/MCP/模板设置 `EmptyText`；界面中 `LiveSetting` 共 27 处。Debug 构建通过；与既有 LiveSetting 相同，托管 UIA 读取该属性仍受限，屏幕阅读器端到端播报未单独验证。
 - **`web_fetch` 真实抓取与符号链接边界测试**：`WebFetchFetchesLocalHttpPage` 在 `127.0.0.1` 启动临时 `TcpListener` 返回 HTML，调用 `web_fetch` 得到「状态码：200 OK」「本地页」「LOCAL-HTTP-OK」；`SymlinkOutsideRootIsNotInsideAllowedRoots` 创建指向根外 `secret.txt` 的符号链接，`PathPolicy.IsInsideAllowedRoots(link)` 与相对路径 `link.txt` 均为 false，`Resolve` 返回根外真实路径。Core 测试 52/52 通过；未访问公网 URL。
+- **未保存笔记草稿可确认舍弃**：`NotesView.Delete_Click` 在 `_editingId` 为空且编辑器有内容时弹出「舍弃草稿」确认框（主按钮「舍弃」、关闭「取消」），确认后 `BeginNew()` 并提示「已舍弃草稿。」；空草稿仍提示「先选择一篇已保存的笔记。」。UIA 实测：初始 3 篇笔记，点「＋ 新建笔记」并输入标题「临时草稿」（列表仍 3 篇）；点「删除」出现「舍弃」「取消」；点「取消」标题仍为「临时草稿」；再次点「删除」并点「舍弃」后标题清空、状态栏「已舍弃草稿。」、列表仍 3 篇；再次点「删除」显示「先选择一篇已保存的笔记。」且无舍弃确认框。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

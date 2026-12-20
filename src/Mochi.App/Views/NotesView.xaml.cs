@@ -297,7 +297,30 @@ public sealed partial class NotesView : UserControl
     {
         if (_editingId is null)
         {
-            ShowStatus("先选择一篇已保存的笔记。", InfoBarSeverity.Warning);
+            var hasDraft = !string.IsNullOrWhiteSpace(TitleBox.Text) || !string.IsNullOrWhiteSpace(TagsBox.Text) || !string.IsNullOrWhiteSpace(ContentBox.Text);
+            if (!hasDraft)
+            {
+                ShowStatus("先选择一篇已保存的笔记。", InfoBarSeverity.Warning);
+                return;
+            }
+
+            var discard = new ContentDialog
+            {
+                Title = "舍弃草稿",
+                Content = "当前未保存的草稿将被清空。",
+                PrimaryButtonText = "舍弃",
+                CloseButtonText = "取消",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot,
+            };
+            DialogTheme.Apply(discard);
+            if (await discard.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            BeginNew();
+            ShowStatus("已舍弃草稿。");
             return;
         }
 
