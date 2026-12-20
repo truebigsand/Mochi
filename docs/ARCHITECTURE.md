@@ -124,7 +124,7 @@
 
 ### 设置页
 
-`SettingsView` 是外壳 + 左侧导航 + 右侧内容区；各分区是独立的 UserControl：`ModelsSettingsView`、`SearchSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView`、`GeneralSettingsView`、`ToolPoliciesSettingsView`、`PetStartupSettingsView`、`DataSettingsView`。设置写入 `SettingsService`（SQLite `settings` 表）或对应的 Store。模型/MCP 列表与通用设置白名单目录、额外技能目录列表为空时显示对应 `EmptyText`，刷新列表后按条数切换可见性（模板列表也有同类 `EmptyText`，未用空数据实测）。
+`SettingsView` 是外壳 + 左侧导航 + 右侧内容区；各分区是独立的 UserControl：`ModelsSettingsView`、`SearchSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView`、`GeneralSettingsView`、`ToolPoliciesSettingsView`、`PetStartupSettingsView`、`DataSettingsView`。设置写入 `SettingsService`（SQLite `settings` 表）或对应的 Store。模型/MCP 列表与通用设置白名单目录、额外技能目录列表为空时显示对应 `EmptyText`，刷新列表后按条数切换可见性（模板默认启动补齐 3 个，删除至空时显示「还没有子代理模板。点「新建」添加。」，已用 UIA 实测）。
 
 - 模型区支持预设、五种 ProviderKind、HostedSearch 开关、测试连接（构造临时 `IChatClient` 调用 `GetResponseAsync`，25 秒超时）。
 - 工具权限区直接遍历 `ToolCatalog.All` 并读取 `ToolPolicyStore` 的覆盖项；新 MCP 工具首次「始终允许」后也会出现在那里。
