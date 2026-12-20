@@ -76,9 +76,21 @@ public sealed partial class DailyView : UserControl
         }
 
         _initialized = true;
+        var savedTab = _initialSessionId is null ? _services.Settings.Get("dailyTab", "") : "";
         LoadProviders();
         InitializeContent();
-        DispatcherQueue.TryEnqueue(() => InputBox.Focus(FocusState.Programmatic));
+        if (savedTab is "records" or "notes" or "todos")
+        {
+            ShowDataView(savedTab);
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_dataView == "")
+            {
+                InputBox.Focus(FocusState.Programmatic);
+            }
+        });
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -985,6 +997,7 @@ public sealed partial class DailyView : UserControl
 
     private void ShowChatView()
     {
+        _services.Settings.Set("dailyTab", "chat");
         _dataView = "";
         ChatArea.Visibility = Visibility.Visible;
         DataHost.Visibility = Visibility.Collapsed;
@@ -1001,6 +1014,7 @@ public sealed partial class DailyView : UserControl
         }
 
         _dataView = key;
+        _services.Settings.Set("dailyTab", key);
         ChatArea.Visibility = Visibility.Collapsed;
         DataHost.Visibility = Visibility.Visible;
         DataHost.Content = key switch

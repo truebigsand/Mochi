@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,488,791 字节，`SHA256 f61ed3bae16c3235aee55c1a8552b294bae9192f6ad2096a071d3c4c092edc42`
-- `Mochi.msix`：108,010,383 字节，`SHA256 4181d1f5e8cb6248c23a9b72a49459020d89fbf85646854f7760c520c15c98d5`
+- `Mochi-win-x64.zip`：122,488,847 字节，`SHA256 f58c4de1606bfa97e157f60cdd50785832befb566ac0e8231df59fe1fb98ab40`
+- `Mochi.msix`：108,010,514 字节，`SHA256 7a234437122af6011ec33c9153d6d0fd2227d95a33eaf320ded98a56435db250`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -214,4 +214,5 @@
 - **待办完成状态切换反馈**：`TodosView` 的复选框点击后状态栏显示「已完成待办。」或「已恢复为未完成。」。UIA 实测：切到待办页勾选「待办：给 Mochi 补一组验收截图」（`ToggleState` Off→On）后状态栏为「已完成待办。」；再次切换（On→Off）后状态栏为「已恢复为未完成。」。
 - **浏览器初始化失败提示**：`BrowserPanel` 记录 `_initError`；未就绪时 `ShowNotReady()` 在未失败时提示「浏览器正在初始化，请稍候。」，失败后提示「浏览器不可用：<原因>」，`Navigate` 与 `Refresh_Click` 共用。正常环境实测：切到浏览器标签后 UIA 调用「刷新」「前往」均成功。设置 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=C:\no-such-webview2-folder` 模拟初始化失败时，打开面板状态栏显示「浏览器不可用：Object reference not set to an instance of an object.」，调用「前往」后仍显示同一不可用警告（不再提示「正在初始化」）；该失败场景下 UIA 对「刷新」的 Invoke 返回 0x8000000E，未通过该按钮单独触发，刷新处理与「前往」共用 `ShowNotReady`。
 - **消息操作按钮提示**：`MessageView` 的省略号按钮除名称「消息操作 <序号>」外，新增 `ToolTipService.ToolTip="消息操作"` 与 `AutomationProperties.HelpText="消息操作"`。UIA 实测演示会话中 4 个按钮「消息操作 1..4」的 `HelpText` 均为「消息操作」；悬停提示依赖实际指针悬停，未单独验证。
+- **记住日常页上次标签**：`DailyView` 在 `ShowChatView`/`ShowDataView` 写入 `settings.dailyTab`（`chat`/`records`/`notes`/`todos`），加载时若没有指定 `_initialSessionId` 且值为三个数据标签之一则恢复；从首页最近会话进入（带 `_initialSessionId`）时不恢复。UIA 实测：初始对话标签 On；切到笔记标签后数据库 `dailyTab="notes"`，切到首页再点「日常模式」，笔记标签仍为 On、对话 Off、`NotesList` 存在；切回对话后 `dailyTab="chat"`，笔记列表消失。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
