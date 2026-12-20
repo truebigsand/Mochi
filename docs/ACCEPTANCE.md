@@ -279,4 +279,4 @@
 - **Core 测试**：`tests/Mochi.Core.Tests` 共 72 个测试（含 `HardeningTests.cs` 19 个回归测试），Debug 与 Release 配置均通过 72 / 72。
 - **App 构建**：Debug 与 Release 无打包构建均为 0 警告 0 错误。
 - **脚本与工作流校验**：`scripts/package.ps1` 与 `scripts/release.ps1` 通过 PowerShell 语法解析；`.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 通过 YAML 解析。
-- **未在本次会话复验的项目**：上述重构后的 UIA 界面回归（含 `ChatPane`、`Ctrl+K` 全局搜索、孤立附件清理、各设置页交互）、真实第三方模型/搜索/MCP HTTP/OTel 端到端调用、交互式桌面下的桌宠拖动与拖放、`scripts/package.ps1` 完整打包与 MSIX 签名安装。
+- **未在本次会话复验的项目**：目录重组与 UI 重构（`Theme/Tokens.xaml` 与 `Styles.xaml`、`ChatPane`、首页概览条、`Ctrl+K` 搜索胶囊、工作区右栏拖拽与折叠、两行式记录/待办页头、笔记 Markdown 预览、设置中心分组图标与卡片布局）后的运行时 UIA 回归与视觉截图复验、真实第三方模型/搜索/MCP HTTP/OTel 端到端调用、交互式桌面下的桌宠拖动与拖放、`scripts/package.ps1` 完整打包与 MSIX 签名安装。
