@@ -1,48 +1,71 @@
-<?xml version="1.0" encoding="utf-8"?>
-<UserControl
-    x:Class="Mochi.App.Features.Daily.TodosView"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="28,20,28,16" RowSpacing="12">
+<UserControl x:Class="Mochi.App.Features.Daily.TodosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource MochiBgBrush}" Padding="28,22,28,20" RowSpacing="14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid Grid.Row="0" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="待办" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock x:Name="SummaryText" FontSize="12" Opacity="0.55" VerticalAlignment="Center" />
+
+        <!-- 双行页头 -->
+        <Grid Grid.Row="0" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0" Spacing="2">
+                <TextBlock Text="待办" Style="{StaticResource SectionHeadingStyle}" />
+                <TextBlock Text="跟踪需要完成的事项与截止日期。" Style="{StaticResource MutedCaptionStyle}" />
             </StackPanel>
-            <Button Grid.Column="1" Content="＋ 新建待办" Click="Add_Click" Style="{StaticResource BrandAccentButtonStyle}" VerticalAlignment="Center" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="StatusFilterCombo"
+                          Width="128"
+                          SelectedIndex="0"
+                          SelectionChanged="OnFilterChanged">
+                    <ComboBoxItem Content="未完成" Tag="open" />
+                    <ComboBoxItem Content="已完成" Tag="done" />
+                    <ComboBoxItem Content="全部" Tag="all" />
+                </ComboBox>
+                <TextBox x:Name="SearchBox"
+                         Width="280"
+                         PlaceholderText="搜索待办标题或备注…"
+                         TextChanged="OnSearchChanged" />
+            </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Style="{StaticResource SegmentTrackBorderStyle}" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <ToggleButton x:Name="FilterAllButton" Content="全部" IsChecked="True" Style="{StaticResource NavToggleSmallStyle}" MinWidth="54" Click="Filter_Click" AutomationProperties.Name="全部待办" />
-                    <ToggleButton x:Name="FilterOpenButton" Content="未完成" Style="{StaticResource NavToggleSmallStyle}" MinWidth="62" Click="Filter_Click" AutomationProperties.Name="未完成待办" />
-                    <ToggleButton x:Name="FilterDoneButton" Content="已完成" Style="{StaticResource NavToggleSmallStyle}" MinWidth="62" Click="Filter_Click" AutomationProperties.Name="已完成待办" />
-                    <ToggleButton x:Name="FilterOverdueButton" Content="已逾期" Style="{StaticResource NavToggleSmallStyle}" MinWidth="62" Click="Filter_Click" AutomationProperties.Name="已逾期待办" />
+
+        <!-- 快速添加 -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12">
+            <StackPanel Spacing="8">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="NewTitleBox"
+                             PlaceholderText="新增待办标题…"
+                             KeyDown="OnNewTitleKeyDown" />
+                    <TextBox x:Name="DueDateBox"
+                             Grid.Column="1"
+                             PlaceholderText="截止 yyyy-MM-dd" />
+                    <Button Grid.Column="2"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Content="添加待办"
+                            Click="OnAddClicked" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="8,2" Content="今天" Click="OnSetTodayClicked" />
+                    <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="8,2" Content="明天" Click="OnSetTomorrowClicked" />
+                    <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="8,2" Content="清除日期" Click="OnClearDateClicked" />
+                    <TextBlock x:Name="ValidationText" FontSize="11.5" Foreground="{StaticResource MochiDangerBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                 </StackPanel>
-            </Border>
-            <Grid Grid.Column="1" MaxWidth="320" HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="180">
-                <TextBox x:Name="SearchBox" PlaceholderText="搜索待办" FontSize="12.5" Padding="32,6,10,6" TextChanged="Search_TextChanged" AutomationProperties.Name="搜索待办" />
-                <FontIcon Glyph="&#xE721;" FontSize="13" Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.55" />
-            </Grid>
-        </Grid>
-        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ItemsPanel" Spacing="10" Padding="0,2,0,14" />
+            </StackPanel>
+        </Border>
+
+        <!-- 待办列表 -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="TodoListPanel" Spacing="6" MaxWidth="920" HorizontalAlignment="Left" />
         </ScrollViewer>
-        <TextBlock Grid.Row="3" AutomationProperties.LiveSetting="Polite" x:Name="EmptyText" Text="还没有待办。点「新建待办」，或让助手从记录里整理。" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
     </Grid>
 </UserControl>

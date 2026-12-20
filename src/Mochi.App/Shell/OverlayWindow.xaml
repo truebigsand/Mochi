@@ -1,0 +1,189 @@
+<Window x:Class="Mochi.App.Shell.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mochi 悬浮窗">
+    <Grid x:Name="RootGrid"
+          AllowDrop="True"
+          DragOver="OnDragOver"
+          Drop="OnDrop"
+          Background="Transparent">
+
+        <!-- 收起态 64×64 徽标 -->
+        <Border x:Name="CollapsedBadge"
+                Width="60"
+                Height="60"
+                CornerRadius="16"
+                Background="{StaticResource MochiOverlayBadgeBgBrush}"
+                BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                BorderThickness="1"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                PointerPressed="OnBadgePointerPressed"
+                PointerMoved="OnBadgePointerMoved"
+                PointerReleased="OnBadgePointerReleased"
+                RightTapped="OnBadgeRightTapped"
+                ToolTipService.ToolTip="左键展开 · 拖动移动 · 拖入保存速记"
+                AutomationProperties.Name="Mochi 悬浮图标">
+            <TextBlock x:Name="BadgeText"
+                       Text="M"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource MochiOverlayBadgeFgBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Border>
+
+        <!-- 展开态 320×440 双标签面板 -->
+        <Border x:Name="ExpandedPanel"
+                Visibility="Collapsed"
+                Background="{StaticResource MochiSurfaceBrush}"
+                BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusLg}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶栏（可拖动） -->
+                <Grid x:Name="PanelHeader"
+                      Grid.Row="0"
+                      Background="{StaticResource MochiSidebarBrush}"
+                      BorderBrush="{StaticResource MochiBorderBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="8,0,6,0"
+                      PointerPressed="OnHeaderPointerPressed"
+                      PointerMoved="OnHeaderPointerMoved"
+                      PointerReleased="OnHeaderPointerReleased"
+                      RightTapped="OnBadgeRightTapped">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 双标签：快问 / 速记 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button x:Name="AskTabButton"
+                                Content="快问"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                Padding="10,4"
+                                Click="OnAskTabClicked" />
+                        <Button x:Name="CaptureTabButton"
+                                Content="速记"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                Padding="10,4"
+                                Click="OnCaptureTabClicked" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButtonStyle}"
+                                Width="26"
+                                Height="26"
+                                Click="OnDeliverClicked"
+                                ToolTipService.ToolTip="投递到主窗口"
+                                AutomationProperties.Name="投递到主窗口">
+                            <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                        </Button>
+                        <Button Style="{StaticResource IconButtonStyle}"
+                                Width="26"
+                                Height="26"
+                                Click="OnCollapseClicked"
+                                ToolTipService.ToolTip="收起"
+                                AutomationProperties.Name="收起悬浮窗">
+                            <FontIcon Glyph="&#xE738;" FontSize="12" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 快问标签内容 -->
+                <Grid x:Name="AskPane" Grid.Row="1" Padding="10" RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <ScrollViewer x:Name="AskScroller" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="AskMessagesPanel" Spacing="8" />
+                    </ScrollViewer>
+
+                    <Border Grid.Row="1"
+                            Background="{StaticResource MochiSurfaceAltBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource RadiusSm}"
+                            Padding="6">
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="AskInputBox"
+                                     PlaceholderText="问点什么…"
+                                     AcceptsReturn="False"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     FontSize="12.5"
+                                     KeyDown="OnAskInputKeyDown">
+                                <TextBox.Resources>
+                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                </TextBox.Resources>
+                            </TextBox>
+                            <Button x:Name="AskSendButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="10,5"
+                                    FontSize="12"
+                                    Content="发送"
+                                    Click="OnAskSendClicked" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- 速记标签内容 -->
+                <Grid x:Name="CapturePane" Grid.Row="1" Padding="10" RowSpacing="8" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBox x:Name="CaptureInputBox"
+                             Grid.Row="0"
+                             PlaceholderText="随手记一条想法、链接或待办…"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Height="96"
+                             FontSize="12.5"
+                             BorderBrush="{StaticResource MochiBorderBrush}"
+                             CornerRadius="{StaticResource RadiusSm}" />
+
+                    <Grid Grid.Row="1" ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CaptureHintText"
+                                   Text=""
+                                   FontSize="11.5"
+                                   Foreground="{StaticResource MochiSuccessBrush}"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Padding="12,5"
+                                FontSize="12"
+                                Content="保存速记"
+                                Click="OnSaveCaptureClicked" />
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="RecentCapturesPanel" Spacing="6" />
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

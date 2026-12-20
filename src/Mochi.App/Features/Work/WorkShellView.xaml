@@ -1,0 +1,136 @@
+<UserControl x:Class="Mochi.App.Features.Work.WorkShellView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{StaticResource MochiBgBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="SplitterCol" Width="5" />
+            <ColumnDefinition x:Name="RightPanelCol" Width="360" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 236px 工作区 + 对话栏 -->
+        <Grid Grid.Column="0"
+              Background="{StaticResource MochiSidebarBrush}"
+              BorderBrush="{StaticResource MochiBorderBrush}"
+              BorderThickness="0,0,1,0"
+              Padding="10,12,10,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 工作区选择 + 添加 -->
+            <Grid Grid.Row="0" ColumnSpacing="4" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="WorkspaceCombo"
+                          HorizontalAlignment="Stretch"
+                          PlaceholderText="默认工作区"
+                          FontSize="12.5"
+                          SelectionChanged="OnWorkspaceSelectionChanged"
+                          AutomationProperties.Name="选择工作区" />
+                <Button Grid.Column="1"
+                        Style="{StaticResource IconButtonStyle}"
+                        Click="OnAddWorkspaceClicked"
+                        ToolTipService.ToolTip="添加工作区目录"
+                        AutomationProperties.Name="添加工作区">
+                    <FontIcon Glyph="&#xE8F4;" FontSize="13" />
+                </Button>
+            </Grid>
+
+            <!-- 新建工作对话 -->
+            <Button Grid.Row="1"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Margin="0,0,0,8"
+                    Click="OnNewChatClicked"
+                    AutomationProperties.Name="新建工作对话">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE710;" FontSize="12" />
+                    <TextBlock Text="新工作对话" FontSize="13" />
+                </StackPanel>
+            </Button>
+
+            <TextBox x:Name="SearchBox"
+                     Grid.Row="2"
+                     PlaceholderText="筛选对话…"
+                     FontSize="12"
+                     Padding="9,5"
+                     Margin="0,0,0,8"
+                     BorderBrush="{StaticResource MochiBorderBrush}"
+                     CornerRadius="{StaticResource RadiusXs}"
+                     TextChanged="OnSearchChanged" />
+
+            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ConversationListPanel" Spacing="2" />
+            </ScrollViewer>
+
+            <!-- 底部：右侧栏折叠开关 + 模型状态 -->
+            <StackPanel Grid.Row="4" Spacing="4" Margin="0,6,0,0">
+                <Button x:Name="ToggleRightPanelBtn"
+                        Style="{StaticResource OutlineButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        FontSize="12"
+                        Content="隐藏右侧面板"
+                        Click="OnToggleRightPanelClicked" />
+                <Button x:Name="ModelStatusButton"
+                        Style="{StaticResource NavButtonStyle}"
+                        Click="OnModelStatusClicked">
+                    <TextBlock x:Name="ModelStatusLabel"
+                               FontSize="11.5"
+                               Foreground="{StaticResource MochiTextMutedBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 中央聊天区 -->
+        <ContentControl x:Name="ChatHost"
+                        Grid.Column="1"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+
+        <!-- 可拖动分割条 -->
+        <Thumb x:Name="PanelSplitter"
+               Grid.Column="2"
+               Background="Transparent"
+               DragDelta="OnSplitterDragDelta"
+               DragCompleted="OnSplitterDragCompleted" />
+
+        <!-- 右侧三标签工具面板 -->
+        <Grid x:Name="RightPanelHost"
+              Grid.Column="3"
+              Background="{StaticResource MochiSurfaceBrush}"
+              BorderBrush="{StaticResource MochiBorderBrush}"
+              BorderThickness="1,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="38" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="{StaticResource MochiSidebarBrush}"
+                    BorderBrush="{StaticResource MochiBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="6,0">
+                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button x:Name="TabFilesBtn" Content="文件" Tag="files" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
+                    <Button x:Name="TabBrowserBtn" Content="浏览器" Tag="browser" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
+                    <Button x:Name="TabAuditBtn" Content="审计日志" Tag="audit" Style="{StaticResource SegmentButtonStyle}" Padding="10,4" Click="OnRightTabClicked" />
+                </StackPanel>
+            </Border>
+
+            <ContentControl x:Name="RightTabContent"
+                            Grid.Row="1"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,255 +1,125 @@
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Mochi.App.Services;
 using Mochi.App.Shell;
-using Mochi.Core.Data;
+using Mochi.Core.Domain;
+using Mochi.Core.Storage;
 
 namespace Mochi.App;
 
 public partial class App : Application
 {
-    private MainWindow? _mainWindow;
-    private PetWindow? _petWindow;
-    private TrayHost? _trayHost;
-    private Mutex? _instanceMutex;
-    private EventWaitHandle? _activateEvent;
-    private bool _exiting;
+    private const string MutexName = "Local\\Mochi.Desktop.SingleInstance";
+    private const string ActivateEventName = "Local\\Mochi.Desktop.Activate";
 
-    public static MainWindow? MainWindow { get; private set; }
-    public static AppServices Services { get; private set; } = null!;
-    public static event Action? MainWindowClosing;
+    private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _activateEvent;
+    private CancellationTokenSource? _activateCts;
+    private AppHost? _host;
+    private MainWindow? _mainWindow;
+    private OverlayWindow? _overlayWindow;
+    private TrayService? _tray;
+    private bool _exiting;
 
     public App()
     {
         InitializeComponent();
+        UnhandledException += OnUnhandledException;
     }
+
+    public static AppHost Host { get; private set; } = null!;
+    public static MainWindow? CurrentMainWindow { get; private set; }
+    public static bool IsExiting { get; private set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        bool createdNew;
-        try
-        {
-            _instanceMutex = new Mutex(true, "Local\\Mochi.SingleInstance", out createdNew);
-        }
-        catch (AbandonedMutexException)
-        {
-            createdNew = true;
-        }
+        var dataRoot = ResolveDataRoot();
+        var useSingleInstance = string.Equals(
+            Path.GetFullPath(dataRoot).TrimEnd(Path.DirectorySeparatorChar),
+            Path.GetFullPath(AppPaths.DefaultDataRoot).TrimEnd(Path.DirectorySeparatorChar),
+            StringComparison.OrdinalIgnoreCase);
 
-        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\Mochi.Activate");
-        if (!createdNew)
+        if (useSingleInstance)
         {
-            try
+            _singleInstanceMutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
+            if (!createdNew)
             {
-                _activateEvent.Set();
-            }
-            catch (Exception)
-            {
-            }
-
-            _activateEvent.Dispose();
-            _instanceMutex?.Dispose();
-            Exit();
-            return;
-        }
-
-        StartActivationListener();
-        Services = new AppServices();
-        _mainWindow = new MainWindow(Services);
-        MainWindow = _mainWindow;
-        _mainWindow.AppWindow.Closing += OnMainWindowClosing;
-        _mainWindow.ShowInitialPage();
-        _mainWindow.Activate();
-
-        _petWindow = new PetWindow(Services, OpenDaily, OpenWork, OpenSettings, ExitApplication);
-        _petWindow.AppWindow.Closing += OnPetWindowClosing;
-        if (Services.Settings.Get(SettingKeys.PetVisible, true))
-        {
-            _petWindow.ShowPet(persist: false);
-        }
-
-        var hotkeyModifiers = (uint)Services.Settings.Get(SettingKeys.HotkeyModifiers, 0x0003);
-        var hotkeyKey = (uint)Services.Settings.Get(SettingKeys.HotkeyVirtualKey, 0x4D);
-        var queue = _mainWindow.DispatcherQueue;
-        _trayHost = new TrayHost(
-            OnTrayLeftClick,
-            OnGlobalHotkey,
-            OnTrayMenu,
-            action => queue.TryEnqueue(() => action()),
-            hotkeyModifiers,
-            hotkeyKey);
-    }
-
-    private void StartActivationListener()
-    {
-        var activateEvent = _activateEvent;
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                while (true)
+                try
                 {
-                    activateEvent!.WaitOne();
-                    if (_exiting)
-                    {
-                        break;
-                    }
-
-                    _mainWindow?.DispatcherQueue.TryEnqueue(ShowMainWindow);
+                    using var existing = EventWaitHandle.OpenExisting(ActivateEventName);
+                    existing.Set();
                 }
-            }
-            catch (Exception)
-            {
-            }
-        });
-    }
+                catch (Exception)
+                {
+                }
 
-    private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
-    {
-        _mainWindow?.PersistWindowPlacement();
-        if (!_exiting)
+                Exit();
+                return;
+            }
+
+            _activateEvent = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, ActivateEventName);
+            _activateCts = new CancellationTokenSource();
+            StartActivateListener(_activateCts.Token);
+        }
+
+        _host = new AppHost(dataRoot);
+        Host = _host;
+
+        _mainWindow = new MainWindow(_host);
+        CurrentMainWindow = _mainWindow;
+        _host.Theme.RegisterWindow(_mainWindow);
+
+        _overlayWindow = new OverlayWindow(_host, ShowMainWindow);
+        _host.Theme.RegisterWindow(_overlayWindow);
+
+        _mainWindow.Closing += () =>
         {
-            try
+            if (!_exiting)
             {
-                MainWindowClosing?.Invoke();
+                // 保持悬浮窗与托盘逻辑独立，退出前统一回收。
             }
-            catch (Exception)
-            {
-            }
+        };
 
-            args.Cancel = true;
-            sender.Hide();
+        _host.Navigation.OverlayToggleRequested += ToggleOverlay;
+
+        InitializeTray();
+
+        _mainWindow.Activate();
+        _host.StartBackgroundMcpRefresh();
+
+        if (_host.Settings.Get(SettingKeys.OverlayVisible, false))
+        {
+            _overlayWindow.ShowOverlay();
         }
     }
 
-    private void OnPetWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
-    {
-        if (_exiting)
-        {
-            return;
-        }
-
-        args.Cancel = true;
-        _petWindow?.HidePet();
-    }
-
-    private void ShowMainWindow()
+    public void ShowMainWindow()
     {
         if (_mainWindow is null)
         {
             return;
         }
 
-        _mainWindow.AppWindow.Show();
-        if (_mainWindow.AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized)
-        {
-            presenter.Restore();
-        }
-
         _mainWindow.Activate();
+        _mainWindow.RestoreAndBringToFront();
     }
 
-    private void OpenDaily(string? sessionId)
+    public void ToggleOverlay()
     {
-        ShowMainWindow();
-        _mainWindow?.ShowDaily(sessionId);
-    }
-
-    private void OpenWork()
-    {
-        ShowMainWindow();
-        _mainWindow?.ShowWork();
-    }
-
-    private void OpenSettings()
-    {
-        ShowMainWindow();
-        _mainWindow?.ShowSettings();
-    }
-
-    public bool ApplyHotkey(uint modifiers, uint virtualKey) => _trayHost?.UpdateHotkey(modifiers, virtualKey) ?? false;
-
-    public bool IsHotkeyRegistered => _trayHost?.HotkeyRegistered ?? false;
-
-    public bool IsExiting => _exiting;
-
-    public void ApplyPetVisibility(bool visible)
-    {
-        if (_petWindow is null)
+        if (_overlayWindow is null || _host is null)
         {
             return;
         }
 
-        if (visible)
-        {
-            _petWindow.ShowPet();
-        }
-        else
-        {
-            _petWindow.HidePet();
-        }
+        var visible = _overlayWindow.ToggleOverlay();
+        _host.Settings.Set(SettingKeys.OverlayVisible, visible);
     }
 
-    public void ApplyPetTopmost(bool topmost) => _petWindow?.SetTopmost(topmost);
+    public bool UpdateHotkey(uint modifiers, uint virtualKey)
+        => _tray?.UpdateHotkey(modifiers, virtualKey) ?? false;
 
-    private void OnTrayLeftClick() => TogglePetDialog();
+    public bool HotkeyRegistered => _tray?.HotkeyRegistered ?? false;
 
-    private void OnGlobalHotkey() => TogglePetDialog();
-
-    private void TogglePetDialog()
-    {
-        if (_petWindow is null)
-        {
-            return;
-        }
-
-        if (!_petWindow.IsPetVisible)
-        {
-            _petWindow.ShowPet();
-            _petWindow.Expand();
-        }
-        else
-        {
-            _petWindow.ToggleExpanded();
-        }
-    }
-
-    private void OnTrayMenu(string command)
-    {
-        switch (command)
-        {
-            case "togglePet":
-                if (_petWindow is null)
-                {
-                    break;
-                }
-
-                if (_petWindow.IsPetVisible)
-                {
-                    _petWindow.HidePet();
-                }
-                else
-                {
-                    _petWindow.ShowPet();
-                }
-
-                break;
-            case "daily":
-                OpenDaily(null);
-                break;
-            case "work":
-                OpenWork();
-                break;
-            case "settings":
-                OpenSettings();
-                break;
-            case "exit":
-                ExitApplication();
-                break;
-        }
-    }
-
-    private void ExitApplication()
+    public async void ExitApplication()
     {
         if (_exiting)
         {
@@ -257,73 +127,133 @@ public partial class App : Application
         }
 
         _exiting = true;
-        try
-        {
-            MainWindowClosing?.Invoke();
-        }
-        catch (Exception)
-        {
-        }
+        IsExiting = true;
 
         try
         {
-            _mainWindow?.DisposeCachedViews();
-        }
-        catch (Exception)
-        {
-        }
-
-        try
-        {
-            // 放到线程池执行异步清理，避免 UI 线程同步等待导致死锁。
-            Task.Run(() => Services.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(2));
-        }
-        catch (Exception)
-        {
-        }
-
-        try
-        {
-            _trayHost?.Dispose();
-        }
-        catch (Exception)
-        {
-        }
-
-        try
-        {
-            _petWindow?.Close();
-        }
-        catch (Exception)
-        {
-        }
-
-        try
-        {
-            _mainWindow?.Close();
-        }
-        catch (Exception)
-        {
-        }
-
-        try
-        {
-            _activateEvent?.Set();
+            _activateCts?.Cancel();
+            _activateCts?.Dispose();
+            _activateCts = null;
             _activateEvent?.Dispose();
+            _activateEvent = null;
+
+            _tray?.Dispose();
+            _tray = null;
+
+            _overlayWindow?.ForceClose();
+            _mainWindow?.ForceClose();
+
+            if (_host is not null)
+            {
+                await _host.DisposeAsync();
+                _host = null;
+            }
         }
         catch (Exception)
         {
         }
+        finally
+        {
+            _singleInstanceMutex?.Dispose();
+            _singleInstanceMutex = null;
+            Exit();
+        }
+    }
+
+    private void InitializeTray()
+    {
+        if (_host is null || _mainWindow is null)
+        {
+            return;
+        }
+
+        var mods = _host.Settings.Get<uint>(SettingKeys.HotkeyModifiers, 0x0003);
+        var vk = _host.Settings.Get<uint>(SettingKeys.HotkeyVirtualKey, 0x4D);
 
         try
         {
-            _instanceMutex?.ReleaseMutex();
+            _tray = new TrayService(
+                onLeftClick: ShowMainWindow,
+                onHotkey: ToggleOverlay,
+                onMenu: HandleTrayMenu,
+                dispatch: action => _mainWindow.DispatcherQueue.TryEnqueue(() => action()),
+                hotkeyModifiers: mods,
+                hotkeyVirtualKey: vk);
         }
         catch (Exception)
         {
+            _tray = null;
+        }
+    }
+
+    private void HandleTrayMenu(string action)
+    {
+        if (_host is null)
+        {
+            return;
         }
 
-        _instanceMutex?.Dispose();
-        Environment.Exit(0);
+        switch (action)
+        {
+            case "toggleOverlay":
+                ToggleOverlay();
+                break;
+
+            case "daily":
+                ShowMainWindow();
+                _host.Navigation.SwitchMode(AppMode.Daily);
+                break;
+
+            case "work":
+                ShowMainWindow();
+                _host.Navigation.SwitchMode(AppMode.Work);
+                break;
+
+            case "settings":
+                ShowMainWindow();
+                _host.Navigation.OpenSettings();
+                break;
+
+            case "exit":
+                ExitApplication();
+                break;
+        }
+    }
+
+    private void StartActivateListener(CancellationToken token)
+    {
+        Task.Run(() =>
+        {
+            while (!token.IsCancellationRequested && _activateEvent is not null)
+            {
+                try
+                {
+                    if (_activateEvent.WaitOne(500) && !token.IsCancellationRequested)
+                    {
+                        _mainWindow?.DispatcherQueue.TryEnqueue(ShowMainWindow);
+                    }
+                }
+                catch (ObjectDisposedException)
+                {
+                    break;
+                }
+            }
+        }, token);
+    }
+
+    private static string ResolveDataRoot()
+    {
+        var env = Environment.GetEnvironmentVariable("MOCHI_DATA_ROOT");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            return Path.GetFullPath(env.Trim());
+        }
+
+        return AppPaths.DefaultDataRoot;
+    }
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
     }
 }

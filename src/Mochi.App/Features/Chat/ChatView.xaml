@@ -1,0 +1,232 @@
+<UserControl x:Class="Mochi.App.Features.Chat.ChatView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="RootGrid"
+          Background="{StaticResource MochiBgBrush}"
+          AllowDrop="True"
+          DragOver="OnDragOver"
+          Drop="OnDrop">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 无模型提示条 -->
+        <Border x:Name="NoProviderBanner"
+                Grid.Row="0"
+                Visibility="Collapsed"
+                Background="{StaticResource MochiWarningSoftBrush}"
+                BorderBrush="{StaticResource MochiBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,8">
+            <Grid MaxWidth="820" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="尚未配置模型提供方，对话发送前请先添加一个模型。"
+                           FontSize="12.5"
+                           Foreground="{StaticResource MochiWarningBrush}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Content="前往配置"
+                        Style="{StaticResource OutlineButtonStyle}"
+                        FontSize="12"
+                        Padding="10,3"
+                        Click="OnConfigureModelClicked" />
+            </Grid>
+        </Border>
+
+        <!-- Work 模式 Harness 状态条 -->
+        <Border x:Name="HarnessBar"
+                Grid.Row="1"
+                Visibility="Collapsed"
+                Background="{StaticResource MochiSurfaceAltBrush}"
+                BorderBrush="{StaticResource MochiBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,6">
+            <StackPanel x:Name="HarnessPanel"
+                        Orientation="Horizontal"
+                        Spacing="12"
+                        MaxWidth="1040" />
+        </Border>
+
+        <!-- 消息流与空状态 -->
+        <Grid Grid.Row="2">
+            <ScrollViewer x:Name="MessageScroller"
+                          VerticalScrollBarVisibility="Auto"
+                          ViewChanged="OnScrollViewChanged">
+                <StackPanel x:Name="MessagesContainer"
+                            Margin="24,18,24,20"
+                            Spacing="4"
+                            HorizontalAlignment="Stretch"
+                            MaxWidth="820" />
+            </ScrollViewer>
+
+            <!-- 回到底部悬浮按钮 -->
+            <Button x:Name="ScrollBottomButton"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,12"
+                    Background="{StaticResource MochiSurfaceBrush}"
+                    BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="12,5"
+                    Click="OnScrollToBottomClicked">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE74B;" FontSize="11" Foreground="{StaticResource MochiTextSecondaryBrush}" />
+                    <TextBlock Text="回到底部" FontSize="12" Foreground="{StaticResource MochiTextSecondaryBrush}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- 底部 Composer -->
+        <Grid Grid.Row="3" Padding="24,6,24,16">
+            <StackPanel x:Name="ComposerOuter" MaxWidth="820" Spacing="6">
+                <!-- 错误条 -->
+                <Border x:Name="ErrorBanner"
+                        Visibility="Collapsed"
+                        Background="{StaticResource MochiDangerSoftBrush}"
+                        BorderBrush="{StaticResource MochiDangerBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusSm}"
+                        Padding="10,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ErrorBannerText"
+                                   FontSize="12"
+                                   Foreground="{StaticResource MochiDangerBrush}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Content="关闭"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Padding="6,2"
+                                FontSize="11.5"
+                                Click="OnDismissErrorClicked" />
+                    </Grid>
+                </Border>
+
+                <!-- 斜杠指令或引用候选弹窗 -->
+                <Border x:Name="PopupHost"
+                        Visibility="Collapsed"
+                        Background="{StaticResource MochiSurfaceBrush}"
+                        BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusSm}"
+                        Padding="6"
+                        MaxHeight="220">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="PopupListPanel" Spacing="2" />
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 输入框卡片 -->
+                <Border Background="{StaticResource MochiSurfaceBrush}"
+                        BorderBrush="{StaticResource MochiBorderStrongBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusLg}"
+                        Padding="12,10,12,8">
+                    <StackPanel Spacing="6">
+                        <!-- 引用与附件标签 -->
+                        <StackPanel x:Name="ChipRow"
+                                    Orientation="Horizontal"
+                                    Spacing="6"
+                                    Visibility="Collapsed" />
+
+                        <TextBox x:Name="ComposerBox"
+                                 PlaceholderText="输入消息…（输入 / 调用指令，@ 引用内容，Ctrl+V 粘贴截图）"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 FontSize="13.5"
+                                 MinHeight="46"
+                                 MaxHeight="180"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 TextChanged="OnComposerTextChanged"
+                                 KeyDown="OnComposerKeyDown"
+                                 Paste="OnComposerPaste"
+                                 AutomationProperties.Name="对话输入框">
+                            <TextBox.Resources>
+                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            </TextBox.Resources>
+                        </TextBox>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 左侧工具按钮 -->
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                <Button x:Name="AttachButton"
+                                        Style="{StaticResource IconButtonStyle}"
+                                        Click="OnAttachClicked"
+                                        ToolTipService.ToolTip="添加附件"
+                                        AutomationProperties.Name="添加附件">
+                                    <FontIcon Glyph="&#xE723;" FontSize="13" />
+                                </Button>
+                                <Button x:Name="ReferenceButton"
+                                        Style="{StaticResource IconButtonStyle}"
+                                        Click="OnReferenceClicked"
+                                        ToolTipService.ToolTip="引用速记 / 笔记 / 待办 / 文件 (@)"
+                                        AutomationProperties.Name="引用内容">
+                                    <FontIcon Glyph="&#xE8FA;" FontSize="13" />
+                                </Button>
+                                <Button x:Name="ToolGroupsButton"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Padding="8,4"
+                                        FontSize="12"
+                                        Click="OnToolGroupsClicked"
+                                        AutomationProperties.Name="当前对话工具组">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <FontIcon Glyph="&#xE90F;" FontSize="12" />
+                                        <TextBlock x:Name="ToolGroupsLabel" Text="工具" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- 右侧模型选择 + 发送/停止 -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <ComboBox x:Name="ProviderCombo"
+                                          MinWidth="140"
+                                          MaxWidth="210"
+                                          FontSize="12"
+                                          PlaceholderText="未选择模型"
+                                          SelectionChanged="OnProviderSelectionChanged"
+                                          AutomationProperties.Name="选择当前对话模型" />
+                                <Button x:Name="StopButton"
+                                        Visibility="Collapsed"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        Padding="12,5"
+                                        FontSize="12.5"
+                                        Content="停止"
+                                        Click="OnStopClicked"
+                                        AutomationProperties.Name="停止生成" />
+                                <Button x:Name="SendButton"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Padding="14,5"
+                                        FontSize="12.5"
+                                        Content="发送"
+                                        Click="OnSendClicked"
+                                        AutomationProperties.Name="发送消息" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>
