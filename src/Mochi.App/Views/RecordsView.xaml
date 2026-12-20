@@ -14,6 +14,9 @@
             <Button Content="＋ 记一条" Click="Add_Click" Style="{StaticResource BrandAccentButtonStyle}" />
             <Button Content="从剪贴板记一条" Click="Clipboard_Click" Style="{StaticResource MochiSubtleButtonStyle}" />
             <TextBox x:Name="SearchBox" PlaceholderText="搜索记录" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索记录" />
+            <ToggleButton x:Name="RangeAllButton" Content="全部" IsChecked="True" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="全部记录" />
+            <ToggleButton x:Name="RangeTodayButton" Content="今天" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="今天记录" />
+            <ToggleButton x:Name="RangeWeekButton" Content="近 7 天" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="近七天记录" />
         </StackPanel>
         <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">

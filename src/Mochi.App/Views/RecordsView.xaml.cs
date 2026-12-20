@@ -13,6 +13,7 @@ public sealed partial class RecordsView : UserControl
 {
     private readonly AppServices _services;
     private bool _subscribed;
+    private string _rangeFilter = "all";
 
     public RecordsView(AppServices services)
     {
@@ -55,7 +56,18 @@ public sealed partial class RecordsView : UserControl
     private void Reload()
     {
         var query = SearchBox.Text.Trim();
-        var fragments = query.Length == 0 ? _services.Data.ListFragments() : _services.Data.SearchFragments(query);
+        var all = query.Length == 0 ? _services.Data.ListFragments() : _services.Data.SearchFragments(query);
+        var today = DateTime.Today;
+        var fragments = _rangeFilter switch
+        {
+            "today" => all.Where(fragment => DateTimeOffset.FromUnixTimeMilliseconds(fragment.CreatedAt).ToLocalTime().Date == today).ToList(),
+            "week" => all.Where(fragment =>
+            {
+                var day = DateTimeOffset.FromUnixTimeMilliseconds(fragment.CreatedAt).ToLocalTime().Date;
+                return day >= today.AddDays(-6) && day <= today;
+            }).ToList(),
+            _ => all,
+        };
         var dark = ActualTheme == ElementTheme.Dark;
         ItemsPanel.Children.Clear();
         foreach (var fragment in fragments)
@@ -63,8 +75,39 @@ public sealed partial class RecordsView : UserControl
             ItemsPanel.Children.Add(BuildCard(fragment, dark));
         }
 
-        EmptyText.Text = query.Length == 0 ? "还没有记录。点「记一条」，或把文本拖到桌宠上。" : "没有找到匹配的记录。";
+        const string noRecords = "还没有记录。点「记一条」，或把文本拖到桌宠上。";
+        if (query.Length > 0)
+        {
+            EmptyText.Text = "没有找到匹配的记录。";
+        }
+        else if (_rangeFilter == "today" && all.Count > 0)
+        {
+            EmptyText.Text = "今天还没有记录。";
+        }
+        else if (_rangeFilter == "week" && all.Count > 0)
+        {
+            EmptyText.Text = "近 7 天没有记录。";
+        }
+        else
+        {
+            EmptyText.Text = noRecords;
+        }
+
         EmptyText.Visibility = fragments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Range_Click(object sender, RoutedEventArgs e)
+    {
+        _rangeFilter = ReferenceEquals(sender, RangeTodayButton) ? "today" : ReferenceEquals(sender, RangeWeekButton) ? "week" : "all";
+        UpdateRangeButtons();
+        Reload();
+    }
+
+    private void UpdateRangeButtons()
+    {
+        RangeAllButton.IsChecked = _rangeFilter == "all";
+        RangeTodayButton.IsChecked = _rangeFilter == "today";
+        RangeWeekButton.IsChecked = _rangeFilter == "week";
     }
 
     private Border BuildCard(FragmentRecord fragment, bool dark)
