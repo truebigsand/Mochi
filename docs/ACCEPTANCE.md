@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,776 字节，`SHA256 5c5638e1ed15f6fdfac87803a2069031bb114ed45539a46f163543eb99a301d6`
-- `Mochi.msix`：108,015,539 字节，`SHA256 5064e9c1c54f9d08e319fb27ae9262c06f494bbdbd413483e03f5aa1f17d70fb`
+- `Mochi-win-x64.zip`：122,493,812 字节，`SHA256 d8cf40872ab40ba364862282faf0c70937a3e958eebbf8f2bddcb644a5d5c91d`
+- `Mochi.msix`：108,015,522 字节，`SHA256 b33a6d031fc79addcb5af882ed6249577551f2e280d728bdcb407b73ee153af4`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -241,4 +241,5 @@
 - **卡片提交失败恢复路径修复**：`DailyView`、`WorkView`、`PetWindow` 的 `HandleCardAnswerAsync` 原先捕获 `AnswerCardAsync` 异常后未重新抛出，导致 `MessageView.BuildCard` 的失败分支（显示「提交失败：<原因>」并恢复「提交」与选项可用）不可达；现改为直接 await 让异常回到卡片。用 `mock_openai.py` 回归成功路径：填齐必答项后提交，卡片显示「已回答」且提交按钮消失；失败注入未做 UI 复验。
 - **卡片提交失败与重试**：用外部 Python 连接对 `mochi.db` 执行 `BEGIN IMMEDIATE` 持有写锁（脚本持有约 40 秒），在「选择主题」卡片填齐必答项后点击「提交」，UIA 测得约 7 秒后卡片显示「提交失败：SQLite Error 5: 'database is locked'.」，`提交` 与「浅色 — 明亮」单选项均恢复 `IsEnabled=True`；释放写锁后再次点击「提交」，卡片显示「已回答」且提交按钮消失。
 - **文件筛选上限提示**：`FilePanel` 匹配达到 300 项或扫描到 40000 项时在筛选框下方显示 `FilterNote`（「仅显示前 300 项匹配。」/「扫描到 40000 项后停止，结果可能不完整」）；普通筛选、无匹配与清空时不显示。UIA 实测：在含 305 个 `match-*.txt` 的工作区输入 `match`，树中出现 `match-001.txt` 等，提示文本为「仅显示前 300 项匹配。」且 `IsOffscreen=False`（虚拟化下 UIA 枚举到 91 个 TreeItem）；输入 `match-001` 时树为根节点与 `match-001.txt` 且无提示；输入 `zzz-not-found` 显示「（无匹配文件）」且无提示；清空后无提示。扫描 40000 项上限的提示仅代码路径，未构造该规模数据实测。
+- **动态空状态与筛选提示实时区域**：为 9 处文本增加 `AutomationProperties.LiveSetting="Polite"`：记录与待办 `EmptyText`、日常与工作 `SessionEmptyText`、首页 `EmptyRecents`、文件面板 `FilterNote`、模型/MCP/模板设置 `EmptyText`；界面中 `LiveSetting` 共 27 处。Debug 构建通过；与既有 LiveSetting 相同，托管 UIA 读取该属性仍受限，屏幕阅读器端到端播报未单独验证。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

@@ -22,6 +22,6 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ItemsPanel" Spacing="10" Padding="0,4,0,12" />
         </ScrollViewer>
-        <TextBlock Grid.Row="2" x:Name="EmptyText" Text="还没有待办。点「新建待办」，或让助手从记录里整理。" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
+        <TextBlock Grid.Row="2" AutomationProperties.LiveSetting="Polite" x:Name="EmptyText" Text="还没有待办。点「新建待办」，或让助手从记录里整理。" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
     </Grid>
 </UserControl>
