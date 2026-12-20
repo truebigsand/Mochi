@@ -13,6 +13,9 @@
             <TextBlock Text="待办" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
             <Button Content="＋ 新建待办" Click="Add_Click" Style="{StaticResource BrandAccentButtonStyle}" />
             <TextBox x:Name="SearchBox" PlaceholderText="搜索待办" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索待办" />
+            <ToggleButton x:Name="FilterAllButton" Content="全部" IsChecked="True" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="全部待办" />
+            <ToggleButton x:Name="FilterOpenButton" Content="未完成" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="未完成待办" />
+            <ToggleButton x:Name="FilterDoneButton" Content="已完成" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Filter_Click" AutomationProperties.Name="已完成待办" />
         </StackPanel>
         <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">

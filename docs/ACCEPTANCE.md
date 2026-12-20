@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,489,834 字节，`SHA256 514ac06c6bb15695f6193dc636e29f7618ebd66fe8c9e09e14811cbcffe6e637`
-- `Mochi.msix`：108,011,654 字节，`SHA256 99c4ddb1ec5774356ed960af0569de4ae31770ff25393256f7d344619d742f1f`
+- `Mochi-win-x64.zip`：122,490,412 字节，`SHA256 7b7d246062eff2106779203f06214f256634d726dd2255d93eac7f38f60f4da7`
+- `Mochi.msix`：108,012,150 字节，`SHA256 d7e2a7035d03b97c1492a9d06f2cd2b15ceaad259cac44c6593fa01e82a37a15`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -226,4 +226,5 @@
 - **日常页记住上次选中会话**：`SelectSession` 写入 `settings.lastDailySession`，`InitializeContent` 在未指定会话或指定会话不存在时按该 id 恢复，找不到回退第一项。UIA 实测（演示数据）：初始标题与选中项均为「整理今天的记录」；选择「桌宠对话」后标题/选中项变为「桌宠对话」、数据库 `lastDailySession` 指向该会话；打开设置点「返回」后仍为「桌宠对话」；重启应用（`lastPage=daily`）后仍为「桌宠对话」。
 - **工作页记住上次选中会话**：`SelectSession` 写入 `settings.lastWorkSession`，`InitializeContent` 未指定会话时在刷新后的会话列表中找到该 id 就选中，否则回退第一项。UIA 实测（演示数据）：初始标题/选中项为「检查示例项目结构」、日常会话开关 Off；打开开关后选中「整理今天的记录」；选择「桌宠对话」后标题/选中项为「桌宠对话」、`lastWorkSession` 指向该会话；打开设置点「返回」后仍为「桌宠对话」且开关 On；重启（`lastPage=work`）后同样保持。
 - **文件树按文件名筛选**：`FilePanel` 在目录树上方增加 `筛选文件` 输入框；输入筛选词时递归枚举工作区（最多扫描 40000 项、返回 300 项匹配，忽略不可访问项），以相对路径列出匹配文件；无匹配显示「（无匹配文件）」，清空恢复目录树。UIA 实测（`data-worksession-test` 工作区）：初始树为 `ws-demo | docs | src | .gitignore | README.md`（5 项）；输入 `README` 后为 `ws-demo | README.md`（2 项），`README.md` 项支持 `InvokePattern`，触发后预览标题为「README.md · 184 B」；输入 `no-such-file-zz64` 后为 `ws-demo | （无匹配文件）`；清空后恢复 5 项原列表。
+- **待办按状态筛选**：`TodosView` 工具栏新增「全部」「未完成」「已完成」三个 `ToggleButton`（名称「全部待办」「未完成待办」「已完成待办」），与搜索词叠加按 `TodoStatuses` 过滤卡片；筛选下没有待办时显示对应空状态，选中状态由 `UpdateFilterButtons` 恢复。UIA 实测（演示数据 3 条未完成）：初始全部 On、3 张卡片；切到已完成后 0 张、`EmptyText="还没有已完成的待办。"`、按钮仍为 On（再次触发也不会取消选中）；切到未完成后 3 张；勾选第一条待办后未完成列表剩 2 张且状态栏「已完成待办。」；切到已完成后显示 1 张且该复选框 `On`；切回全部后 3 张（含已完成项），全部按钮 On。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

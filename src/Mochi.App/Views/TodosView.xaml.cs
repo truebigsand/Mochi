@@ -13,6 +13,7 @@ public sealed partial class TodosView : UserControl
 {
     private readonly AppServices _services;
     private bool _subscribed;
+    private string _todoFilter = "all";
 
     public TodosView(AppServices services)
     {
@@ -55,7 +56,13 @@ public sealed partial class TodosView : UserControl
     private void Reload()
     {
         var query = SearchBox.Text.Trim();
-        var todos = query.Length == 0 ? _services.Data.ListTodos() : _services.Data.SearchTodos(query);
+        var all = query.Length == 0 ? _services.Data.ListTodos() : _services.Data.SearchTodos(query);
+        var todos = _todoFilter switch
+        {
+            "open" => all.Where(todo => todo.Status == TodoStatuses.Open).ToList(),
+            "done" => all.Where(todo => todo.Status == TodoStatuses.Done).ToList(),
+            _ => all,
+        };
         var dark = ActualTheme == ElementTheme.Dark;
         ItemsPanel.Children.Clear();
         foreach (var todo in todos)
@@ -63,8 +70,39 @@ public sealed partial class TodosView : UserControl
             ItemsPanel.Children.Add(BuildCard(todo, dark));
         }
 
-        EmptyText.Text = query.Length == 0 ? "还没有待办。点「新建待办」，或让助手从记录里整理。" : "没有找到匹配的待办。";
+        const string noTodos = "还没有待办。点「新建待办」，或让助手从记录里整理。";
+        if (query.Length > 0)
+        {
+            EmptyText.Text = "没有找到匹配的待办。";
+        }
+        else if (_todoFilter == "open" && all.Count > 0)
+        {
+            EmptyText.Text = "没有未完成的待办。";
+        }
+        else if (_todoFilter == "done" && all.Count > 0)
+        {
+            EmptyText.Text = "还没有已完成的待办。";
+        }
+        else
+        {
+            EmptyText.Text = noTodos;
+        }
+
         EmptyText.Visibility = todos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Filter_Click(object sender, RoutedEventArgs e)
+    {
+        _todoFilter = ReferenceEquals(sender, FilterOpenButton) ? "open" : ReferenceEquals(sender, FilterDoneButton) ? "done" : "all";
+        UpdateFilterButtons();
+        Reload();
+    }
+
+    private void UpdateFilterButtons()
+    {
+        FilterAllButton.IsChecked = _todoFilter == "all";
+        FilterOpenButton.IsChecked = _todoFilter == "open";
+        FilterDoneButton.IsChecked = _todoFilter == "done";
     }
 
     private Border BuildCard(TodoRecord todo, bool dark)
