@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,495,078 字节，`SHA256 41c312917d38523c03e7a8b2087a5a00de415ebd8eef09571d5226c4116995b2`
-- `Mochi.msix`：108,016,736 字节，`SHA256 d7c449632d0ff5f62ea4d8296cc068ca111f6ed851694484755b0f2764f4b189`
+- `Mochi-win-x64.zip`：122,495,141 字节，`SHA256 cd0ac0c26e2b373bcadfac14ef3efcdda9d831d340ade9b8ba10075483c15136`
+- `Mochi.msix`：108,016,773 字节，`SHA256 6edf01b270644ad27f5be0aeeffbb94e5bbe89924973de577571682c6448f931`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -253,4 +253,5 @@
 - **README 功能说明同步**：更新日常模式、会话与输入、工具权限、文件面板与测试段，写入记录/待办筛选与到期日、会话置顶与搜索、工具搜索、文件筛选上限及 52 个 Core 测试；仅文档更新。
 - **新建待办时重置排除性筛选**：待办页在「已完成」或「已逾期」筛选下保存新待办后，将筛选设为 `all`、写回 `settings.todosFilter`，同步按钮并重新加载。UIA 实测（`data-todonewfilter-test` 预设 `todosFilter="done"`、3 条未完成待办）：初始「已完成」Toggle `On`、「全部」`Off`、无待办复选框；新建「新的待办测试」保存后「已完成」`Off`、「全部」`On`，复选框为「待办：新的待办测试 | 待办：给 Mochi 补一组验收截图 | 待办：复盘今天的工作流 | 待办：整理本周的会议纪要」，数据库 `todosFilter="all"`、todos 4 条。
 - **搜索状态下切换工作区不误建会话**：`WorkView.ActivateWorkspace` 切换后清空 `SearchBox` 并刷新列表，使目标工作区已有会话正常参与 `FirstSessionId` 选择。UIA 实测（`data-workspacesearch-test`：工作区「Mochi 示例项目」有「检查示例项目结构」，「Beta 工作区」有「会议准备」）：初始标题与列表为「检查示例项目结构」；在「搜索会话」输入「整理」后列表为空并显示「没有找到匹配的会话。」；展开「工作区选择」选择「Beta 工作区」后搜索框清空，标题与列表变为「会议准备」，数据库仍为 4 个会话（无新增「新对话」），`workWorkspaceId` 为 `ws-beta`。
+- **长会话标题保留完整提示**：日常页与工作页统一通过 `SetTitle` 更新 `TitleText.Text`、`ToolTipService.ToolTip` 与 `AutomationProperties.HelpText`（会话加载、`SessionChangedEvent`、重命名与空状态标题）。UIA 实测（`data-longtitle-test` 会话标题 57 字）：工作页与日常页的 `TitleText` 的 `Name` 与 `HelpText` 长度均为 57、内容相同且以完整长标题开头。悬停 ToolTip 的视觉显示未在锁屏下实测。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

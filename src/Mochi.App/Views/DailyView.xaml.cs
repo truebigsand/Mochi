@@ -227,7 +227,7 @@ public sealed partial class DailyView : UserControl
             return;
         }
 
-        TitleText.Text = session.Title;
+        SetTitle(session.Title);
         UpdatePinButton(session.Pinned);
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
@@ -346,7 +346,7 @@ public sealed partial class DailyView : UserControl
                 RefreshSessionList();
                 if (changed.Session.Id == _currentSessionId)
                 {
-                    TitleText.Text = changed.Session.Title;
+                    SetTitle(changed.Session.Title);
                     UpdatePinButton(changed.Session.Pinned);
                 }
 
@@ -898,6 +898,13 @@ public sealed partial class DailyView : UserControl
         _services.Sessions.UpdateSession(session);
     }
 
+    private void SetTitle(string title)
+    {
+        TitleText.Text = title;
+        ToolTipService.SetToolTip(TitleText, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(TitleText, title);
+    }
+
     private void Pin_Click(object sender, RoutedEventArgs e)
     {
         if (_currentSessionId is null)
@@ -970,7 +977,7 @@ public sealed partial class DailyView : UserControl
 
         session.Title = title;
         _services.Sessions.UpdateSession(session);
-        TitleText.Text = title;
+        SetTitle(title);
         _services.Events.Publish(new SessionChangedEvent(session));
     }
 

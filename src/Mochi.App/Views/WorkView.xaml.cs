@@ -311,7 +311,7 @@ public sealed partial class WorkView : UserControl
             return;
         }
 
-        TitleText.Text = session.Title;
+        SetTitle(session.Title);
         UpdatePinButton(session.Pinned);
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
@@ -348,7 +348,7 @@ public sealed partial class WorkView : UserControl
         _suppressSelection = true;
         SessionList.SelectedItem = null;
         _suppressSelection = false;
-        TitleText.Text = title;
+        SetTitle(title);
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
         _welcome = null;
@@ -525,7 +525,7 @@ public sealed partial class WorkView : UserControl
                 RefreshSessionList();
                 if (changed.Session.Id == _currentSessionId)
                 {
-                    TitleText.Text = changed.Session.Title;
+                    SetTitle(changed.Session.Title);
                     UpdatePinButton(changed.Session.Pinned);
                     UpdateBindWorkspace();
                 }
@@ -1341,6 +1341,13 @@ public sealed partial class WorkView : UserControl
         }
     }
 
+    private void SetTitle(string title)
+    {
+        TitleText.Text = title;
+        ToolTipService.SetToolTip(TitleText, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(TitleText, title);
+    }
+
     private void Pin_Click(object sender, RoutedEventArgs e)
     {
         if (_currentSessionId is null)
@@ -1413,7 +1420,7 @@ public sealed partial class WorkView : UserControl
 
         session.Title = title;
         _services.Sessions.UpdateSession(session);
-        TitleText.Text = title;
+        SetTitle(title);
         _services.Events.Publish(new SessionChangedEvent(session));
     }
 
