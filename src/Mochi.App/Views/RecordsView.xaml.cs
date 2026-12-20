@@ -137,6 +137,7 @@ public sealed partial class RecordsView : UserControl
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         var subtle = (Style)Application.Current.Resources["MochiSubtleButtonStyle"];
+        var copy = new Button { Content = "复制", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var snippet = fragment.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();
@@ -145,10 +146,24 @@ public sealed partial class RecordsView : UserControl
             snippet = snippet[..18] + "…";
         }
 
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, "复制记录：" + snippet);
+        copy.Click += (_, _) =>
+        {
+            try
+            {
+                _services.Clipboard.WriteText(fragment.Text);
+                ShowStatus("已复制记录。");
+            }
+            catch (Exception exception)
+            {
+                ShowStatus("复制失败：" + exception.Message, InfoBarSeverity.Error);
+            }
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑记录：" + snippet);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delete, "删除记录：" + snippet);
         edit.Click += async (_, _) => await EditAsync(fragment);
         delete.Click += async (_, _) => await DeleteAsync(fragment);
+        actions.Children.Add(copy);
         actions.Children.Add(edit);
         actions.Children.Add(delete);
         panel.Children.Add(actions);

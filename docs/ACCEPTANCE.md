@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,496,357 字节，`SHA256 5baab5ca1a3dc27ec62a7406655e41abcc0cd8b0fca2eadd3111b418e32ecc1b`
-- `Mochi.msix`：108,017,777 字节，`SHA256 20c589efbd2bd59bd9e5b4a16caf5ac48695acd8d3aedba289eb215efb06e8ee`
+- `Mochi-win-x64.zip`：122,496,436 字节，`SHA256 1fc635f05fc6854c035293b9cbc40f926494c86ea53b27730fbd1398998668c1`
+- `Mochi.msix`：108,017,750 字节，`SHA256 38bfce635a04fd87779e9bfc0e20e98bd6b0098edfbf8b6eff3c4c1975539b0c`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -263,4 +263,5 @@
 - **切换工作区清空文件筛选**：`FilePanel.SetWorkspace` 在切换工作区时清空 `FilterBox` 再加载目录树。UIA 实测（`data-filefilterswitch-test`，从空目录 Beta 工作区切到 `ws-demo`）：Beta 中筛选「foo」显示根节点与「（无匹配文件）」（2 个 TreeItem）；切换「Mochi 示例项目」后筛选框清空、无匹配占位消失，TreeItem 为 `ws-demo | docs | src | .gitignore` 等 5 项。
 - **发送后输入与引用草稿清空**：发送清空 `InputBox` 与待发送引用/附件后，经 `InputBox_TextChanged` 与 `RebuildComposerChips` 的同步路径移除当前会话草稿。UIA 实测（`data-draftsend-test`，本地 mock 8765）：添加引用「Mochi 使用心得」并输入「草稿发送验证100」，点「发送」后收到测试回复，输入框为空且引用标签消失；切换到「桌宠对话」再切回「整理今天的记录」，输入框仍为空且引用未恢复。
 - **卡片与到期日错误文本实时区域**：`MessageView.BuildCard` 的 `error`（必答缺失/提交失败）与 `TodosView` 的 `dueError`（到期日格式）在代码中调用 `AutomationProperties.SetLiveSetting(..., AutomationLiveSetting.Polite)`；界面 `LiveSetting` 共 29 处（27 处 XAML 与 2 处代码）。Debug 构建 0 警告 0 错误；托管 UIA 对属性 30135 仍不支持，屏幕阅读器端到端播报未独立验证。
+- **碎片记录卡片复制按钮**：记录卡片新增「复制」按钮（可访问名称「复制记录：<摘录>」），点击调用 `ClipboardService.WriteText(fragment.Text)` 并提示「已复制记录。」，失败提示「复制失败：<原因>」。UIA 实测（`data-recordcopy-test`）：4 张记录卡片均出现「复制记录：…」按钮（首个「复制记录：周四下午三点，设计评审。」）；锁屏会话下系统剪贴板不可写，点击目标按钮后状态栏显示「复制失败：无法写入剪贴板」且应用未崩溃。`ClipboardService.WriteText` 成功写入与剪贴板内容在锁屏环境无法验证。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
