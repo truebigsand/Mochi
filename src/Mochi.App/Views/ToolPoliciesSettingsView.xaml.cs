@@ -30,9 +30,15 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
     {
         _building = true;
         RowsPanel.Children.Clear();
+        var query = FilterBox.Text.Trim();
         var overrides = _services.PolicyStore.ListOverrides();
         foreach (var descriptor in ToolCatalog.All)
         {
+            if (query.Length > 0 && !descriptor.Name.Contains(query, StringComparison.OrdinalIgnoreCase) && !descriptor.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var scope = descriptor.Daily && descriptor.Work ? "日常/工作" : descriptor.Work ? "仅工作" : "仅日常";
             var suffix = descriptor.PathSensitive ? " · 路径边界" : "";
             AddRow(descriptor.Name, $"{descriptor.Description}（{scope}，默认{PolicyLabel(descriptor.DefaultPolicy)}{suffix}）", overrides.TryGetValue(descriptor.Name, out var value) ? value : null);
@@ -40,10 +46,29 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
 
         foreach (var (name, value) in overrides.Where(item => ToolCatalog.Find(item.Key) is null).OrderBy(item => item.Key))
         {
-            AddRow(name, $"动态工具（默认{PolicyLabel(ToolPolicyKind.Ask)}）", value);
+            var description = $"动态工具（默认{PolicyLabel(ToolPolicyKind.Ask)}）";
+            if (query.Length > 0 && !name.Contains(query, StringComparison.OrdinalIgnoreCase) && !description.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            AddRow(name, description, value);
+        }
+
+        if (RowsPanel.Children.Count == 0)
+        {
+            RowsPanel.Children.Add(new TextBlock { Text = "没有找到匹配的工具。", FontSize = 12, Opacity = 0.65 });
         }
 
         _building = false;
+    }
+
+    private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded)
+        {
+            BuildRows();
+        }
     }
 
     private void AddRow(string name, string description, ToolPolicyKind? current)
