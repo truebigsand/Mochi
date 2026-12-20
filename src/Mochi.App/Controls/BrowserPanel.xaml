@@ -6,8 +6,8 @@
     <Grid RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
@@ -23,7 +23,7 @@
             <TextBox Grid.Column="3" x:Name="AddressBox" PlaceholderText="输入网址，回车访问" KeyDown="AddressBox_KeyDown" AutomationProperties.Name="地址栏" />
             <Button Grid.Column="4" Content="前往" Click="Go_Click" Padding="8,4" />
         </Grid>
-        <WebView2 Grid.Row="1" x:Name="Web" AutomationProperties.Name="浏览器内容" />
-        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="2" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        <WebView2 Grid.Row="2" x:Name="Web" AutomationProperties.Name="浏览器内容" />
     </Grid>
 </UserControl>
