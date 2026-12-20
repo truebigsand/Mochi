@@ -1,235 +1,169 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using Mochi.Core.Agent;
-using Mochi.Core.Data;
+using Microsoft.Extensions.DependencyInjection;
+using Mochi.Core;
+using Mochi.Core.AI;
+using Mochi.Core.Domain;
+using Mochi.Core.Security;
+using Mochi.Core.Storage;
+using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
 
 namespace Mochi.Core.Tests;
 
-public sealed class TempDb : IDisposable
+internal sealed class TempDir : IDisposable
 {
-    public TempDb()
+    public TempDir()
     {
-        Root = Path.Combine(Path.GetTempPath(), "mochi-tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Root);
-        Db = new MochiDb(Path.Combine(Root, "mochi.db"));
-        Db.Initialize();
+        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MochiTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path);
     }
 
-    public string Root { get; }
-    public MochiDb Db { get; }
+    public string Path { get; }
+
+    public string Child(params string[] parts)
+        => System.IO.Path.Combine([Path, .. parts]);
 
     public void Dispose()
     {
         try
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+            if (Directory.Exists(Path))
             {
-                try
-                {
-                    File.SetAttributes(file, FileAttributes.Normal);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                }
+                Directory.Delete(Path, recursive: true);
             }
-
-            Directory.Delete(Root, recursive: true);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
         {
         }
     }
 }
 
-public sealed class ScriptedChatClient : IChatClient
+internal sealed class TestHarness : IDisposable
 {
-    private readonly Queue<Func<IReadOnlyList<ChatMessage>, ChatOptions?, IEnumerable<ChatResponseUpdate>>> _turns = new();
+    public TempDir Root { get; } = new();
+    public string DataRoot => Root.Child("data");
+    public string WorkRoot => Root.Child("work");
+    public ServiceProvider Services { get; }
+    public Database Database => Services.GetRequiredService<Database>();
+    public SettingsRepository Settings => Services.GetRequiredService<SettingsRepository>();
+    public ProviderRepository Providers => Services.GetRequiredService<ProviderRepository>();
+    public WorkspaceRepository Workspaces => Services.GetRequiredService<WorkspaceRepository>();
+    public ConversationRepository Conversations => Services.GetRequiredService<ConversationRepository>();
+    public ApprovalRepository Approvals => Services.GetRequiredService<ApprovalRepository>();
+    public ToolRuleRepository ToolRules => Services.GetRequiredService<ToolRuleRepository>();
+    public CaptureRepository Captures => Services.GetRequiredService<CaptureRepository>();
+    public NoteRepository Notes => Services.GetRequiredService<NoteRepository>();
+    public TodoRepository Todos => Services.GetRequiredService<TodoRepository>();
+    public SlashCommandRepository SlashCommands => Services.GetRequiredService<SlashCommandRepository>();
+    public AgentTemplateRepository Templates => Services.GetRequiredService<AgentTemplateRepository>();
+    public McpRepository McpServers => Services.GetRequiredService<McpRepository>();
+    public AttachmentStore Attachments => Services.GetRequiredService<AttachmentStore>();
+    public SecretBox Secrets => Services.GetRequiredService<SecretBox>();
+    public ToolPolicyEngine Policies => Services.GetRequiredService<ToolPolicyEngine>();
+    public AppEventBus Events => Services.GetRequiredService<AppEventBus>();
 
-    public int Calls { get; private set; }
-    public List<IReadOnlyList<ChatMessage>> Seen { get; } = [];
-
-    public ScriptedChatClient Respond(params AIContent[] contents)
+    public TestHarness()
     {
-        _turns.Enqueue((_, _) => [new ChatResponseUpdate(ChatRole.Assistant, contents)]);
-        return this;
+        Directory.CreateDirectory(DataRoot);
+        Directory.CreateDirectory(WorkRoot);
+        var collection = new ServiceCollection();
+        collection.AddMochiCore(DataRoot);
+        Services = collection.BuildServiceProvider();
+        Database.Initialize();
+        Settings.SetDefaultWorkingDirectory(WorkRoot);
     }
 
-    public ScriptedChatClient RespondText(params string[] chunks)
-    {
-        _turns.Enqueue((_, _) => chunks.Select(chunk => new ChatResponseUpdate(ChatRole.Assistant, chunk)).ToList());
-        return this;
-    }
-
-    public ScriptedChatClient Fail(Exception exception)
-    {
-        _turns.Enqueue((_, _) => throw exception);
-        return this;
-    }
-
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
-
-    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        Calls++;
-        var list = messages.ToList();
-        Seen.Add(list);
-        if (_turns.Count == 0)
-        {
-            throw new InvalidOperationException("没有预设的模型响应");
-        }
-
-        var turn = _turns.Dequeue();
-        foreach (var update in turn(list, options))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return update;
-        }
-
-        await Task.CompletedTask;
-    }
-
-    public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-    public void Dispose()
-    {
-    }
-}
-
-public sealed class HangingChatClient : IChatClient
-{
-    public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException();
-
-    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        Started.TrySetResult();
-        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-        yield break;
-    }
-
-    public object? GetService(Type serviceType, object? serviceKey = null) => null;
-
-    public void Dispose()
-    {
-    }
-}
-
-public static class TestTools
-{
-    public static AIFunction Echo(string name = "echo")
-        => AIFunctionFactory.Create((Func<string, string>)(text => name + ":" + text), name, "回显文本");
-
-    public static FunctionCallContent Call(string callId, string name, string text)
-        => new(callId, name, new Dictionary<string, object?> { ["text"] = text });
-
-    public static AIFunction ShowCard(AgentBuildContext context)
-        => AIFunctionFactory.Create(
-            async (string title, string questions, CancellationToken cancellationToken) =>
-            {
-                if (context.RequestCard is null)
-                {
-                    return "错误：当前运行环境不支持卡片。";
-                }
-
-                return await context.RequestCard(title, questions, cancellationToken);
-            },
-            "show_card",
-            "显示卡片");
-
-    public static AIAgent BuildAgent(AgentBuildContext context, IChatClient chat, IEnumerable<AITool> tools)
-    {
-        var options = new HarnessAgentOptions
-        {
-            DisableFileMemory = true,
-            DisableWebSearch = true,
-            DisableAgentSkillsProvider = true,
-            DisableAgentModeProvider = true,
-            DisableTodoProvider = true,
-            DisableOpenTelemetry = true,
-            MaximumIterationsPerRequest = 8,
-            ToolApprovalAgentOptions = new ToolApprovalAgentOptions
-            {
-                AutoApprovalRules =
-                [
-                    rule => ValueTask.FromResult(context.ToolPolicies.GetEffective(rule.FunctionCallContent.Name) == ToolPolicyKind.Allow),
-                ],
-            },
-            ChatOptions = new ChatOptions { Tools = tools.ToList() },
-        };
-        return chat.AsHarnessAgent(options);
-    }
-}
-
-public sealed class AgentTestHost : IDisposable
-{
-    public AgentTestHost(IEnumerable<AITool>? tools = null)
-    {
-        Temp = new TempDb();
-        Sessions = new SessionStore(Temp.Db);
-        Approvals = new ApprovalStore(Temp.Db);
-        Settings = new SettingsService(Temp.Db, Temp.Root);
-        Providers = new ProviderStore(Temp.Db);
-        Workspaces = new WorkspaceStore(Temp.Db);
-        Data = new MochiDataStore(Temp.Db);
-        Attachments = new AttachmentStore(Temp.Root);
-        Clipboard = new ClipboardService();
-        PolicyStore = new ToolPolicyStore(Temp.Db);
-        Policies = new ToolPolicyService(PolicyStore);
-        Profile = Providers.Add("测试模型", ProviderKind.OpenAICompatible, "https://example.invalid/v1", "test-model", "sk-test");
-        Settings.SetDefaultModelProfileId(Profile.Id);
-        Chat = new ScriptedChatClient();
-        Tools = tools?.ToList() ?? [];
-        Events.Published += sessionEvent =>
-        {
-            lock (_seenLock)
-            {
-                Seen.Add(sessionEvent);
-            }
-        };
-        Runner = NewRunner(Chat, Tools);
-    }
-
-    private readonly object _seenLock = new();
-
-    public TempDb Temp { get; }
-    public SessionStore Sessions { get; }
-    public ApprovalStore Approvals { get; }
-    public SettingsService Settings { get; }
-    public ProviderStore Providers { get; }
-    public WorkspaceStore Workspaces { get; }
-    public MochiDataStore Data { get; }
-    public AttachmentStore Attachments { get; }
-    public ClipboardService Clipboard { get; }
-    public ToolPolicyStore PolicyStore { get; }
-    public ToolPolicyService Policies { get; }
-    public SessionEventBus Events { get; } = new();
-    public List<SessionEvent> Seen { get; } = [];
-    public ProviderProfile Profile { get; }
-    public ScriptedChatClient Chat { get; }
-    public IList<AITool> Tools { get; set; }
-    public ChatRunner Runner { get; }
-
-    public ChatRunner NewRunner(IChatClient chat, IList<AITool>? tools = null)
+    public SessionEngine CreateEngine(Func<AgentBuildContext, AIAgent> builder)
         => new(
-            Sessions,
+            DataRoot,
+            Conversations,
             Approvals,
             Settings,
             Providers,
             Workspaces,
-            Data,
-            Clipboard,
+            Captures,
+            Notes,
+            Todos,
+            Attachments,
+            Secrets,
+            Services.GetRequiredService<ClipboardAdapter>(),
             Policies,
-            context => TestTools.BuildAgent(context, chat, tools ?? Tools),
-            Events);
+            Events,
+            builder,
+            Services.GetRequiredService<McpHost>(),
+            Templates);
 
-    public MessageRecord AssistantMessage(string sessionId)
-        => Sessions.GetMessages(sessionId).Last(message => message.Role == MessageRole.Assistant);
+    public AgentBuildContext CreateBuildContext(
+        string conversationId,
+        AppMode mode = AppMode.Work,
+        IReadOnlySet<string>? enabledGroups = null,
+        Func<string, string, CancellationToken, Task<string>>? requestCard = null)
+    {
+        var profile = Providers.GetDefault() ?? Providers.Add("Mock", ProviderKind.OpenAICompatible, "https://example.invalid/v1", "mock-model", "test-key");
+        return new AgentBuildContext
+        {
+            ConversationId = conversationId,
+            Mode = mode,
+            Profile = profile,
+            ApiKey = "test-key",
+            PathGuard = new PathGuard(WorkRoot, Settings.GetWhitelistDirectories()),
+            ToolPolicies = Policies,
+            EnabledToolGroups = enabledGroups ?? ToolGroups.DefaultFor(mode),
+            Captures = Captures,
+            Notes = Notes,
+            Todos = Todos,
+            Conversations = Conversations,
+            Clipboard = Services.GetRequiredService<ClipboardAdapter>(),
+            Secrets = Secrets,
+            SearchConfig = Settings.GetSearchConfig(),
+            Templates = Templates.List(),
+            RequestCardAsync = requestCard,
+        };
+    }
 
-    public void Dispose() => Temp.Dispose();
+    public void Dispose()
+    {
+        Services.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        Root.Dispose();
+    }
+}
+
+internal sealed class ScriptedChatClient(
+    Func<IReadOnlyList<ChatMessage>, ChatOptions?, CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> handler) : IChatClient
+{
+    public List<IReadOnlyList<ChatMessage>> Calls { get; } = [];
+
+    public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        var list = messages.ToList();
+        Calls.Add(list);
+        var updates = new List<ChatResponseUpdate>();
+        await foreach (var item in handler(list, options, cancellationToken))
+        {
+            updates.Add(item);
+        }
+
+        return updates.ToChatResponse();
+    }
+
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var list = messages.ToList();
+        Calls.Add(list);
+        await foreach (var item in handler(list, options, cancellationToken))
+        {
+            yield return item;
+        }
+    }
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+    public void Dispose() { }
 }
