@@ -240,6 +240,15 @@ public sealed partial class TodosView : UserControl
         var dueField = new StackPanel { Spacing = 4 };
         dueField.Children.Add(dueBox);
         dueField.Children.Add(dueRow);
+        var dueError = new TextBlock
+        {
+            Text = "到期日格式应为 yyyy-MM-dd，例如 2026-01-31。",
+            FontSize = 11,
+            Foreground = MochiPalette.Error(ActualTheme == ElementTheme.Dark),
+            Visibility = Visibility.Collapsed,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        dueField.Children.Add(dueError);
         var tagsBox = new TextBox { Text = todo?.Tags ?? "", PlaceholderText = "标签（可选）" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tagsBox, "待办标签");
         var panel = new StackPanel { Spacing = 8 };
@@ -256,8 +265,17 @@ public sealed partial class TodosView : UserControl
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
-        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text);
-        titleBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text);
+        void UpdateDialogState()
+        {
+            var dueText = dueBox.Text.Trim();
+            var dueValid = dueText.Length == 0 || DateTime.TryParseExact(dueText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+            dueError.Visibility = dueValid ? Visibility.Collapsed : Visibility.Visible;
+            dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text) && dueValid;
+        }
+
+        titleBox.TextChanged += (_, _) => UpdateDialogState();
+        dueBox.TextChanged += (_, _) => UpdateDialogState();
+        UpdateDialogState();
         DialogTheme.Apply(dialog);
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
