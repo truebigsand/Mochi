@@ -154,24 +154,38 @@ public sealed class MochiToolSet(AgentBuildContext context)
         foreach (var todo in todos)
         {
             var mark = todo.Status == TodoStatuses.Done ? "[x]" : "[ ]";
-            AppendLine(builder, $"id={todo.Id} {mark} 标题={todo.Title} 标签={todo.Tags} 备注={Truncate(todo.Notes, 160)} 创建={FormatTime(todo.CreatedAt)}");
+            var due = todo.DueDate is long dueMs
+                ? $" 到期={FormatDue(dueMs)}" + (todo.Status == TodoStatuses.Open && dueMs < DateTimeOffset.Now.ToUnixTimeMilliseconds() ? "（已逾期）" : "")
+                : "";
+            AppendLine(builder, $"id={todo.Id} {mark} 标题={todo.Title} 标签={todo.Tags} 备注={Truncate(todo.Notes, 160)} 创建={FormatTime(todo.CreatedAt)}{due}");
         }
 
         return builder.ToString().TrimEnd();
     }
 
-    public string TodosCreate([Description("待办标题")] string title, [Description("备注，可留空")] string notes = "", [Description("标签，可留空")] string tags = "")
+    public string TodosCreate([Description("待办标题")] string title, [Description("备注，可留空")] string notes = "", [Description("标签，可留空")] string tags = "", [Description("到期日 yyyy-MM-dd，可留空")] string dueDate = "")
     {
         if (string.IsNullOrWhiteSpace(title))
         {
             return "错误：待办标题不能为空。";
         }
 
-        var todo = _data.AddTodo(title.Trim(), string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(), string.IsNullOrWhiteSpace(tags) ? null : tags.Trim(), _sessionId);
+        long? due = null;
+        if (!string.IsNullOrWhiteSpace(dueDate))
+        {
+            if (!MochiDataStore.TryParseLocalDay(dueDate, out var date))
+            {
+                return "错误：到期日格式应为 yyyy-MM-dd。";
+            }
+
+            due = EndOfLocalDayMs(date);
+        }
+
+        var todo = _data.AddTodo(title.Trim(), string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(), string.IsNullOrWhiteSpace(tags) ? null : tags.Trim(), _sessionId, due);
         return $"已创建待办，id={todo.Id}，标题={todo.Title}";
     }
 
-    public string TodosUpdate([Description("待办 id")] string id, [Description("新标题，留空不修改")] string? title = null, [Description("新备注，留空不修改")] string? notes = null, [Description("新状态：open 或 done，留空不修改")] string? status = null, [Description("新标签，留空不修改")] string? tags = null)
+    public string TodosUpdate([Description("待办 id")] string id, [Description("新标题，留空不修改")] string? title = null, [Description("新备注，留空不修改")] string? notes = null, [Description("新状态：open 或 done，留空不修改")] string? status = null, [Description("新标签，留空不修改")] string? tags = null, [Description("新到期日 yyyy-MM-dd，留空不修改，填 - 清除")] string? dueDate = null)
     {
         var todo = _data.GetTodo(id);
         if (todo is null)
@@ -185,6 +199,24 @@ public sealed class MochiToolSet(AgentBuildContext context)
             newStatus = status.Trim().ToLowerInvariant() == TodoStatuses.Done ? TodoStatuses.Done : TodoStatuses.Open;
         }
 
+        var newDue = todo.DueDate;
+        if (!string.IsNullOrWhiteSpace(dueDate))
+        {
+            var value = dueDate.Trim();
+            if (value == "-")
+            {
+                newDue = null;
+            }
+            else if (MochiDataStore.TryParseLocalDay(value, out var date))
+            {
+                newDue = EndOfLocalDayMs(date);
+            }
+            else
+            {
+                return "错误：到期日格式应为 yyyy-MM-dd。";
+            }
+        }
+
         _data.UpdateTodo(todo with
         {
             Title = string.IsNullOrWhiteSpace(title) ? todo.Title : title.Trim(),
@@ -192,6 +224,7 @@ public sealed class MochiToolSet(AgentBuildContext context)
             Status = newStatus,
             CompletedAt = newStatus == TodoStatuses.Done ? (todo.CompletedAt ?? SessionStore.NowMs()) : null,
             Tags = tags is null ? todo.Tags : (string.IsNullOrWhiteSpace(tags) ? null : tags.Trim()),
+            DueDate = newDue,
         });
         return $"已更新待办 {id}";
     }
@@ -365,6 +398,11 @@ public sealed class MochiToolSet(AgentBuildContext context)
     private static void AppendLine(StringBuilder builder, string line) => builder.AppendLine(line).AppendLine();
 
     private static string FormatTime(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
+    private static string FormatDue(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).ToLocalTime().ToString("yyyy-MM-dd");
+
+    private static long EndOfLocalDayMs(DateTime day)
+        => new DateTimeOffset(new DateTime(day.Year, day.Month, day.Day, 23, 59, 59, DateTimeKind.Local)).ToUnixTimeMilliseconds();
 
     private static string Truncate(string? text, int maxLength)
     {

@@ -74,6 +74,45 @@ public class MochiToolsTests
     }
 
     [Fact]
+    public async Task TodoToolsHandleDueDate()
+    {
+        using var host = new AgentTestHost();
+        host.Policies.SetOverride("todos_create", ToolPolicyKind.Allow);
+        host.Policies.SetOverride("todos_update", ToolPolicyKind.Allow);
+
+        var created = await Function(host, "todos_create").InvokeAsync(new AIFunctionArguments
+        {
+            ["title"] = "交报告",
+            ["dueDate"] = "2026-12-31",
+        });
+        Assert.Contains("已创建待办", created?.ToString() ?? "");
+        var todo = host.Data.ListTodos().Single();
+        Assert.NotNull(todo.DueDate);
+        var local = DateTimeOffset.FromUnixTimeMilliseconds(todo.DueDate!.Value).ToLocalTime();
+        Assert.Equal("2026-12-31", local.ToString("yyyy-MM-dd"));
+        Assert.Equal("23:59", local.ToString("HH:mm"));
+
+        var listed = await Function(host, "todos_list").InvokeAsync(new AIFunctionArguments { ["status"] = "all" });
+        Assert.Contains("到期=2026-12-31", listed?.ToString() ?? "");
+
+        var invalid = await Function(host, "todos_create").InvokeAsync(new AIFunctionArguments
+        {
+            ["title"] = "坏日期",
+            ["dueDate"] = "2026/12/31",
+        });
+        Assert.Contains("错误：到期日格式应为 yyyy-MM-dd。", invalid?.ToString() ?? "");
+        Assert.Single(host.Data.ListTodos());
+
+        var cleared = await Function(host, "todos_update").InvokeAsync(new AIFunctionArguments
+        {
+            ["id"] = todo.Id,
+            ["dueDate"] = "-",
+        });
+        Assert.Contains("已更新待办", cleared?.ToString() ?? "");
+        Assert.Null(host.Data.GetTodo(todo.Id)!.DueDate);
+    }
+
+    [Fact]
     public async Task WriteToolsRequireApprovalByDefaultAndReadToolsDoNot()
     {
         using var host = new AgentTestHost();
