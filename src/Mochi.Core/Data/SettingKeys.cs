@@ -15,7 +15,7 @@ public static class SettingKeys
     public const string DailyTab = "dailyTab";
     public const string LastDailySession = "lastDailySession";
     public const string LastWorkSession = "lastWorkSession";
-    public const string LastWorkspaceId = "lastWorkspaceId";
+    public const string LastWorkspaceId = "workWorkspaceId";
     public const string WorkPanel = "workPanel";
     public const string WorkDailySessions = "workDailySessions";
     public const string SettingsSection = "settingsSection";
@@ -26,9 +26,9 @@ public static class SettingKeys
     public const string PetTopmost = "petTopmost";
     public const string PetX = "petX";
     public const string PetY = "petY";
-    public const string LastPetSession = "lastPetSession";
+    public const string LastPetSession = "petSessionId";
     public const string HotkeyModifiers = "hotkeyModifiers";
-    public const string HotkeyKey = "hotkeyKey";
+    public const string HotkeyVirtualKey = "hotkeyVirtualKey";
     public const string SendKeyMode = "sendKeyMode";
 
     public const string MainX = "mainX";
