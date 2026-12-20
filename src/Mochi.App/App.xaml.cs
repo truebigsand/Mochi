@@ -1,6 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Mochi.App.Services;
+using Mochi.App.Shell;
 using Mochi.Core.Data;
 
 namespace Mochi.App;

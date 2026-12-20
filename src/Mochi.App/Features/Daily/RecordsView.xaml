@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Mochi.App.Features.Daily.RecordsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,20,28,16" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="记录" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Content="＋ 记一条" Click="Add_Click" Style="{StaticResource BrandAccentButtonStyle}" />
+            <Button Content="从剪贴板记一条" Click="Clipboard_Click" Style="{StaticResource MochiSubtleButtonStyle}" />
+            <TextBox x:Name="SearchBox" PlaceholderText="搜索记录" Width="260" TextChanged="Search_TextChanged" VerticalAlignment="Center" AutomationProperties.Name="搜索记录" />
+            <ToggleButton x:Name="RangeAllButton" Content="全部" IsChecked="True" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="全部记录" />
+            <ToggleButton x:Name="RangeTodayButton" Content="今天" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="今天记录" />
+            <ToggleButton x:Name="RangeWeekButton" Content="近 7 天" Style="{StaticResource NavToggleSmallStyle}" Padding="10,6" VerticalAlignment="Center" Click="Range_Click" AutomationProperties.Name="近七天记录" />
+        </StackPanel>
+        <InfoBar AutomationProperties.LiveSetting="Polite" Grid.Row="1" x:Name="StatusBar" IsOpen="False" IsClosable="True" CornerRadius="10" />
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ItemsPanel" Spacing="10" Padding="0,4,0,12" />
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" AutomationProperties.LiveSetting="Polite" x:Name="EmptyText" Text="还没有记录。点「记一条」，或把文本拖到桌宠上。" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Visibility="Collapsed" />
+    </Grid>
+</UserControl>

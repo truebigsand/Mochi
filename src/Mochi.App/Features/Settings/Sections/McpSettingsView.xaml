@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="Mochi.App.Features.Settings.Sections.McpSettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="MCP 服务" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="配置 stdio 或 Streamable HTTP MCP 服务；工具仅在工作模式可用。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+            <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="服务列表" FontSize="12" Opacity="0.65" />
+                <ListView Grid.Row="1" x:Name="ServersList" SelectionChanged="ServersList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="MCP 服务列表" />
+                <TextBlock Grid.Row="1" AutomationProperties.LiveSetting="Polite" x:Name="EmptyText" Text="还没有 MCP 服务。点「新建」或「导入 JSON」添加。" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" FontSize="12" Opacity="0.6" TextWrapping="Wrap" TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                <StackPanel Grid.Row="2" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="NewButton" Content="新建" Click="New_Click" />
+                        <Button x:Name="DeleteButton" Content="删除" Click="Delete_Click" />
+                        <Button x:Name="ImportButton" Content="导入 JSON" Click="Import_Click" />
+                    </StackPanel>
+                    <Button x:Name="RefreshButton" Content="刷新连接" Click="Refresh_Click" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Grid>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+                    <TextBlock x:Name="FormTitle" Text="新建 MCP 服务" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="名称（会作为工具前缀 mcp__名称__工具）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="NameBox" AutomationProperties.Name="MCP 服务名称" />
+                    <TextBlock Text="传输方式" FontSize="12" Opacity="0.65" />
+                    <ComboBox x:Name="TransportBox" HorizontalAlignment="Stretch" AutomationProperties.Name="传输方式">
+                        <ComboBoxItem Content="stdio（本地进程）" />
+                        <ComboBoxItem Content="HTTP（Streamable HTTP）" />
+                    </ComboBox>
+                    <TextBlock Text="命令（stdio，例如 npx、python、uvx）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="CommandBox" AutomationProperties.Name="启动命令" />
+                    <TextBlock Text="参数（每行一个）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="ArgsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="120" FontFamily="Consolas" AutomationProperties.Name="命令参数" />
+                    <TextBlock Text="URL（HTTP，例如 https://example.com/mcp）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="UrlBox" AutomationProperties.Name="服务 URL" />
+                    <TextBlock Text="请求头（每行 Key: Value；DPAPI 加密保存）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="HeadersBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" MaxHeight="110" FontFamily="Consolas" AutomationProperties.Name="请求头" />
+                    <TextBlock Text="环境变量（每行 Key: Value；DPAPI 加密保存）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="EnvBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" MaxHeight="110" FontFamily="Consolas" AutomationProperties.Name="环境变量" />
+                    <TextBlock Text="自动允许的工具名（每行一个，不填则每次询问）" FontSize="12" Opacity="0.65" />
+                    <TextBox x:Name="AutoAllowBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="90" FontFamily="Consolas" AutomationProperties.Name="自动允许的工具" />
+                    <CheckBox x:Name="EnabledBox" Content="启用此服务" IsChecked="True" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="SaveButton" Content="保存" Click="Save_Click" Style="{StaticResource BrandAccentButtonStyle}" />
+                        <Button Content="取消" Click="Cancel_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>
