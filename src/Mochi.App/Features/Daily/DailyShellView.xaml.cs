@@ -100,18 +100,9 @@ public sealed partial class DailyShellView : UserControl
         RefreshConversationList();
     }
 
-    public void DeliverToChat(string text, string? conversationId = null)
+    public void OpenChatWithDraft(string text)
     {
-        Conversation conv;
-        if (!string.IsNullOrWhiteSpace(conversationId) && _host.Conversations.Get(conversationId) is { } target)
-        {
-            conv = target;
-        }
-        else
-        {
-            conv = _vm.EnsureActiveConversation();
-        }
-
+        var conv = _vm.EnsureActiveConversation();
         _vm.ActiveConversationId = conv.Id;
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);

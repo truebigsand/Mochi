@@ -104,6 +104,8 @@
                              FontWeight="SemiBold"
                              BorderThickness="0"
                              Background="Transparent"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
                              TextChanged="OnEditorChanged">
                         <TextBox.Resources>
                             <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
@@ -120,6 +122,7 @@
                              PlaceholderText="标签（可选）"
                              FontSize="12"
                              VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
                              BorderThickness="0"
                              Background="Transparent"
                              TextChanged="OnEditorChanged">

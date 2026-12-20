@@ -15,11 +15,16 @@
             </Grid.ColumnDefinitions>
             <TextBox x:Name="FilterBox"
                      PlaceholderText="筛选文件…"
+                     Height="30"
+                     MinHeight="30"
                      FontSize="12"
                      Padding="8,4"
+                     VerticalContentAlignment="Center"
                      TextChanged="OnFilterChanged" />
             <Button Grid.Column="1"
                     Style="{StaticResource IconButtonStyle}"
+                    Width="30"
+                    Height="30"
                     Click="OnRefreshClicked"
                     ToolTipService.ToolTip="刷新目录">
                 <FontIcon Glyph="&#xE72C;" FontSize="12" />

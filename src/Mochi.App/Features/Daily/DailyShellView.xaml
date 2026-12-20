@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="240" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -91,10 +91,12 @@
                      Grid.Row="2"
                      PlaceholderText="筛选对话…"
                      FontSize="12"
-                     Padding="9,5"
+                     Height="32"
+                     Padding="10,5"
                      Margin="0,0,0,8"
                      BorderBrush="{StaticResource MochiBorderBrush}"
-                     CornerRadius="6"
+                     CornerRadius="8"
+                     VerticalContentAlignment="Center"
                      TextChanged="OnSearchChanged" />
 
             <!-- 对话列表 -->
@@ -137,6 +139,12 @@
         <ContentControl x:Name="SectionHost"
                         Grid.Column="1"
                         HorizontalContentAlignment="Stretch"
-                        VerticalContentAlignment="Stretch" />
+                        VerticalContentAlignment="Stretch">
+            <ContentControl.ContentTransitions>
+                <TransitionCollection>
+                    <ContentThemeTransition />
+                </TransitionCollection>
+            </ContentControl.ContentTransitions>
+        </ContentControl>
     </Grid>
 </UserControl>

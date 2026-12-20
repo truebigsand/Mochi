@@ -18,15 +18,17 @@
             <Grid Grid.Row="0">
                 <StackPanel Spacing="2">
                     <TextBlock Text="速记" Style="{StaticResource SectionHeadingStyle}" />
-                    <TextBlock Text="收集碎片想法、链接与剪贴板内容，可多选投递到对话汇总。" Style="{StaticResource MutedCaptionStyle}" />
+                    <TextBlock Text="收集碎片想法、链接与剪贴板内容，可多选汇总到对话。" Style="{StaticResource MutedCaptionStyle}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="DeliverSelectedButton"
                             Visibility="Collapsed"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Content="投递到对话总结"
+                            Height="34"
+                            Content="汇总到对话"
                             Click="OnDeliverSelectedClicked" />
                     <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="34"
                             Content="从剪贴板导入"
                             Click="OnImportClipboardClicked" />
                 </StackPanel>
@@ -39,6 +41,8 @@
                 </Grid.ColumnDefinitions>
                 <ComboBox x:Name="RangeCombo"
                           Width="128"
+                          Height="34"
+                          VerticalAlignment="Center"
                           SelectedIndex="0"
                           SelectionChanged="OnFilterChanged">
                     <ComboBoxItem Content="全部时间" Tag="all" />
@@ -47,9 +51,12 @@
                 </ComboBox>
                 <TextBox x:Name="SearchBox"
                          Grid.Column="1"
+                         Height="34"
+                         VerticalAlignment="Center"
+                         VerticalContentAlignment="Center"
                          PlaceholderText="搜索速记正文或标签…"
-                         MaxWidth="360"
-                         HorizontalAlignment="Left"
+                         MaxWidth="420"
+                         HorizontalAlignment="Stretch"
                          TextChanged="OnSearchChanged" />
             </Grid>
         </Grid>

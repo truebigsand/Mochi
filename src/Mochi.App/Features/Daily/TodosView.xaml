@@ -21,6 +21,8 @@
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
                 <ComboBox x:Name="StatusFilterCombo"
                           Width="128"
+                          Height="34"
+                          VerticalAlignment="Center"
                           SelectedIndex="0"
                           SelectionChanged="OnFilterChanged">
                     <ComboBoxItem Content="未完成" Tag="open" />
@@ -29,6 +31,9 @@
                 </ComboBox>
                 <TextBox x:Name="SearchBox"
                          Width="280"
+                         Height="34"
+                         VerticalAlignment="Center"
+                         VerticalContentAlignment="Center"
                          PlaceholderText="搜索待办标题或备注…"
                          TextChanged="OnSearchChanged" />
             </StackPanel>
@@ -44,13 +49,20 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="NewTitleBox"
+                             Height="34"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
                              PlaceholderText="新增待办标题…"
                              KeyDown="OnNewTitleKeyDown" />
                     <TextBox x:Name="DueDateBox"
                              Grid.Column="1"
+                             Height="34"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center"
                              PlaceholderText="截止 yyyy-MM-dd" />
                     <Button Grid.Column="2"
                             Style="{StaticResource PrimaryButtonStyle}"
+                            Height="34"
                             Content="添加待办"
                             Click="OnAddClicked" />
                 </Grid>

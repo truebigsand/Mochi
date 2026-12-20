@@ -350,7 +350,7 @@ public sealed partial class OverlayWindow : Window
         {
             AskMessagesPanel.Children.Add(new TextBlock
             {
-                Text = "输入一句话即可快速提问；点击右上角可投递到主窗口继续。",
+                Text = "输入一句话即可快速提问；点击右上角可打开主窗口。",
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
@@ -598,21 +598,14 @@ public sealed partial class OverlayWindow : Window
 
     private void OnCollapseClicked(object sender, RoutedEventArgs e) => SetExpanded(false);
 
-    private void OnDeliverClicked(object sender, RoutedEventArgs e)
+    private void OnOpenMainClicked(object sender, RoutedEventArgs e) => _showMain();
+
+    private void OnExpandedKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        _showMain();
-        if (_askTab)
+        if (e.Key == VirtualKey.Escape)
         {
-            var convId = EnsureOverlayConversation();
-            _host.Navigation.OpenConversation(convId);
-        }
-        else if (!string.IsNullOrWhiteSpace(CaptureInputBox.Text))
-        {
-            _host.Navigation.DeliverToConversation(CaptureInputBox.Text.Trim());
-        }
-        else
-        {
-            _host.Navigation.OpenDailySection("captures");
+            e.Handled = true;
+            SetExpanded(false);
         }
     }
 

@@ -38,10 +38,11 @@
                 Background="{StaticResource MochiAcrylicPanelBrush}"
                 BorderBrush="{StaticResource MochiBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="8">
+                CornerRadius="8"
+                KeyDown="OnExpandedKeyDown">
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="40" />
+                    <RowDefinition Height="44" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
@@ -58,7 +59,7 @@
                       BorderBrush="{StaticResource MochiBorderBrush}"
                       BorderThickness="0,0,0,1"
                       CornerRadius="7,7,0,0"
-                      Padding="8,0,6,0"
+                      Padding="10,0,8,0"
                       PointerPressed="OnHeaderPointerPressed"
                       PointerMoved="OnHeaderPointerMoved"
                       PointerReleased="OnHeaderPointerReleased"
@@ -69,44 +70,62 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 双标签：快问 / 速记 -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                        <Button x:Name="AskTabButton"
-                                Content="快问"
-                                Style="{StaticResource SegmentButtonStyle}"
-                                Padding="10,4"
-                                Click="OnAskTabClicked"
-                                AutomationProperties.Name="切换到快问" />
-                        <Button x:Name="CaptureTabButton"
-                                Content="速记"
-                                Style="{StaticResource SegmentButtonStyle}"
-                                Padding="10,4"
-                                Click="OnCaptureTabClicked"
-                                AutomationProperties.Name="切换到速记" />
-                    </StackPanel>
+                    <!-- 双标签：快问 / 速记（统一分段槽） -->
+                    <Border Grid.Column="0"
+                            Background="{StaticResource MochiSurfaceAltBrush}"
+                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="2"
+                            Height="30"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button x:Name="AskTabButton"
+                                    Content="快问"
+                                    Style="{StaticResource SegmentButtonStyle}"
+                                    Height="24"
+                                    Padding="10,0"
+                                    FontSize="12"
+                                    Click="OnAskTabClicked"
+                                    AutomationProperties.Name="切换到快问" />
+                            <Button x:Name="CaptureTabButton"
+                                    Content="速记"
+                                    Style="{StaticResource SegmentButtonStyle}"
+                                    Height="24"
+                                    Padding="10,0"
+                                    FontSize="12"
+                                    Click="OnCaptureTabClicked"
+                                    AutomationProperties.Name="切换到速记" />
+                        </StackPanel>
+                    </Border>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <Button Style="{StaticResource IconButtonStyle}"
-                                Width="26"
-                                Height="26"
-                                Click="OnDeliverClicked"
-                                ToolTipService.ToolTip="投递到主窗口"
-                                AutomationProperties.Name="投递到主窗口">
-                            <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                                Width="28"
+                                Height="28"
+                                Click="OnOpenMainClicked"
+                                ToolTipService.ToolTip="打开主窗口"
+                                AutomationProperties.Name="打开主窗口">
+                            <FontIcon Glyph="&#xE80F;" FontSize="12.5" />
                         </Button>
                         <Button Style="{StaticResource IconButtonStyle}"
-                                Width="26"
-                                Height="26"
+                                Width="28"
+                                Height="28"
                                 Click="OnCollapseClicked"
-                                ToolTipService.ToolTip="收起"
+                                ToolTipService.ToolTip="收起 (Esc)"
                                 AutomationProperties.Name="收起悬浮窗">
-                            <FontIcon Glyph="&#xE738;" FontSize="12" />
+                            <FontIcon Glyph="&#xE738;" FontSize="12.5" />
                         </Button>
                     </StackPanel>
                 </Grid>
 
                 <!-- 快问标签内容 -->
                 <Grid x:Name="AskPane" Grid.Row="1" Padding="10" RowSpacing="8">
+                    <Grid.ChildrenTransitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition FromVerticalOffset="8" />
+                        </TransitionCollection>
+                    </Grid.ChildrenTransitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
@@ -121,7 +140,7 @@
                             BorderBrush="{StaticResource MochiBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
-                            Padding="6">
+                            Padding="6,4">
                         <Grid ColumnSpacing="6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -132,7 +151,10 @@
                                      AcceptsReturn="False"
                                      BorderThickness="0"
                                      Background="Transparent"
-                                     Padding="8,6"
+                                     MinHeight="32"
+                                     Padding="8,5"
+                                     VerticalAlignment="Center"
+                                     VerticalContentAlignment="Center"
                                      FontSize="12.5"
                                      KeyDown="OnAskInputKeyDown">
                                 <TextBox.Resources>
@@ -158,6 +180,11 @@
 
                 <!-- 速记标签内容 -->
                 <Grid x:Name="CapturePane" Grid.Row="1" Padding="10" RowSpacing="8" Visibility="Collapsed">
+                    <Grid.ChildrenTransitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition FromVerticalOffset="8" />
+                        </TransitionCollection>
+                    </Grid.ChildrenTransitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />

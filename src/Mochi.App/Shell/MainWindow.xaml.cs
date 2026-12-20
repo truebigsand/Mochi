@@ -49,11 +49,13 @@ public sealed partial class MainWindow : Window
         _host.Navigation.ModeRequested += ShowMode;
         _host.Navigation.SettingsRequested += ShowSettings;
         _host.Navigation.DailySectionRequested += OnDailySectionRequested;
-        _host.Navigation.DeliverRequested += OnDeliverRequested;
+        _host.Navigation.SummarizeRequested += OnSummarizeRequested;
         _host.Navigation.OpenConversationRequested += OnOpenConversationRequested;
         _host.Navigation.NewConversationRequested += OnNewConversationRequested;
         _host.Navigation.CommandPaletteRequested += ShowCommandPalette;
 
+        RootGrid.Loaded += OnRootLoaded;
+        AppWindow.Changed += OnAppWindowChanged;
         Closed += OnWindowClosed;
         AppWindow.Closing += OnAppWindowClosing;
 
@@ -272,13 +274,39 @@ public sealed partial class MainWindow : Window
     {
         if (_host.Theme.Palette == ThemePalette.Mochi)
         {
-            BrandBadge.CornerRadius = new CornerRadius(10);
+            BrandBadge.CornerRadius = new CornerRadius(12);
             BrandGlyph.Text = "麻";
         }
         else
         {
-            BrandBadge.CornerRadius = new CornerRadius(6);
+            BrandBadge.CornerRadius = new CornerRadius(7);
             BrandGlyph.Text = "M";
+        }
+    }
+
+    private void OnRootLoaded(object sender, RoutedEventArgs e) => UpdateRightInset();
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidSizeChange || args.DidPresenterChange)
+        {
+            UpdateRightInset();
+        }
+    }
+
+    private void UpdateRightInset()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var dpi = GetDpiForWindow(hwnd);
+            var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+            var rightPx = AppWindow.TitleBar.RightInset;
+            var rightDip = rightPx > 0 ? Math.Ceiling(rightPx / scale) : 146;
+            AppBarGrid.Padding = new Thickness(14, 0, Math.Max(rightDip, 140), 0);
+        }
+        catch (Exception)
+        {
         }
     }
 
@@ -297,10 +325,10 @@ public sealed partial class MainWindow : Window
         _dailyView?.SelectSection(section);
     }
 
-    private void OnDeliverRequested(string text, string? conversationId)
+    private void OnSummarizeRequested(string text)
     {
         ShowMode(AppMode.Daily);
-        _dailyView?.DeliverToChat(text, conversationId);
+        _dailyView?.OpenChatWithDraft(text);
     }
 
     private void OnOpenConversationRequested(string conversationId)
@@ -387,15 +415,20 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
+        RootGrid.Loaded -= OnRootLoaded;
+        AppWindow.Changed -= OnAppWindowChanged;
         _host.Theme.ThemeChanged -= OnThemeChanged;
         _host.Navigation.ModeRequested -= ShowMode;
         _host.Navigation.SettingsRequested -= ShowSettings;
         _host.Navigation.DailySectionRequested -= OnDailySectionRequested;
-        _host.Navigation.DeliverRequested -= OnDeliverRequested;
+        _host.Navigation.SummarizeRequested -= OnSummarizeRequested;
         _host.Navigation.OpenConversationRequested -= OnOpenConversationRequested;
         _host.Navigation.NewConversationRequested -= OnNewConversationRequested;
         _host.Navigation.CommandPaletteRequested -= ShowCommandPalette;
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
 
     public IntPtr Hwnd => WindowNative.GetWindowHandle(this);
 }

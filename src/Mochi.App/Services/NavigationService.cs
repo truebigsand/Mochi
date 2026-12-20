@@ -7,7 +7,7 @@ public sealed class NavigationService
     public event Action<AppMode>? ModeRequested;
     public event Action<string?>? SettingsRequested;
     public event Action<string>? DailySectionRequested;
-    public event Action<string, string?>? DeliverRequested;
+    public event Action<string>? SummarizeRequested;
     public event Action<string>? OpenConversationRequested;
     public event Action? NewConversationRequested;
     public event Action? CommandPaletteRequested;
@@ -38,10 +38,11 @@ public sealed class NavigationService
         DailySectionRequested?.Invoke(section);
     }
 
-    public void DeliverToConversation(string text, string? conversationId = null)
+    public void OpenDailyChatWithDraft(string text)
     {
         InSettings = false;
-        DeliverRequested?.Invoke(text, conversationId);
+        CurrentMode = AppMode.Daily;
+        SummarizeRequested?.Invoke(text);
     }
 
     public void OpenConversation(string conversationId)

@@ -21,6 +21,11 @@
                 BorderBrush="{StaticResource MochiBorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="16,8">
+            <Border.Transitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition FromVerticalOffset="-8" />
+                </TransitionCollection>
+            </Border.Transitions>
             <Grid MaxWidth="820" HorizontalAlignment="Stretch">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -96,6 +101,11 @@
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="10,6">
+                    <Border.Transitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition FromVerticalOffset="6" />
+                        </TransitionCollection>
+                    </Border.Transitions>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -124,6 +134,11 @@
                         CornerRadius="8"
                         Padding="6"
                         MaxHeight="220">
+                    <Border.Transitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition FromVerticalOffset="8" />
+                        </TransitionCollection>
+                    </Border.Transitions>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="PopupListPanel" Spacing="2" />
                     </ScrollViewer>
@@ -174,40 +189,46 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- 左侧工具按钮 -->
+                            <!-- 左侧工具按钮（统一 32px 高水平居中对齐） -->
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                 <Button x:Name="AttachButton"
                                         Style="{StaticResource IconButtonStyle}"
+                                        Width="32"
+                                        Height="32"
                                         Click="OnAttachClicked"
                                         ToolTipService.ToolTip="添加附件"
                                         AutomationProperties.Name="添加附件">
-                                    <FontIcon Glyph="&#xE723;" FontSize="13" />
+                                    <FontIcon Glyph="&#xE723;" FontSize="13.5" />
                                 </Button>
                                 <Button x:Name="ReferenceButton"
                                         Style="{StaticResource IconButtonStyle}"
+                                        Width="32"
+                                        Height="32"
                                         Click="OnReferenceClicked"
                                         ToolTipService.ToolTip="引用速记 / 笔记 / 待办 / 文件 (@)"
                                         AutomationProperties.Name="引用内容">
-                                    <FontIcon Glyph="&#xE8FA;" FontSize="13" />
+                                    <FontIcon Glyph="&#xE8FA;" FontSize="13.5" />
                                 </Button>
                                 <Button x:Name="ToolGroupsButton"
                                         Style="{StaticResource GhostButtonStyle}"
-                                        Padding="8,4"
+                                        Height="32"
+                                        Padding="8,0"
                                         FontSize="12"
                                         Click="OnToolGroupsClicked"
                                         AutomationProperties.Name="当前对话工具组">
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <FontIcon Glyph="&#xE90F;" FontSize="12" />
-                                        <TextBlock x:Name="ToolGroupsLabel" Text="工具" FontSize="12" />
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE90F;" FontSize="12.5" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="ToolGroupsLabel" Text="工具" FontSize="12" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
 
-                            <!-- 右侧模型选择 + 发送/停止 -->
+                            <!-- 右侧模型选择 + 发送/停止（统一 32px 高水平居中对齐） -->
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <ComboBox x:Name="ProviderCombo"
-                                          MinWidth="140"
-                                          MaxWidth="210"
+                                          MinWidth="148"
+                                          MaxWidth="220"
+                                          Height="32"
                                           FontSize="12"
                                           PlaceholderText="未选择模型"
                                           SelectionChanged="OnProviderSelectionChanged"
@@ -215,14 +236,16 @@
                                 <Button x:Name="StopButton"
                                         Visibility="Collapsed"
                                         Style="{StaticResource DangerButtonStyle}"
-                                        Padding="12,5"
+                                        Height="32"
+                                        Padding="12,0"
                                         FontSize="12.5"
                                         Content="停止"
                                         Click="OnStopClicked"
                                         AutomationProperties.Name="停止生成" />
                                 <Button x:Name="SendButton"
                                         Style="{StaticResource PrimaryButtonStyle}"
-                                        Padding="14,5"
+                                        Height="32"
+                                        Padding="14,0"
                                         FontSize="12.5"
                                         Content="发送"
                                         Click="OnSendClicked"

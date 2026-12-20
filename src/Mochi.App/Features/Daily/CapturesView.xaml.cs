@@ -166,7 +166,7 @@ public sealed partial class CapturesView : UserControl
     private void UpdateDeliverButton()
     {
         DeliverSelectedButton.Visibility = _selectedIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        DeliverSelectedButton.Content = $"投递到对话总结 ({_selectedIds.Count})";
+        DeliverSelectedButton.Content = $"汇总到对话 ({_selectedIds.Count})";
     }
 
     private void OnAddCaptureClicked(object sender, RoutedEventArgs e)
@@ -206,7 +206,7 @@ public sealed partial class CapturesView : UserControl
         var prompt = "请帮我归纳并总结以下速记内容，提炼核心要点和可执行的待办：\n\n" + string.Join("\n\n", selected);
         _selectedIds.Clear();
         UpdateDeliverButton();
-        _host.Navigation.DeliverToConversation(prompt);
+        _host.Navigation.OpenDailyChatWithDraft(prompt);
     }
 
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e) => Refresh();

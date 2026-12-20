@@ -49,7 +49,7 @@ internal static class SettingsUi
         };
     }
 
-    public static Border Card(ThemeService theme, UIElement content, double padding = 16) => new()
+    public static Border Card(ThemeService theme, UIElement content, double padding = 18) => new()
     {
         Background = theme.Brush("MochiSurfaceBrush"),
         BorderBrush = theme.Brush("MochiBorderBrush"),

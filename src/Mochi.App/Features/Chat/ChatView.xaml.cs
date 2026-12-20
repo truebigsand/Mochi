@@ -698,13 +698,25 @@ public sealed partial class ChatView : UserControl
     private void OnToolGroupsClicked(object sender, RoutedEventArgs e)
     {
         var flyout = new Flyout { Placement = FlyoutPlacementMode.TopEdgeAlignedLeft };
-        var panel = new StackPanel { Spacing = 6, MinWidth = 210 };
+        var panel = new StackPanel
+        {
+            Spacing = 2,
+            MinWidth = 188,
+            RequestedTheme = _host.Theme.CurrentElementTheme,
+        };
         panel.Children.Add(new TextBlock
         {
             Text = "本对话启用的工具组",
-            FontSize = 12.5,
+            FontSize = 12,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = _host.Theme.Brush("MochiTextBrush"),
+            Foreground = _host.Theme.Brush("MochiTextSecondaryBrush"),
+            Margin = new Thickness(2, 0, 2, 4),
+        });
+        panel.Children.Add(new Border
+        {
+            Height = 1,
+            Background = _host.Theme.Brush("MochiBorderBrush"),
+            Margin = new Thickness(0, 0, 0, 4),
         });
 
         var current = _vm.EnabledToolGroups;
@@ -717,9 +729,19 @@ public sealed partial class ChatView : UserControl
 
             var toggle = new CheckBox
             {
-                Content = label,
+                Content = new TextBlock
+                {
+                    Text = label,
+                    FontSize = 13,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = _host.Theme.Brush("MochiTextBrush"),
+                },
                 IsChecked = current.Contains(key),
-                FontSize = 12.5,
+                MinHeight = 30,
+                Padding = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
             };
             var capturedKey = key;
             toggle.Click += (_, _) =>
