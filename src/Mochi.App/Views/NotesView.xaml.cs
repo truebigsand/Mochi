@@ -56,9 +56,9 @@ public sealed partial class NotesView : UserControl
 
     private void SaveDraftOnClose()
     {
-        if (_dirty)
+        if (_dirty && AutoSaveDraft())
         {
-            AutoSaveDraft();
+            Reload(_editingId);
         }
     }
 
