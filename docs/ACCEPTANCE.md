@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,069 字节，`SHA256 df76fd106e4defaf2006cc7e863cea8c5ce410db8ea10b38a8a2ed1b1d5d475b`
-- `Mochi.msix`：108,014,731 字节，`SHA256 d9bb18821cd2aa3626f0dda75f1359b979c0d01cee42ad25f72070cbbbe3461b`
+- `Mochi-win-x64.zip`：122,493,174 字节，`SHA256 793bfbf85310ba52e01257558e5d15bff67b4a16a602e80ef60addd355e539f1`
+- `Mochi.msix`：108,014,885 字节，`SHA256 828313ff2b53f72b7f72c8224553527d689cb3ab4d24b103f300226a98af449f`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -236,4 +236,5 @@
 - **工具权限按名称或说明筛选**：`ToolPoliciesSettingsView` 在说明文字下增加「搜索工具」输入框，`BuildRows` 按名称/说明（`OrdinalIgnoreCase`）过滤内置与动态工具，无匹配时显示「没有找到匹配的工具。」。UIA 实测：初始 39 个「… 权限」下拉；输入 `todos` 后剩 4 个（`todos_list`、`todos_create`、`todos_update`、`todos_delete`）；在筛选结果中展开 `todos_create 权限` 选择「拒绝」，状态栏显示「已将 todos_create 设为拒绝。」且下拉值为「拒绝」；输入 `no-such-tool-zz` 后 0 个下拉并显示「没有找到匹配的工具。」；清空后恢复 39 个。
 - **待办到期日内联校验**：到期日非空且不符合 `yyyy-MM-dd` 时，输入下方显示错误提示「到期日格式应为 yyyy-MM-dd，例如 2026-01-31。」（`MochiPalette.Error`）并禁用对话框「保存」；标题为空或日期非法均不可保存，改正后恢复。UIA 实测：新建「日期校验待办」并填 `2026/13/40` 后「保存」`IsEnabled=False`、错误文本可见（`IsOffscreen=False`）、标题值仍为「日期校验待办」；改为 `2026-01-02` 后「保存」`IsEnabled=True`、错误文本消失，保存后卡片数 3→4、元信息含「截止 2026-01-02（已逾期）」、状态栏「已新建。」。
 - **交互卡片必答提示**：`MessageView.BuildCard` 中缺少必答项点击「提交」时显示「请回答所有必答问题。」；选项事件调用 `clearRequiredError`，补齐全部必答项后自动隐藏提示，提交时仍保留校验。用 `mock_openai.py` 在 `127.0.0.1:8765` 提供「显示卡片」回复，UIA 实测：卡片出现后存在「提交」按钮与 4 个单选项；空选提交后错误文本可见（`IsOffscreen=False`）；仅选「浅色 — 明亮」时错误仍可见；再选「确认」后错误文本不再存在；点击「提交」后卡片显示「已回答」且不再有提交按钮。
+- **记录范围与待办筛选状态保持**：`RecordsView.Range_Click` 写入 `settings.recordsRange`（`all`/`today`/`week`），`TodosView.Filter_Click` 写入 `settings.todosFilter`（`all`/`open`/`done`/`overdue`），两者在 `OnLoaded` 读取并恢复按钮选中态（未知值回退 `all`）。UIA 实测：初始待办全部 On；切到「已完成」后 `todosFilter="done"`；切到笔记再回待办仍为「已完成」On；切到记录设「今天」后 `recordsRange="today"`；在待办与记录间切换各自保持；重启应用（`dailyTab=records`）后记录仍为「今天」On、空状态「今天还没有记录。」，切到待办仍为「已完成」On。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

@@ -31,6 +31,9 @@ public sealed partial class RecordsView : UserControl
             _subscribed = true;
         }
 
+        var savedRange = _services.Settings.Get("recordsRange", "all");
+        _rangeFilter = savedRange is "today" or "week" ? savedRange : "all";
+        UpdateRangeButtons();
         Reload();
     }
 
@@ -99,6 +102,7 @@ public sealed partial class RecordsView : UserControl
     private void Range_Click(object sender, RoutedEventArgs e)
     {
         _rangeFilter = ReferenceEquals(sender, RangeTodayButton) ? "today" : ReferenceEquals(sender, RangeWeekButton) ? "week" : "all";
+        _services.Settings.Set("recordsRange", _rangeFilter);
         UpdateRangeButtons();
         Reload();
     }

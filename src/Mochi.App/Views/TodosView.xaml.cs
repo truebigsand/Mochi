@@ -32,6 +32,9 @@ public sealed partial class TodosView : UserControl
             _subscribed = true;
         }
 
+        var savedFilter = _services.Settings.Get("todosFilter", "all");
+        _todoFilter = savedFilter is "open" or "done" or "overdue" ? savedFilter : "all";
+        UpdateFilterButtons();
         Reload();
     }
 
@@ -112,6 +115,7 @@ public sealed partial class TodosView : UserControl
     private void Filter_Click(object sender, RoutedEventArgs e)
     {
         _todoFilter = ReferenceEquals(sender, FilterOpenButton) ? "open" : ReferenceEquals(sender, FilterDoneButton) ? "done" : ReferenceEquals(sender, FilterOverdueButton) ? "overdue" : "all";
+        _services.Settings.Set("todosFilter", _todoFilter);
         UpdateFilterButtons();
         Reload();
     }
