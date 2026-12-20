@@ -64,6 +64,7 @@ public sealed partial class ChatPane : UserControl
     public bool CompactHints { get; set; }
     public string WelcomeTitle { get; set; } = "新对话";
     public string WelcomeSubtitle { get; set; } = "直接提问，或输入 / 选择常用指令。";
+    public IReadOnlyList<(string Label, string Prompt)>? QuickPrompts { get; set; }
     public Func<string?>? GetWorkingRoot { get; set; }
     public Action? OpenSettingsRequested { get; set; }
     public Action<bool>? BusyChanged { get; set; }
@@ -91,8 +92,8 @@ public sealed partial class ChatPane : UserControl
         _services = services;
         SubtitleText.Text = Mode == AgentMode.Work ? "工作会话 · 文件、命令与工具调用" : "日常会话 · 随手记录与对话";
         AutomationProperties.SetName(InputBox, Mode == AgentMode.Work ? "输入任务或问题" : "输入消息");
-        ModelPicker.MinWidth = Mode == AgentMode.Work ? 170 : 190;
-        HeaderGrid.Margin = Mode == AgentMode.Work ? new Thickness(28, 20, 28, 8) : new Thickness(28, 20, 28, 10);
+        ModelPicker.MinWidth = Mode == AgentMode.Work ? 150 : 176;
+        HeaderGrid.Margin = Mode == AgentMode.Work ? new Thickness(24, 13, 18, 11) : new Thickness(24, 14, 20, 12);
         RefreshComposerHints();
         ReloadModels();
     }
@@ -325,10 +326,69 @@ public sealed partial class ChatPane : UserControl
 
     private void AddWelcome(string title, string subtitle)
     {
-        var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
-        stack.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center });
-        stack.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
-        var border = new Border { Margin = new Thickness(0, 48, 0, 0), Child = stack };
+        var stack = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560 };
+        var mark = new Border
+        {
+            Width = 48,
+            Height = 48,
+            CornerRadius = new CornerRadius(16),
+            Background = Application.Current.Resources.TryGetValue("BrandMarkBrush", out var bm) ? bm as Microsoft.UI.Xaml.Media.Brush : null,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = "麻",
+                FontSize = 22,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = Application.Current.Resources.TryGetValue("BrandMarkTextBrush", out var bt) ? bt as Microsoft.UI.Xaml.Media.Brush : null,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        stack.Children.Add(mark);
+        stack.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 20,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        });
+        stack.Children.Add(new TextBlock
+        {
+            Text = subtitle,
+            FontSize = 13,
+            Opacity = 0.62,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            LineHeight = 20,
+        });
+
+        if (QuickPrompts is { Count: > 0 } && _currentSessionId is not null)
+        {
+            var chipStyle = Application.Current.Resources.TryGetValue("GhostChipButtonStyle", out var cs) ? cs as Style : null;
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var (label, prompt) in QuickPrompts)
+            {
+                var chip = new Button { Content = label, Style = chipStyle };
+                AutomationProperties.SetName(chip, label);
+                chip.Click += (_, _) =>
+                {
+                    if (IsBusy)
+                    {
+                        return;
+                    }
+
+                    InputBox.Text = prompt;
+                    InputBox.SelectionStart = prompt.Length;
+                    InputBox.Focus(FocusState.Programmatic);
+                };
+                chips.Children.Add(chip);
+            }
+
+            stack.Children.Add(chips);
+        }
+
+        var border = new Border { Margin = new Thickness(0, 56, 0, 0), Child = stack };
         _welcome = border;
         MessagesPanel.Children.Add(border);
     }

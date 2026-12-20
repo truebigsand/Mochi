@@ -3,6 +3,8 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Mochi.App.Features.Chat;
 using Mochi.App.Services;
 using Mochi.Core;
@@ -18,6 +20,10 @@ public sealed partial class WorkView : UserControl
     private readonly Action _goSettings;
     private readonly DispatcherQueueTimer? _searchTimer;
     private readonly Button _bindWorkspaceButton;
+    private readonly Button _panelToggleButton;
+    private readonly FontIcon _panelToggleIcon;
+    private bool _rightPanelVisible = true;
+    private double _rightPanelWidth = 340;
     private readonly Border _harnessBar;
     private readonly TextBlock _modeBadge;
     private readonly TextBlock _todoSummary;
@@ -88,21 +94,42 @@ public sealed partial class WorkView : UserControl
         harnessStack.Children.Add(_todoItemsPanel);
         _harnessBar = new Border
         {
-            Margin = new Thickness(28, 2, 28, 8),
-            Padding = new Thickness(12, 8, 12, 8),
-            CornerRadius = new CornerRadius(12),
-            Background = Application.Current.Resources.TryGetValue("SurfaceBrush", out var sb) ? sb as Microsoft.UI.Xaml.Media.Brush : null,
+            Margin = new Thickness(24, 10, 24, 2),
+            Padding = new Thickness(12, 7, 12, 7),
+            CornerRadius = new CornerRadius(10),
+            Background = Application.Current.Resources.TryGetValue("SubtleCardBrush", out var sb) ? sb as Microsoft.UI.Xaml.Media.Brush : null,
             BorderBrush = Application.Current.Resources.TryGetValue("HairlineBrush", out var hb) ? hb as Microsoft.UI.Xaml.Media.Brush : null,
             BorderThickness = new Thickness(1),
             Child = harnessStack,
         };
+
+        _panelToggleIcon = new FontIcon { Glyph = "\uE89F", FontSize = 14 };
+        _panelToggleButton = new Button
+        {
+            Content = _panelToggleIcon,
+            Style = Application.Current.Resources.TryGetValue("CompactIconButtonStyle", out var iconStyle) ? iconStyle as Style : null,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(_panelToggleButton, "折叠右侧面板");
+        ToolTipService.SetToolTip(_panelToggleButton, "折叠右侧面板");
+        _panelToggleButton.Click += (_, _) => SetRightPanelVisible(!_rightPanelVisible);
+
+        var headerExtra = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        headerExtra.Children.Add(_bindWorkspaceButton);
+        headerExtra.Children.Add(_panelToggleButton);
 
         Chat.Mode = AgentMode.Work;
         Chat.CollapseTools = false;
         Chat.CompactHints = true;
         Chat.WelcomeTitle = "工作台";
         Chat.WelcomeSubtitle = "在当前工作区读写文件、运行命令、使用 Git、MCP、技能与子代理。";
-        Chat.HeaderExtraContent = _bindWorkspaceButton;
+        Chat.QuickPrompts =
+        [
+            ("概览项目结构", "查看当前工作区目录结构与主要文件，简要说明项目组成。"),
+            ("检查 Git 状态", "检查当前仓库的 Git 状态和最近 5 次提交。"),
+            ("排查潜在问题", "阅读核心模块代码，列出可能存在的 bug 或可优化项。"),
+        ];
+        Chat.HeaderExtraContent = headerExtra;
         Chat.BannerContent = _harnessBar;
         Chat.GetWorkingRoot = () => CurrentWorkspace()?.RootPath ?? _services.Settings.GetDefaultWorkingDirectory();
         Chat.OpenSettingsRequested = _goSettings;
@@ -703,6 +730,39 @@ public sealed partial class WorkView : UserControl
         FilesView.Visibility = Visibility.Collapsed;
         BrowserView.Visibility = Visibility.Visible;
         _services.Settings.Set(SettingKeys.WorkPanel, "browser");
+    }
+
+    private void SetRightPanelVisible(bool visible)
+    {
+        _rightPanelVisible = visible;
+        RightPanelBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        RightSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        RightSplitterColumn.Width = visible ? new GridLength(6) : new GridLength(0);
+        RightPanelColumn.Width = visible ? new GridLength(_rightPanelWidth) : new GridLength(0);
+        _panelToggleIcon.Glyph = visible ? "\uE89F" : "\uE8A0";
+        var label = visible ? "折叠右侧面板" : "展开右侧面板";
+        AutomationProperties.SetName(_panelToggleButton, label);
+        ToolTipService.SetToolTip(_panelToggleButton, label);
+    }
+
+    private void RightSplitter_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (!_rightPanelVisible)
+        {
+            return;
+        }
+
+        _rightPanelWidth = Math.Clamp(_rightPanelWidth - e.HorizontalChange, 280, 560);
+        RightPanelColumn.Width = new GridLength(_rightPanelWidth);
+    }
+
+    private void RightSplitter_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        _rightPanelWidth = 340;
+        if (_rightPanelVisible)
+        {
+            RightPanelColumn.Width = new GridLength(_rightPanelWidth);
+        }
     }
 
     private void FilesTab_Click(object sender, RoutedEventArgs e) => ShowFilesPanel();

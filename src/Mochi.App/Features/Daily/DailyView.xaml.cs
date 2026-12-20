@@ -42,6 +42,12 @@ public sealed partial class DailyView : UserControl
         Chat.CompactHints = false;
         Chat.WelcomeTitle = "有什么可以帮你？";
         Chat.WelcomeSubtitle = "随手记想法、整理笔记与待办，或输入 / 选择常用指令。";
+        Chat.QuickPrompts =
+        [
+            ("总结今天的记录", "帮我总结今天的碎片记录，并提取值得跟进的要点。"),
+            ("整理待办清单", "查看我当前的待办事项，按优先级建议今天先做什么。"),
+            ("写一篇周复盘", "根据最近的笔记、待办与记录，帮我整理一份简短的周复盘草稿。"),
+        ];
         Chat.GetWorkingRoot = () => _services.Settings.GetDefaultWorkingDirectory();
         Chat.OpenSettingsRequested = _goSettings;
         Chat.BusyChanged = busy => NewSessionButton.IsEnabled = !busy;
