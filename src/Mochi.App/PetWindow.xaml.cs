@@ -664,15 +664,7 @@ public sealed partial class PetWindow : Window
             return;
         }
 
-        try
-        {
-            await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
-        }
-        catch (Exception exception)
-        {
-            _errorText = exception.Message;
-            UpdateUi();
-        }
+        await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
     }
 
     private async void NewConversation_Click(object sender, RoutedEventArgs e) => await NewConversationAsync();

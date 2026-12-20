@@ -597,14 +597,7 @@ public sealed partial class DailyView : UserControl
             return;
         }
 
-        try
-        {
-            await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
-        }
-        catch (Exception exception)
-        {
-            ShowError(exception.Message);
-        }
+        await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
     }
 
     private bool CanEditConversation()

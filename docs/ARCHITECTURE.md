@@ -135,7 +135,7 @@
 
 `MessageView` 是一个 ContentControl，依据 `MessageRecord` 构造 XAML：用户气泡、助手 Markdown（`MarkdownView`，Markdig）、工具轨迹 Expander（可按视图折叠/隐藏）、审批卡片、交互卡片、错误与附件标签。它在 `Update` 中比较块签名，只有结构变化才重建；流式文本通过直接更新 TextBlock 或整体重建渲染。`MessageViewActions` 允许 Daily/Work 视图注入用户消息与已完成助手消息的撤销/重新生成/分叉操作；操作菜单还为这两类消息提供「复制消息」/「复制回复」，按顺序拼接纯文本块后写入系统剪贴板，没有文本块的助手消息不显示复制项。消息操作按钮（省略号图标）命名为「消息操作 <序号>」，并提供「消息操作」的悬停提示与 UIA HelpText。
 
-`BuildCard` 将 `CardSpec` 渲染为 RadioButton/CheckBox 与「提交」按钮；提交时校验必答题，缺少必答项时显示「请回答所有必答问题。」并在补齐全部必答项后自动隐藏该提示；答案 JSON 调用 `OnCardAnswer`，成功后不立即改本地 UI，而是等待 `AnswerCardAsync` 触发的数据更新重建为已回答状态；失败则恢复按钮并显示错误。`hideTools` 同时用于桌宠的紧凑样式与隐藏工具轨迹。
+`BuildCard` 将 `CardSpec` 渲染为 RadioButton/CheckBox 与「提交」按钮；提交时校验必答题，缺少必答项时显示「请回答所有必答问题。」并在补齐全部必答项后自动隐藏该提示；答案 JSON 调用 `OnCardAnswer`，成功后不立即改本地 UI，而是等待 `AnswerCardAsync` 触发的数据更新重建为已回答状态；`OnCardAnswer` 的异常向上抛回 `MessageView`，卡片 catch 显示「提交失败：<原因>」并恢复「提交」与选项可用；`DailyView`/`WorkView`/`PetWindow` 的 `HandleCardAnswerAsync` 直接 await `AnswerCardAsync`，不再吞掉异常。`hideTools` 同时用于桌宠的紧凑样式与隐藏工具轨迹。
 
 ### Markdown、文件与浏览器面板
 
