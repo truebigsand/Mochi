@@ -43,14 +43,9 @@ public sealed partial class SlashSettingsView : UserControl
         ListViewItem? selected = null;
         foreach (var command in _services.SlashCommands.List())
         {
-            var item = new ListViewItem
-            {
-                Tag = command.Id,
-                Content = new TextBlock { Text = command.Name + (command.Builtin ? " · 内置" : ""), TextTrimming = TextTrimming.CharacterEllipsis },
-            };
             var label = command.Name + (command.Builtin ? " · 内置" : "");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
-            ToolTipService.SetToolTip(item, label);
+            var item = AppHelpers.BuildSettingsListItem(label);
+            item.Tag = command.Id;
             CommandsList.Items.Add(item);
             if (command.Id == selectId)
             {
@@ -60,6 +55,7 @@ public sealed partial class SlashSettingsView : UserControl
 
         CommandsList.SelectedItem = selected;
         _suppressSelection = false;
+        EmptyText.Visibility = CommandsList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BeginNew()
@@ -68,6 +64,7 @@ public sealed partial class SlashSettingsView : UserControl
         _editingBuiltin = false;
         FormTitle.Text = "新建斜杠命令";
         NameBox.Text = "";
+        NameBox.IsEnabled = true;
         DescriptionBox.Text = "";
         PromptBox.Text = "";
         DeleteButton.IsEnabled = false;
@@ -94,18 +91,11 @@ public sealed partial class SlashSettingsView : UserControl
         _editingBuiltin = command.Builtin;
         FormTitle.Text = command.Builtin ? "编辑内置命令" : "编辑斜杠命令";
         NameBox.Text = command.Name;
+        NameBox.IsEnabled = !command.Builtin;
         DescriptionBox.Text = command.Description;
         PromptBox.Text = command.Prompt;
         DeleteButton.IsEnabled = !command.Builtin;
         StatusBar.IsOpen = false;
-    }
-
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -114,7 +104,7 @@ public sealed partial class SlashSettingsView : UserControl
         var prompt = PromptBox.Text.Trim();
         if (name.Length == 0 || prompt.Length == 0)
         {
-            ShowStatus("名称和提示词都需要填写。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("名称和提示词都需要填写。", InfoBarSeverity.Warning);
             return;
         }
 
@@ -124,6 +114,7 @@ public sealed partial class SlashSettingsView : UserControl
             {
                 var created = _services.SlashCommands.Add(name, DescriptionBox.Text, prompt);
                 _editingId = created.Id;
+                _editingBuiltin = created.Builtin;
             }
             else
             {
@@ -131,21 +122,26 @@ public sealed partial class SlashSettingsView : UserControl
                 if (existing is null)
                 {
                     BeginNew();
-                    ShowStatus("这条命令已经不存在。", InfoBarSeverity.Warning);
+                    RefreshList();
+                    StatusBar.ShowMessage("这条命令已经不存在。", InfoBarSeverity.Warning);
                     return;
                 }
 
-                _services.SlashCommands.Update(existing with { Name = name, Description = DescriptionBox.Text.Trim(), Prompt = prompt });
+                var finalName = existing.Builtin ? existing.Name : name;
+                _services.SlashCommands.Update(existing with { Name = finalName, Description = DescriptionBox.Text.Trim(), Prompt = prompt });
+                NameBox.Text = finalName;
+                NameBox.IsEnabled = !existing.Builtin;
+                _editingBuiltin = existing.Builtin;
             }
 
             RefreshList(_editingId);
             DeleteButton.IsEnabled = !_editingBuiltin;
             FormTitle.Text = _editingBuiltin ? "编辑内置命令" : "编辑斜杠命令";
-            ShowStatus("已保存。");
+            StatusBar.ShowMessage("已保存。", InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -157,28 +153,33 @@ public sealed partial class SlashSettingsView : UserControl
     {
         if (_editingId is null || _editingBuiltin)
         {
-            ShowStatus("内置命令不能删除，可以修改其名称、描述或提示词。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("内置命令不能删除，可以修改其描述或提示词。", InfoBarSeverity.Warning);
             return;
         }
 
-        var dialog = new ContentDialog
+        var existing = _services.SlashCommands.Get(_editingId);
+        if (existing is null)
         {
-            Title = "删除斜杠命令",
-            Content = $"确定删除「{NameBox.Text.Trim()}」吗？",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            BeginNew();
+            RefreshList();
+            StatusBar.ShowMessage("这条命令已经不存在。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (existing.Builtin)
+        {
+            StatusBar.ShowMessage("内置命令不能删除，可以修改其描述或提示词。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除斜杠命令", $"确定删除「{existing.Name}」吗？", "删除"))
         {
             return;
         }
 
-        _services.SlashCommands.Delete(_editingId);
+        _services.SlashCommands.Delete(existing.Id);
         BeginNew();
         RefreshList();
-        ShowStatus("已删除。");
+        StatusBar.ShowMessage("已删除。", InfoBarSeverity.Success);
     }
 }

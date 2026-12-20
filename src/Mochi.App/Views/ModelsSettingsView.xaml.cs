@@ -1,16 +1,24 @@
 using Microsoft.Extensions.AI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Mochi.App.Services;
 using Mochi.Core;
 using Mochi.Core.Data;
 using Mochi.Core.Providers;
-using Mochi.Core.Security;
-using Mochi.App.Services;
 
 namespace Mochi.App.Views;
 
 public sealed partial class ModelsSettingsView : UserControl
 {
+    private static readonly ProviderKind[] Kinds =
+    [
+        ProviderKind.OpenAICompatible,
+        ProviderKind.AzureOpenAI,
+        ProviderKind.Anthropic,
+        ProviderKind.Gemini,
+        ProviderKind.Ollama,
+    ];
+
     private readonly AppServices _services;
     private string? _editingId;
     private bool _suppressSelection;
@@ -55,13 +63,8 @@ public sealed partial class ModelsSettingsView : UserControl
         foreach (var profile in _services.Providers.List())
         {
             var label = (profile.Id == defaultId ? "★ " : "") + profile.ToString();
-            var item = new ListViewItem
-            {
-                Tag = profile.Id,
-                Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis },
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
-            ToolTipService.SetToolTip(item, label);
+            var item = AppHelpers.BuildSettingsListItem(label);
+            item.Tag = profile.Id;
             ProviderList.Items.Add(item);
             if (profile.Id == selectId)
             {
@@ -94,17 +97,21 @@ public sealed partial class ModelsSettingsView : UserControl
         UpdateHints();
     }
 
-    private ProviderKind SelectedKind => KindBox.SelectedIndex switch
+    private ProviderKind SelectedKind
+        => KindBox.SelectedIndex >= 0 && KindBox.SelectedIndex < Kinds.Length
+            ? Kinds[KindBox.SelectedIndex]
+            : ProviderKind.OpenAICompatible;
+
+    private static int IndexOfKind(ProviderKind kind)
     {
-        1 => ProviderKind.AzureOpenAI,
-        2 => ProviderKind.Anthropic,
-        3 => ProviderKind.Gemini,
-        4 => ProviderKind.Ollama,
-        _ => ProviderKind.OpenAICompatible,
-    };
+        var index = Array.IndexOf(Kinds, kind);
+        return index >= 0 ? index : 0;
+    }
 
     private void UpdateHints()
     {
+        BaseUrlBox.IsEnabled = SelectedKind != ProviderKind.Gemini;
+        HostedSearchBox.IsEnabled = SelectedKind != ProviderKind.Ollama;
         switch (SelectedKind)
         {
             case ProviderKind.AzureOpenAI:
@@ -178,7 +185,7 @@ public sealed partial class ModelsSettingsView : UserControl
                 ModelBox.Text = "openai/gpt-4o-mini";
                 break;
             case 6:
-                KindBox.SelectedIndex = 4;
+                KindBox.SelectedIndex = IndexOfKind(ProviderKind.Ollama);
                 BaseUrlBox.Text = "http://localhost:11434";
                 ModelBox.Text = "llama3.2";
                 break;
@@ -205,7 +212,7 @@ public sealed partial class ModelsSettingsView : UserControl
         _editingId = profile.Id;
         FormTitle.Text = "编辑模型配置";
         _suppressKind = true;
-        KindBox.SelectedIndex = profile.Kind switch { ProviderKind.AzureOpenAI => 1, ProviderKind.Anthropic => 2, ProviderKind.Gemini => 3, ProviderKind.Ollama => 4, _ => 0 };
+        KindBox.SelectedIndex = IndexOfKind(profile.Kind);
         _suppressKind = false;
         NameBox.Text = profile.Name;
         BaseUrlBox.Text = profile.BaseUrl;
@@ -219,38 +226,31 @@ public sealed partial class ModelsSettingsView : UserControl
         UpdateHints();
     }
 
-    private void ShowFormMessage(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
-    {
-        FormBar.Severity = severity;
-        FormBar.Title = "";
-        FormBar.Message = message;
-        FormBar.IsOpen = true;
-    }
-
-    private (string Name, string BaseUrl, string Model)? ValidateForm()
+    private (string Name, string BaseUrl, string Model, bool HostedSearch)? ValidateForm()
     {
         var name = NameBox.Text.Trim();
-        var baseUrl = BaseUrlBox.Text.Trim();
+        var baseUrl = SelectedKind == ProviderKind.Gemini ? "" : BaseUrlBox.Text.Trim();
         var model = ModelBox.Text.Trim();
+        var hostedSearch = SelectedKind != ProviderKind.Ollama && HostedSearchBox.IsChecked == true;
         if (name.Length == 0 || model.Length == 0)
         {
-            ShowFormMessage("名称和模型都需要填写。", InfoBarSeverity.Warning);
+            FormBar.ShowMessage("名称和模型都需要填写。", InfoBarSeverity.Warning);
             return null;
         }
 
         if (SelectedKind is ProviderKind.OpenAICompatible or ProviderKind.AzureOpenAI or ProviderKind.Ollama && baseUrl.Length == 0)
         {
-            ShowFormMessage("这种类型需要填写 Base URL / 端点。", InfoBarSeverity.Warning);
+            FormBar.ShowMessage("这种类型需要填写 Base URL / 端点。", InfoBarSeverity.Warning);
             return null;
         }
 
-        if (baseUrl.Length > 0 && !Uri.TryCreate(baseUrl, UriKind.Absolute, out _))
+        if (baseUrl.Length > 0 && (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
         {
-            ShowFormMessage("Base URL 不是有效的绝对地址。", InfoBarSeverity.Warning);
+            FormBar.ShowMessage("Base URL 必须是有效的 http:// 或 https:// 地址。", InfoBarSeverity.Warning);
             return null;
         }
 
-        return (name, baseUrl, model);
+        return (name, baseUrl, model, hostedSearch);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -261,12 +261,12 @@ public sealed partial class ModelsSettingsView : UserControl
             return;
         }
 
-        var (name, baseUrl, model) = form.Value;
+        var (name, baseUrl, model, hostedSearch) = form.Value;
         try
         {
             if (_editingId is null)
             {
-                var profile = _services.Providers.Add(name, SelectedKind, baseUrl, model, ApiKeyBox.Password, HostedSearchBox.IsChecked == true);
+                var profile = _services.Providers.Add(name, SelectedKind, baseUrl, model, ApiKeyBox.Password, hostedSearch);
                 if (_services.Settings.GetDefaultModelProfileId() is null)
                 {
                     _services.Settings.SetDefaultModelProfileId(profile.Id);
@@ -280,7 +280,8 @@ public sealed partial class ModelsSettingsView : UserControl
                 if (profile is null)
                 {
                     BeginNew();
-                    ShowFormMessage("这条配置已经不存在。", InfoBarSeverity.Warning);
+                    RefreshList();
+                    FormBar.ShowMessage("这条配置已经不存在。", InfoBarSeverity.Warning);
                     return;
                 }
 
@@ -288,18 +289,18 @@ public sealed partial class ModelsSettingsView : UserControl
                 profile.Kind = SelectedKind;
                 profile.BaseUrl = baseUrl;
                 profile.Model = model;
-                profile.HostedSearch = HostedSearchBox.IsChecked == true;
+                profile.HostedSearch = hostedSearch;
                 _services.Providers.Update(profile, ApiKeyBox.Password.Length == 0 ? null : ApiKeyBox.Password);
             }
 
             ApiKeyBox.Password = "";
             RefreshList(_editingId);
             FormTitle.Text = "编辑模型配置";
-            ShowFormMessage("已保存。");
+            FormBar.ShowMessage("已保存。", InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowFormMessage(exception.Message, InfoBarSeverity.Error);
+            FormBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -311,26 +312,19 @@ public sealed partial class ModelsSettingsView : UserControl
             return;
         }
 
-        var (name, baseUrl, model) = form.Value;
+        var (name, baseUrl, model, _) = form.Value;
         var apiKey = ApiKeyBox.Password;
         if (apiKey.Length == 0 && _editingId is not null)
         {
-            var existing = _services.Providers.Get(_editingId);
-            if (existing is not null)
+            if (!_services.Providers.TryGetApiKey(_editingId, out apiKey, out var keyError))
             {
-                try
-                {
-                    apiKey = SecretProtector.Unprotect(existing.ApiKeyProtected);
-                }
-                catch (Exception)
-                {
-                    apiKey = "";
-                }
+                FormBar.ShowMessage("读取已保存的 API Key 失败：" + (keyError ?? "请重新输入并保存。"), InfoBarSeverity.Error);
+                return;
             }
         }
 
         TestButton.IsEnabled = false;
-        ShowFormMessage("正在测试连接…", InfoBarSeverity.Informational);
+        FormBar.ShowMessage("正在测试连接…", InfoBarSeverity.Informational);
         try
         {
             var profile = new ProviderProfile { Name = name, Kind = SelectedKind, BaseUrl = baseUrl, Model = model };
@@ -338,11 +332,11 @@ public sealed partial class ModelsSettingsView : UserControl
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
             var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "请只回复 OK")], new ChatOptions { MaxOutputTokens = 16 }, timeout.Token);
             var text = string.Join("", response.Messages.SelectMany(message => message.Contents.OfType<TextContent>()).Select(content => content.Text));
-            ShowFormMessage("连接成功：" + (string.IsNullOrWhiteSpace(text) ? "（空响应）" : text.Trim()));
+            FormBar.ShowMessage("连接成功：" + (string.IsNullOrWhiteSpace(text) ? "（空响应）" : text.Trim()), InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowFormMessage("连接失败：" + exception.Message, InfoBarSeverity.Error);
+            FormBar.ShowMessage("连接失败：" + exception.Message, InfoBarSeverity.Error);
         }
         finally
         {
@@ -356,54 +350,50 @@ public sealed partial class ModelsSettingsView : UserControl
 
     private void SetDefault_Click(object sender, RoutedEventArgs e)
     {
-        if (ProviderList.SelectedItem is not ListViewItem { Tag: string id })
+        if (_editingId is null)
         {
-            ShowFormMessage("先在左侧选择一条配置。", InfoBarSeverity.Warning);
+            FormBar.ShowMessage("先选择或保存一条配置。", InfoBarSeverity.Warning);
             return;
         }
 
-        _services.Settings.SetDefaultModelProfileId(id);
-        RefreshList(id);
-        ShowFormMessage("已设为默认模型。");
+        if (_services.Providers.Get(_editingId) is null)
+        {
+            BeginNew();
+            RefreshList();
+            FormBar.ShowMessage("这条配置已经不存在。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        _services.Settings.SetDefaultModelProfileId(_editingId);
+        RefreshList(_editingId);
+        FormBar.ShowMessage("已设为默认模型。", InfoBarSeverity.Success);
     }
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (ProviderList.SelectedItem is not ListViewItem { Tag: string id })
+        if (_editingId is null)
         {
-            ShowFormMessage("先在左侧选择一条配置。", InfoBarSeverity.Warning);
+            FormBar.ShowMessage("先选择或保存一条配置。", InfoBarSeverity.Warning);
             return;
         }
 
-        var profile = _services.Providers.Get(id);
+        var profile = _services.Providers.Get(_editingId);
         if (profile is null)
         {
+            BeginNew();
+            RefreshList();
+            FormBar.ShowMessage("这条配置已经不存在。", InfoBarSeverity.Warning);
             return;
         }
 
-        var dialog = new ContentDialog
-        {
-            Title = "删除模型配置",
-            Content = $"确定删除「{profile.Name}」吗？",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除模型配置", $"确定删除「{profile.Name}」吗？", "删除"))
         {
             return;
         }
 
-        _services.Providers.Delete(id);
-        if (_services.Settings.GetDefaultModelProfileId() == id)
-        {
-            _services.Settings.SetDefaultModelProfileId(null);
-        }
-
+        _services.Providers.Delete(profile.Id);
         BeginNew();
         RefreshList();
-        ShowFormMessage("已删除。");
+        FormBar.ShowMessage("已删除。", InfoBarSeverity.Success);
     }
 }

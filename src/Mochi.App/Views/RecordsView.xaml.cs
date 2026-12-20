@@ -1,24 +1,32 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Controls;
 using Mochi.App.Services;
 using Mochi.Core;
 using Mochi.Core.Data;
-using Windows.UI.Text;
-using FontWeights = Microsoft.UI.Text.FontWeights;
 
 namespace Mochi.App.Views;
 
 public sealed partial class RecordsView : UserControl
 {
     private readonly AppServices _services;
-    private bool _subscribed;
+    private readonly DispatcherQueueTimer? _searchTimer;
+    private volatile bool _subscribed;
     private string _rangeFilter = "all";
 
     public RecordsView(AppServices services)
     {
         _services = services;
         InitializeComponent();
+        _searchTimer = DispatcherQueue?.CreateTimer();
+        if (_searchTimer is not null)
+        {
+            _searchTimer.Interval = TimeSpan.FromMilliseconds(150);
+            _searchTimer.IsRepeating = false;
+            _searchTimer.Tick += (_, _) => Reload();
+        }
+
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -31,7 +39,7 @@ public sealed partial class RecordsView : UserControl
             _subscribed = true;
         }
 
-        var savedRange = _services.Settings.Get("recordsRange", "all");
+        var savedRange = _services.Settings.Get(SettingKeys.RecordsRange, "all");
         _rangeFilter = savedRange is "today" or "week" ? savedRange : "all";
         UpdateRangeButtons();
         Reload();
@@ -39,6 +47,7 @@ public sealed partial class RecordsView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _searchTimer?.Stop();
         if (_subscribed)
         {
             _services.Data.Changed -= OnDataChanged;
@@ -53,7 +62,13 @@ public sealed partial class RecordsView : UserControl
             return;
         }
 
-        DispatcherQueue.TryEnqueue(Reload);
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_subscribed)
+            {
+                Reload();
+            }
+        });
     }
 
     private void Reload()
@@ -102,7 +117,7 @@ public sealed partial class RecordsView : UserControl
     private void Range_Click(object sender, RoutedEventArgs e)
     {
         _rangeFilter = ReferenceEquals(sender, RangeTodayButton) ? "today" : ReferenceEquals(sender, RangeWeekButton) ? "week" : "all";
-        _services.Settings.Set("recordsRange", _rangeFilter);
+        _services.Settings.Set(SettingKeys.RecordsRange, _rangeFilter);
         UpdateRangeButtons();
         Reload();
     }
@@ -124,7 +139,7 @@ public sealed partial class RecordsView : UserControl
             IsTextSelectionEnabled = true,
             FontSize = 14,
         });
-        var time = DateTimeOffset.FromUnixTimeMilliseconds(fragment.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+        var time = AppHelpers.FormatShortTime(fragment.CreatedAt);
         var source = fragment.Source switch
         {
             FragmentSource.Drop => "拖放",
@@ -140,11 +155,7 @@ public sealed partial class RecordsView : UserControl
         var copy = new Button { Content = "复制", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var edit = new Button { Content = "编辑", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
         var delete = new Button { Content = "删除", FontSize = 11, Padding = new Thickness(8, 3, 8, 3), MinHeight = 0, Style = subtle };
-        var snippet = fragment.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        if (snippet.Length > 18)
-        {
-            snippet = snippet[..18] + "…";
-        }
+        var snippet = AppHelpers.TruncateSnippet(fragment.Text, 18);
 
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, "复制记录：" + snippet);
         copy.Click += (_, _) =>
@@ -152,11 +163,11 @@ public sealed partial class RecordsView : UserControl
             try
             {
                 _services.Clipboard.WriteText(fragment.Text);
-                ShowStatus("已复制记录。");
+                StatusBar.ShowMessage("已复制记录。", InfoBarSeverity.Success);
             }
             catch (Exception exception)
             {
-                ShowStatus("复制失败：" + exception.Message, InfoBarSeverity.Error);
+                StatusBar.ShowMessage("复制失败：" + exception.Message, InfoBarSeverity.Error);
             }
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(edit, "编辑记录：" + snippet);
@@ -205,12 +216,10 @@ public sealed partial class RecordsView : UserControl
             PrimaryButtonText = "保存",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
+            IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text),
         };
-        dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text);
         textBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(textBox.Text);
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await AppHelpers.SafeShowDialogAsync(dialog, XamlRoot) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -222,45 +231,47 @@ public sealed partial class RecordsView : UserControl
         }
 
         var tags = tagsBox.Text.Trim();
-        if (fragment is null)
+        try
         {
-            _services.Data.AddFragment(FragmentSource.Manual, text, tags: tags.Length == 0 ? null : tags);
-        }
-        else
-        {
-            _services.Data.UpdateFragment(fragment with { Text = text, Tags = tags.Length == 0 ? null : tags });
-        }
+            if (fragment is null)
+            {
+                _services.Data.AddFragment(FragmentSource.Manual, text, tags: tags.Length == 0 ? null : tags);
+            }
+            else
+            {
+                _services.Data.UpdateFragment(fragment with { Text = text, Tags = tags.Length == 0 ? null : tags });
+            }
 
-        if (fragment is null && SearchBox.Text.Length > 0)
-        {
-            SearchBox.Text = "";
-        }
+            if (fragment is null && SearchBox.Text.Length > 0)
+            {
+                SearchBox.Text = "";
+            }
 
-        ShowStatus(fragment is null ? "已记下。" : "已保存。");
+            StatusBar.ShowMessage(fragment is null ? "已记下。" : "已保存。", InfoBarSeverity.Success);
+        }
+        catch (Exception exception)
+        {
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
+        }
     }
 
     private async Task DeleteAsync(FragmentRecord fragment)
     {
-        var excerpt = fragment.Text.Replace('\r', ' ').Replace('\n', ' ').Trim();
-        if (excerpt.Length > 24)
+        var excerpt = AppHelpers.TruncateSnippet(fragment.Text, 24);
+        var message = excerpt.Length == 0 ? "确定删除这条记录吗？" : $"确定删除这条记录吗？\n「{excerpt}」";
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除记录", message, "删除"))
         {
-            excerpt = excerpt[..24] + "…";
+            return;
         }
 
-        var dialog = new ContentDialog
+        try
         {
-            Title = "删除记录",
-            Content = excerpt.Length == 0 ? "确定删除这条记录吗？" : $"确定删除这条记录吗？\n「{excerpt}」",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            var deleted = _services.Data.DeleteFragment(fragment.Id);
+            StatusBar.ShowMessage(deleted ? "已删除。" : "这条记录已经不存在。", deleted ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        }
+        catch (Exception exception)
         {
-            _services.Data.DeleteFragment(fragment.Id);
-            ShowStatus("已删除。");
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -271,7 +282,7 @@ public sealed partial class RecordsView : UserControl
             var text = _services.Clipboard.ReadText();
             if (string.IsNullOrWhiteSpace(text))
             {
-                ShowStatus("剪贴板里没有文本。", InfoBarSeverity.Warning);
+                StatusBar.ShowMessage("剪贴板里没有文本。", InfoBarSeverity.Warning);
                 return;
             }
 
@@ -281,21 +292,24 @@ public sealed partial class RecordsView : UserControl
                 SearchBox.Text = "";
             }
 
-            ShowStatus("已从剪贴板记下一条。");
+            StatusBar.ShowMessage("已从剪贴板记下一条。", InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
+    private void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
+        if (_searchTimer is null)
+        {
+            Reload();
+        }
+        else
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        }
     }
-
-    private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload();
 }

@@ -21,13 +21,13 @@ public sealed class TrayHost : IDisposable
     private const uint TpmReturnCmd = 0x0100;
     private const uint WmLeftButtonUp = 0x0202;
     private const uint WmRightButtonUp = 0x0205;
-    private const uint WmContextMenu = 0x007B;
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
     private const uint ModNoRepeat = 0x4000;
     private const uint ImageIcon = 1;
     private const uint LrLoadFromFile = 0x10;
-    private const uint LrDefaultSize = 0x40;
+    private const int SmCxSmIcon = 49;
+    private const int SmCySmIcon = 50;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -36,7 +36,11 @@ public sealed class TrayHost : IDisposable
     private readonly Action _onLeftClick;
     private readonly Action _onHotkey;
     private readonly Action<string> _onMenu;
+    private readonly Action<Action> _dispatch;
+    private readonly uint _taskbarCreatedMsg;
     private readonly string _className = "MochiTrayHostWindow";
+    private readonly IntPtr _instance;
+    private bool _classRegistered;
     private IntPtr _hwnd;
     private IntPtr _trayIcon;
     private bool _ownsTrayIcon;
@@ -44,44 +48,59 @@ public sealed class TrayHost : IDisposable
     private uint _hotkeyModifiers;
     private uint _hotkeyVirtualKey;
 
-    public TrayHost(Action onLeftClick, Action onHotkey, Action<string> onMenu, uint hotkeyModifiers = ModControl | ModAlt, uint hotkeyVirtualKey = 0x4D)
+    public TrayHost(
+        Action onLeftClick,
+        Action onHotkey,
+        Action<string> onMenu,
+        Action<Action> dispatch,
+        uint hotkeyModifiers = ModControl | ModAlt,
+        uint hotkeyVirtualKey = 0x4D)
     {
         _onLeftClick = onLeftClick;
         _onHotkey = onHotkey;
         _onMenu = onMenu;
+        _dispatch = dispatch;
         _hotkeyModifiers = hotkeyModifiers;
         _hotkeyVirtualKey = hotkeyVirtualKey;
         _wndProc = WindowProc;
-        var instance = GetModuleHandleW(null);
+        _taskbarCreatedMsg = RegisterWindowMessageW("TaskbarCreated");
+        _instance = GetModuleHandleW(null);
         var windowClass = new WNDCLASSEXW
         {
             cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
             lpfnWndProc = _wndProc,
-            hInstance = instance,
+            hInstance = _instance,
             lpszClassName = _className,
         };
-        RegisterClassExW(ref windowClass);
-        _hwnd = CreateWindowExW(0, _className, "MochiTrayHost", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
+        if (RegisterClassExW(ref windowClass) != 0)
+        {
+            _classRegistered = true;
+        }
+
+        _hwnd = CreateWindowExW(0, _className, "MochiTrayHost", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, _instance, IntPtr.Zero);
         if (_hwnd == IntPtr.Zero)
         {
+            if (_classRegistered)
+            {
+                UnregisterClassW(_className, _instance);
+                _classRegistered = false;
+            }
+
             throw new InvalidOperationException("无法创建托盘消息窗口");
         }
 
         _trayIcon = LoadTrayIcon(out _ownsTrayIcon);
-        var data = new NOTIFYICONDATAW
-        {
-            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
-            hWnd = _hwnd,
-            uID = TrayIconId,
-            uFlags = NifMessage | NifIcon | NifTip,
-            uCallbackMessage = TrayCallbackMessage,
-            hIcon = _trayIcon,
-            szTip = "Mochi 麻薯",
-            szInfo = "",
-            szInfoTitle = "",
-        };
-        Shell_NotifyIconW(NimAdd, ref data);
+        AddTrayIcon();
         HotkeyRegistered = RegisterHotKey(_hwnd, HotKeyId, _hotkeyModifiers | ModNoRepeat, _hotkeyVirtualKey);
+    }
+
+    ~TrayHost()
+    {
+        if (_ownsTrayIcon && _trayIcon != IntPtr.Zero)
+        {
+            DestroyIcon(_trayIcon);
+            _trayIcon = IntPtr.Zero;
+        }
     }
 
     public bool HotkeyRegistered { get; private set; }
@@ -108,20 +127,48 @@ public sealed class TrayHost : IDisposable
         return false;
     }
 
+    private void AddTrayIcon()
+    {
+        if (_hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var data = new NOTIFYICONDATAW
+        {
+            cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = TrayIconId,
+            uFlags = NifMessage | NifIcon | NifTip,
+            uCallbackMessage = TrayCallbackMessage,
+            hIcon = _trayIcon,
+            szTip = "Mochi 麻薯",
+            szInfo = "",
+            szInfoTitle = "",
+        };
+        Shell_NotifyIconW(NimAdd, ref data);
+    }
+
     private IntPtr WindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
         try
         {
+            if (_taskbarCreatedMsg != 0 && msg == _taskbarCreatedMsg)
+            {
+                AddTrayIcon();
+                return IntPtr.Zero;
+            }
+
             if (msg == TrayCallbackMessage)
             {
                 var mouseMessage = (uint)(lParam.ToInt64() & 0xFFFF);
                 if (mouseMessage == WmLeftButtonUp)
                 {
-                    _onLeftClick();
+                    _dispatch(_onLeftClick);
                     return IntPtr.Zero;
                 }
 
-                if (mouseMessage is WmRightButtonUp or WmContextMenu)
+                if (mouseMessage == WmRightButtonUp)
                 {
                     ShowTrayMenu();
                     return IntPtr.Zero;
@@ -132,7 +179,7 @@ public sealed class TrayHost : IDisposable
 
             if (msg == WmHotKey && wParam.ToInt64() == HotKeyId)
             {
-                _onHotkey();
+                _dispatch(_onHotkey);
                 return IntPtr.Zero;
             }
         }
@@ -162,11 +209,6 @@ public sealed class TrayHost : IDisposable
         var command = TrackPopupMenuEx(menu, TpmRightButton | TpmReturnCmd, point.X, point.Y, _hwnd, IntPtr.Zero);
         PostMessageW(_hwnd, 0, IntPtr.Zero, IntPtr.Zero);
         DestroyMenu(menu);
-        if (command <= 0)
-        {
-            return;
-        }
-
         var name = command switch
         {
             1 => "togglePet",
@@ -178,30 +220,39 @@ public sealed class TrayHost : IDisposable
         };
         if (name.Length > 0)
         {
-            _onMenu(name);
+            // 异步派发菜单动作，避免在 WndProc 内部销毁消息窗口自身（例如退出时）。
+            _dispatch(() => _onMenu(name));
         }
     }
 
     public void Dispose()
     {
-        if (_disposed || _hwnd == IntPtr.Zero)
+        if (_disposed)
         {
             return;
         }
 
         _disposed = true;
+        GC.SuppressFinalize(this);
         try
         {
-            var data = new NOTIFYICONDATAW
+            if (_hwnd != IntPtr.Zero)
             {
-                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
-                hWnd = _hwnd,
-                uID = TrayIconId,
-                szTip = "",
-                szInfo = "",
-                szInfoTitle = "",
-            };
-            Shell_NotifyIconW(NimDelete, ref data);
+                var data = new NOTIFYICONDATAW
+                {
+                    cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
+                    hWnd = _hwnd,
+                    uID = TrayIconId,
+                    szTip = "",
+                    szInfo = "",
+                    szInfoTitle = "",
+                };
+                Shell_NotifyIconW(NimDelete, ref data);
+                UnregisterHotKey(_hwnd, HotKeyId);
+                DestroyWindow(_hwnd);
+                _hwnd = IntPtr.Zero;
+            }
+
             if (_ownsTrayIcon && _trayIcon != IntPtr.Zero)
             {
                 DestroyIcon(_trayIcon);
@@ -209,14 +260,41 @@ public sealed class TrayHost : IDisposable
 
             _trayIcon = IntPtr.Zero;
             _ownsTrayIcon = false;
-            UnregisterHotKey(_hwnd, HotKeyId);
-            DestroyWindow(_hwnd);
-            UnregisterClassW(_className, GetModuleHandleW(null));
-            _hwnd = IntPtr.Zero;
+
+            if (_classRegistered)
+            {
+                UnregisterClassW(_className, _instance);
+                _classRegistered = false;
+            }
         }
         catch (Exception)
         {
         }
+    }
+
+    private static IntPtr LoadTrayIcon(out bool owned)
+    {
+        owned = false;
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
+            if (File.Exists(iconPath))
+            {
+                var width = Math.Max(16, GetSystemMetrics(SmCxSmIcon));
+                var height = Math.Max(16, GetSystemMetrics(SmCySmIcon));
+                var icon = LoadImageW(IntPtr.Zero, iconPath, ImageIcon, width, height, LrLoadFromFile);
+                if (icon != IntPtr.Zero)
+                {
+                    owned = true;
+                    return icon;
+                }
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return LoadIconW(IntPtr.Zero, new IntPtr(32512));
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -271,6 +349,9 @@ public sealed class TrayHost : IDisposable
     private static extern bool Shell_NotifyIconW(uint dwMessage, ref NOTIFYICONDATAW lpData);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint RegisterWindowMessageW(string lpString);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern ushort RegisterClassExW(ref WNDCLASSEXW lpwcx);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -297,28 +378,8 @@ public sealed class TrayHost : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    private static IntPtr LoadTrayIcon(out bool owned)
-    {
-        owned = false;
-        try
-        {
-            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Mochi.ico");
-            if (File.Exists(iconPath))
-            {
-                var icon = LoadImageW(IntPtr.Zero, iconPath, ImageIcon, 0, 0, LrLoadFromFile | LrDefaultSize);
-                if (icon != IntPtr.Zero)
-                {
-                    owned = true;
-                    return icon;
-                }
-            }
-        }
-        catch (Exception)
-        {
-        }
-
-        return LoadIconW(IntPtr.Zero, new IntPtr(32512));
-    }
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
 
     [DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);

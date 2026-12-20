@@ -711,6 +711,8 @@
                 <Setter Property="SecondaryButtonStyle" Value="{StaticResource MochiSecondaryButtonStyle}" />
                 <Setter Property="CloseButtonStyle" Value="{StaticResource MochiSecondaryButtonStyle}" />
             </Style>
+
+            <SolidColorBrush x:Key="BrandMarkTextBrush" Color="#4A2430" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

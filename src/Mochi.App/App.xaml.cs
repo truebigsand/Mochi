@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Mochi.App.Services;
+using Mochi.Core.Data;
 
 namespace Mochi.App;
 
@@ -25,7 +25,16 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _instanceMutex = new Mutex(true, "Local\\Mochi.SingleInstance", out var createdNew);
+        bool createdNew;
+        try
+        {
+            _instanceMutex = new Mutex(true, "Local\\Mochi.SingleInstance", out createdNew);
+        }
+        catch (AbandonedMutexException)
+        {
+            createdNew = true;
+        }
+
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\Mochi.Activate");
         if (!createdNew)
         {
@@ -38,7 +47,7 @@ public partial class App : Application
             }
 
             _activateEvent.Dispose();
-            _instanceMutex.Dispose();
+            _instanceMutex?.Dispose();
             Exit();
             return;
         }
@@ -53,14 +62,21 @@ public partial class App : Application
 
         _petWindow = new PetWindow(Services, OpenDaily, OpenWork, OpenSettings, ExitApplication);
         _petWindow.AppWindow.Closing += OnPetWindowClosing;
-        if (Services.Settings.Get("petVisible", true))
+        if (Services.Settings.Get(SettingKeys.PetVisible, true))
         {
             _petWindow.ShowPet(persist: false);
         }
 
-        var hotkeyModifiers = (uint)Services.Settings.Get("hotkeyModifiers", 0x0003);
-        var hotkeyKey = (uint)Services.Settings.Get("hotkeyVirtualKey", 0x4D);
-        _trayHost = new TrayHost(OnTrayLeftClick, OnGlobalHotkey, OnTrayMenu, hotkeyModifiers, hotkeyKey);
+        var hotkeyModifiers = (uint)Services.Settings.Get(SettingKeys.HotkeyModifiers, 0x0003);
+        var hotkeyKey = (uint)Services.Settings.Get(SettingKeys.HotkeyVirtualKey, 0x4D);
+        var queue = _mainWindow.DispatcherQueue;
+        _trayHost = new TrayHost(
+            OnTrayLeftClick,
+            OnGlobalHotkey,
+            OnTrayMenu,
+            action => queue.TryEnqueue(() => action()),
+            hotkeyModifiers,
+            hotkeyKey);
     }
 
     private void StartActivationListener()
@@ -90,21 +106,19 @@ public partial class App : Application
     private void OnMainWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         _mainWindow?.PersistWindowPlacement();
-        try
+        if (!_exiting)
         {
-            MainWindowClosing?.Invoke();
-        }
-        catch (Exception)
-        {
-        }
+            try
+            {
+                MainWindowClosing?.Invoke();
+            }
+            catch (Exception)
+            {
+            }
 
-        if (_exiting)
-        {
-            return;
+            args.Cancel = true;
+            sender.Hide();
         }
-
-        args.Cancel = true;
-        sender.Hide();
     }
 
     private void OnPetWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -126,6 +140,11 @@ public partial class App : Application
         }
 
         _mainWindow.AppWindow.Show();
+        if (_mainWindow.AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Minimized)
+        {
+            presenter.Restore();
+        }
+
         _mainWindow.Activate();
     }
 
@@ -151,6 +170,8 @@ public partial class App : Application
 
     public bool IsHotkeyRegistered => _trayHost?.HotkeyRegistered ?? false;
 
+    public bool IsExiting => _exiting;
+
     public void ApplyPetVisibility(bool visible)
     {
         if (_petWindow is null)
@@ -169,7 +190,6 @@ public partial class App : Application
     }
 
     public void ApplyPetTopmost(bool topmost) => _petWindow?.SetTopmost(topmost);
-
 
     private void OnTrayLeftClick() => TogglePetDialog();
 
@@ -238,7 +258,7 @@ public partial class App : Application
         _exiting = true;
         try
         {
-            Services.Mcp.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            MainWindowClosing?.Invoke();
         }
         catch (Exception)
         {
@@ -246,7 +266,16 @@ public partial class App : Application
 
         try
         {
-            Services.Telemetry?.Dispose();
+            _mainWindow?.DisposeCachedViews();
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            // 放到线程池执行异步清理，避免 UI 线程同步等待导致死锁。
+            Task.Run(() => Services.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(2));
         }
         catch (Exception)
         {

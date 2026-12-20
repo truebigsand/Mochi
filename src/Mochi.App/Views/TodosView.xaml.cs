@@ -1,4 +1,4 @@
-using System.Globalization;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Controls;
@@ -13,13 +13,23 @@ namespace Mochi.App.Views;
 public sealed partial class TodosView : UserControl
 {
     private readonly AppServices _services;
-    private bool _subscribed;
+    private readonly DispatcherQueueTimer? _searchTimer;
+    private volatile bool _subscribed;
+    private bool _suppressSearchReload;
     private string _todoFilter = "all";
 
     public TodosView(AppServices services)
     {
         _services = services;
         InitializeComponent();
+        _searchTimer = DispatcherQueue?.CreateTimer();
+        if (_searchTimer is not null)
+        {
+            _searchTimer.Interval = TimeSpan.FromMilliseconds(150);
+            _searchTimer.IsRepeating = false;
+            _searchTimer.Tick += (_, _) => Reload();
+        }
+
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -32,7 +42,7 @@ public sealed partial class TodosView : UserControl
             _subscribed = true;
         }
 
-        var savedFilter = _services.Settings.Get("todosFilter", "all");
+        var savedFilter = _services.Settings.Get(SettingKeys.TodosFilter, "all");
         _todoFilter = savedFilter is "open" or "done" or "overdue" ? savedFilter : "all";
         UpdateFilterButtons();
         Reload();
@@ -40,6 +50,7 @@ public sealed partial class TodosView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _searchTimer?.Stop();
         if (_subscribed)
         {
             _services.Data.Changed -= OnDataChanged;
@@ -54,14 +65,20 @@ public sealed partial class TodosView : UserControl
             return;
         }
 
-        DispatcherQueue.TryEnqueue(Reload);
+        DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (_subscribed)
+            {
+                Reload();
+            }
+        });
     }
 
     private void Reload()
     {
         var query = SearchBox.Text.Trim();
         var all = query.Length == 0 ? _services.Data.ListTodos() : _services.Data.SearchTodos(query);
-        var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var todos = _todoFilter switch
         {
             "open" => all.Where(todo => todo.Status == TodoStatuses.Open).ToList(),
@@ -88,7 +105,7 @@ public sealed partial class TodosView : UserControl
         ItemsPanel.Children.Clear();
         foreach (var todo in todos)
         {
-            ItemsPanel.Children.Add(BuildCard(todo, dark));
+            ItemsPanel.Children.Add(BuildCard(todo, dark, now));
         }
 
         const string noTodos = "还没有待办。点「新建待办」，或让助手从记录里整理。";
@@ -119,7 +136,7 @@ public sealed partial class TodosView : UserControl
     private void Filter_Click(object sender, RoutedEventArgs e)
     {
         _todoFilter = ReferenceEquals(sender, FilterOpenButton) ? "open" : ReferenceEquals(sender, FilterDoneButton) ? "done" : ReferenceEquals(sender, FilterOverdueButton) ? "overdue" : "all";
-        _services.Settings.Set("todosFilter", _todoFilter);
+        _services.Settings.Set(SettingKeys.TodosFilter, _todoFilter);
         UpdateFilterButtons();
         Reload();
     }
@@ -132,21 +149,28 @@ public sealed partial class TodosView : UserControl
         FilterOverdueButton.IsChecked = _todoFilter == "overdue";
     }
 
-    private Border BuildCard(TodoRecord todo, bool dark)
+    private Border BuildCard(TodoRecord todo, bool dark, long nowMs)
     {
-        var done = todo.Status == TodoStatuses.Done;
+        var isDone = todo.Status == TodoStatuses.Done;
         var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var check = new CheckBox { IsChecked = done, VerticalAlignment = VerticalAlignment.Top, MinWidth = 0 };
+        var check = new CheckBox { IsChecked = isDone, VerticalAlignment = VerticalAlignment.Top, MinWidth = 0 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(check, "待办：" + todo.Title);
         check.Click += (_, _) =>
         {
-            var done = check.IsChecked == true;
-            _services.Data.SetTodoStatus(todo.Id, done ? TodoStatuses.Done : TodoStatuses.Open);
-            ShowStatus(done ? "已完成待办。" : "已恢复为未完成。");
+            try
+            {
+                var checkedDone = check.IsChecked == true;
+                _services.Data.SetTodoStatus(todo.Id, checkedDone ? TodoStatuses.Done : TodoStatuses.Open);
+                StatusBar.ShowMessage(checkedDone ? "已完成待办。" : "已恢复为未完成。", InfoBarSeverity.Success);
+            }
+            catch (Exception exception)
+            {
+                StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
+            }
         };
         Grid.SetColumn(check, 0);
         grid.Children.Add(check);
@@ -158,20 +182,20 @@ public sealed partial class TodosView : UserControl
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            TextDecorations = done ? TextDecorations.Strikethrough : TextDecorations.None,
-            Opacity = done ? 0.6 : 1.0,
+            TextDecorations = isDone ? TextDecorations.Strikethrough : TextDecorations.None,
+            Opacity = isDone ? 0.6 : 1.0,
         });
         if (!string.IsNullOrWhiteSpace(todo.Notes))
         {
             content.Children.Add(new TextBlock { Text = todo.Notes, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, IsTextSelectionEnabled = true });
         }
 
-        var time = DateTimeOffset.FromUnixTimeMilliseconds(done ? todo.CompletedAt ?? todo.CreatedAt : todo.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm");
-        var meta = (done ? "完成于 " : "") + time;
+        var time = AppHelpers.FormatShortTime(isDone ? todo.CompletedAt ?? todo.CreatedAt : todo.CreatedAt);
+        var meta = (isDone ? "完成于 " : "") + time;
         if (todo.DueDate is long due)
         {
             meta += $" · 截止 {DateTimeOffset.FromUnixTimeMilliseconds(due).ToLocalTime():yyyy-MM-dd}";
-            if (!done && due < DateTimeOffset.Now.ToUnixTimeMilliseconds())
+            if (!isDone && due < nowMs)
             {
                 meta += "（已逾期）";
             }
@@ -264,12 +288,11 @@ public sealed partial class TodosView : UserControl
             PrimaryButtonText = "保存",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
         };
         void UpdateDialogState()
         {
             var dueText = dueBox.Text.Trim();
-            var dueValid = dueText.Length == 0 || DateTime.TryParseExact(dueText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+            var dueValid = dueText.Length == 0 || MochiDataStore.TryParseLocalDay(dueText, out _);
             dueError.Visibility = dueValid ? Visibility.Collapsed : Visibility.Visible;
             dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(titleBox.Text) && dueValid;
         }
@@ -277,8 +300,7 @@ public sealed partial class TodosView : UserControl
         titleBox.TextChanged += (_, _) => UpdateDialogState();
         dueBox.TextChanged += (_, _) => UpdateDialogState();
         UpdateDialogState();
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await AppHelpers.SafeShowDialogAsync(dialog, XamlRoot) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -293,83 +315,96 @@ public sealed partial class TodosView : UserControl
         var dueText = dueBox.Text.Trim();
         if (dueText.Length > 0)
         {
-            if (!DateTime.TryParseExact(dueText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            if (!MochiDataStore.TryParseLocalDay(dueText, out var date))
             {
-                ShowStatus("到期日格式应为 yyyy-MM-dd。", InfoBarSeverity.Warning);
+                StatusBar.ShowMessage("到期日格式应为 yyyy-MM-dd。", InfoBarSeverity.Warning);
                 return;
             }
 
-            var localDue = new DateTime(date.Year, date.Month, date.Day, 23, 59, 59, DateTimeKind.Local);
-            due = new DateTimeOffset(localDue).ToUnixTimeMilliseconds();
+            due = MochiDataStore.EndOfLocalDayMs(date);
         }
 
         var notes = notesBox.Text.Trim();
         var tags = tagsBox.Text.Trim();
-        if (todo is null)
+        try
         {
-            _services.Data.AddTodo(title, notes.Length == 0 ? null : notes, tags.Length == 0 ? null : tags, dueDate: due);
-        }
-        else
-        {
-            _services.Data.UpdateTodo(todo with
+            if (todo is null)
             {
-                Title = title,
-                Notes = notes.Length == 0 ? null : notes,
-                Tags = tags.Length == 0 ? null : tags,
-                DueDate = due,
-            });
-        }
+                _services.Data.AddTodo(title, notes.Length == 0 ? null : notes, tags.Length == 0 ? null : tags, dueDate: due);
+                var needReload = false;
+                if (_todoFilter is "done" or "overdue")
+                {
+                    _todoFilter = "all";
+                    _services.Settings.Set(SettingKeys.TodosFilter, _todoFilter);
+                    UpdateFilterButtons();
+                    needReload = true;
+                }
 
-        if (todo is null)
-        {
-            var resetFilter = _todoFilter is "done" or "overdue";
-            if (resetFilter)
+                if (SearchBox.Text.Length > 0)
+                {
+                    _suppressSearchReload = true;
+                    SearchBox.Text = "";
+                    _suppressSearchReload = false;
+                    needReload = true;
+                }
+
+                if (needReload)
+                {
+                    Reload();
+                }
+            }
+            else
             {
-                _todoFilter = "all";
-                _services.Settings.Set("todosFilter", _todoFilter);
-                UpdateFilterButtons();
+                _services.Data.UpdateTodo(todo with
+                {
+                    Title = title,
+                    Notes = notes.Length == 0 ? null : notes,
+                    Tags = tags.Length == 0 ? null : tags,
+                    DueDate = due,
+                });
             }
 
-            if (SearchBox.Text.Length > 0)
-            {
-                SearchBox.Text = "";
-            }
-
-            if (resetFilter)
-            {
-                Reload();
-            }
+            StatusBar.ShowMessage(todo is null ? "已新建。" : "已保存。", InfoBarSeverity.Success);
         }
-
-        ShowStatus(todo is null ? "已新建。" : "已保存。");
+        catch (Exception exception)
+        {
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
+        }
     }
 
     private async Task DeleteAsync(TodoRecord todo)
     {
-        var dialog = new ContentDialog
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除待办", $"确定删除「{todo.Title}」吗？", "删除"))
         {
-            Title = "删除待办",
-            Content = $"确定删除「{todo.Title}」吗？",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            return;
+        }
+
+        try
         {
-            _services.Data.DeleteTodo(todo.Id);
-            ShowStatus("已删除。");
+            var deleted = _services.Data.DeleteTodo(todo.Id);
+            StatusBar.ShowMessage(deleted ? "已删除。" : "这条待办已经不存在。", deleted ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        }
+        catch (Exception exception)
+        {
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
+    private void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
-    }
+        if (_suppressSearchReload)
+        {
+            return;
+        }
 
-    private void Search_TextChanged(object sender, TextChangedEventArgs e) => Reload();
+        if (_searchTimer is null)
+        {
+            Reload();
+        }
+        else
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        }
+    }
 }

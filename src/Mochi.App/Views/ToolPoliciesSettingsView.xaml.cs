@@ -66,37 +66,23 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
 
     private async void ResetAll_Click(object sender, RoutedEventArgs e)
     {
-        var overrides = _services.PolicyStore.ListOverrides();
-        if (overrides.Count == 0)
+        if (_services.PolicyStore.ListOverrides().Count == 0)
         {
             return;
         }
 
-        var dialog = new ContentDialog
-        {
-            Title = "恢复默认工具权限",
-            Content = "将清除所有工具的自定义权限（包括 MCP 等动态工具的始终允许），恢复内置默认策略。",
-            PrimaryButtonText = "恢复默认",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (!await AppHelpers.ConfirmAsync(
+                XamlRoot,
+                "恢复默认工具权限",
+                "将清除所有工具的自定义权限（包括 MCP 等动态工具的始终允许），恢复内置默认策略。",
+                "恢复默认"))
         {
             return;
         }
 
-        foreach (var name in overrides.Keys)
-        {
-            _services.ToolPolicies.SetOverride(name, null);
-        }
-
+        _services.PolicyStore.ClearOverrides();
         BuildRows();
-        StatusBar.Severity = InfoBarSeverity.Success;
-        StatusBar.Title = "";
-        StatusBar.Message = "已恢复全部默认权限。";
-        StatusBar.IsOpen = true;
+        StatusBar.ShowMessage("已恢复全部默认权限。", InfoBarSeverity.Success);
     }
 
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
@@ -128,10 +114,10 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
 
             ToolPolicyKind? policy = combo.SelectedIndex switch { 1 => ToolPolicyKind.Allow, 2 => ToolPolicyKind.Ask, 3 => ToolPolicyKind.Deny, _ => null };
             _services.ToolPolicies.SetOverride(name, policy);
-            StatusBar.Severity = InfoBarSeverity.Success;
-            StatusBar.Title = "";
-            StatusBar.Message = policy is null ? $"已将 {name} 恢复为默认策略。" : $"已将 {name} 设为{PolicyLabel(policy.Value)}。";
-            StatusBar.IsOpen = true;
+            ResetAllButton.IsEnabled = _services.PolicyStore.ListOverrides().Count > 0;
+            StatusBar.ShowMessage(
+                policy is null ? $"已将 {name} 恢复为默认策略。" : $"已将 {name} 设为{PolicyLabel(policy.Value)}。",
+                InfoBarSeverity.Success);
         };
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

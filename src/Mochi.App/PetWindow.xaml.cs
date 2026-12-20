@@ -1,8 +1,5 @@
-using System.IO;
 using System.Runtime.InteropServices;
-using Microsoft.UI;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -14,10 +11,8 @@ using Mochi.Core;
 using Mochi.Core.Agent;
 using Mochi.Core.Data;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Storage;
-using Windows.UI.Core;
 using WinRT.Interop;
 
 namespace Mochi.App;
@@ -27,6 +22,7 @@ public sealed partial class PetWindow : Window
     private const int CollapsedLogical = 80;
     private const int ExpandedWidthLogical = 300;
     private const int ExpandedHeightLogical = 420;
+    private const int DragThresholdPx = 5;
 
     private readonly AppServices _services;
     private readonly Action<string?> _openDaily;
@@ -37,25 +33,31 @@ public sealed partial class PetWindow : Window
     private readonly HashSet<string> _resolving = new();
     private readonly DispatcherQueueTimer _clickTimer;
     private readonly DispatcherQueueTimer _transientTimer;
+    private readonly DispatcherQueueTimer _hintTimer;
     private readonly IntPtr _hwnd;
-    private readonly double _scale;
+    private readonly int _doubleClickMs;
+
+    private Flyout? _activeHint;
+    private UIElement? _welcome;
     private string? _currentSessionId;
     private bool _expanded;
     private bool _visible;
     private bool _topmost;
     private bool _busy;
+    private bool _sending;
     private bool _focusComposerOnIdle;
     private bool _pendingApproval;
-    private bool _subscribed;
+    private volatile bool _subscribed;
     private bool _dragging;
     private bool _dragMoved;
+    private DateTime _suppressClickUntilUtc;
+    private uint _dragPointerId;
     private DateTime _lastClickUtc;
     private string? _errorText;
     private POINT _dragStartCursor;
     private PointInt32 _dragStartWindow;
     private int _collapsedX;
     private int _collapsedY;
-    private int _collapsedSize;
 
     public PetWindow(AppServices services, Action<string?> openDaily, Action openWork, Action openSettings, Action exitApp)
     {
@@ -66,9 +68,10 @@ public sealed partial class PetWindow : Window
         _exitApp = exitApp;
         InitializeComponent();
         _hwnd = WindowNative.GetWindowHandle(this);
-        _scale = Math.Max(1.0, GetDpiForWindow(_hwnd) / 96.0);
+        _doubleClickMs = Math.Clamp((int)GetDoubleClickTime(), 250, 500);
+
         _clickTimer = DispatcherQueue.CreateTimer();
-        _clickTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _clickTimer.Interval = TimeSpan.FromMilliseconds(_doubleClickMs);
         _clickTimer.IsRepeating = false;
         _clickTimer.Tick += (_, _) =>
         {
@@ -82,12 +85,23 @@ public sealed partial class PetWindow : Window
             _transientTimer.Stop();
             RefreshState();
         };
+        _hintTimer = DispatcherQueue.CreateTimer();
+        _hintTimer.Interval = TimeSpan.FromSeconds(2.5);
+        _hintTimer.IsRepeating = false;
+        _hintTimer.Tick += (_, _) =>
+        {
+            _hintTimer.Stop();
+            _activeHint?.Hide();
+            _activeHint = null;
+        };
+
         ConfigureWindow();
-        _topmost = _services.Settings.Get("petTopmost", true);
+        _topmost = _services.Settings.Get(SettingKeys.PetTopmost, true);
         Topmost(_topmost);
         _currentSessionId = EnsurePetSession();
         LoadPetChat(_currentSessionId);
         UpdateUi();
+
         PetButton.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(PetButton_PointerPressed), true);
         PetButton.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(PetButton_PointerMoved), true);
         PetButton.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(PetButton_PointerReleased), true);
@@ -95,7 +109,9 @@ public sealed partial class PetWindow : Window
         PetButton.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(PetButton_RightTapped), true);
         PetButton.DragOver += PetButton_DragOver;
         PetButton.Drop += PetButton_Drop;
-        _services.Events.Published += OnSessionEvent;        _subscribed = true;
+
+        _services.Events.Published += OnSessionEvent;
+        _subscribed = true;
         Closed += (_, _) =>
         {
             if (_subscribed)
@@ -106,12 +122,20 @@ public sealed partial class PetWindow : Window
 
             _clickTimer.Stop();
             _transientTimer.Stop();
+            _hintTimer.Stop();
         };
     }
 
     public bool IsPetVisible => _visible;
-
     public bool IsExpanded => _expanded;
+
+    private double CurrentScale()
+    {
+        var dpi = GetDpiForWindow(_hwnd);
+        return dpi > 0 ? Math.Max(1.0, dpi / 96.0) : 1.0;
+    }
+
+    private int CollapsedSizePx() => (int)Math.Round(CollapsedLogical * CurrentScale());
 
     private void ConfigureWindow()
     {
@@ -144,49 +168,53 @@ public sealed partial class PetWindow : Window
         SetWindowLongPtr(_hwnd, -16, new IntPtr(style));
         SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
         RemoveWindowBorder();
-        _collapsedSize = (int)Math.Round(CollapsedLogical * _scale);
-        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-        var work = display.WorkArea;
-        var margin = (int)Math.Round(28 * _scale);
-        var savedX = _services.Settings.Get<int?>("petX", null);
-        var savedY = _services.Settings.Get<int?>("petY", null);
+
+        var scale = CurrentScale();
+        var size = (int)Math.Round(CollapsedLogical * scale);
+        var margin = (int)Math.Round(28 * scale);
+        var savedX = _services.Settings.Get<int?>(SettingKeys.PetX, null);
+        var savedY = _services.Settings.Get<int?>(SettingKeys.PetY, null);
         if (savedX is not null && savedY is not null)
         {
-            _collapsedX = Math.Clamp(savedX.Value, work.X, Math.Max(work.X, work.X + work.Width - _collapsedSize));
-            _collapsedY = Math.Clamp(savedY.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - _collapsedSize));
+            var display = DisplayArea.GetFromRect(new RectInt32(savedX.Value, savedY.Value, size, size), DisplayAreaFallback.Primary);
+            var work = display.WorkArea;
+            _collapsedX = Math.Clamp(savedX.Value, work.X, Math.Max(work.X, work.X + work.Width - size));
+            _collapsedY = Math.Clamp(savedY.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - size));
         }
         else
         {
-            _collapsedX = work.X + work.Width - _collapsedSize - margin;
-            _collapsedY = work.Y + work.Height - _collapsedSize - margin;
+            var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            _collapsedX = work.X + work.Width - size - margin;
+            _collapsedY = work.Y + work.Height - size - margin;
         }
 
-        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, _collapsedSize, _collapsedSize));
+        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, size, size));
         ApplyRegion();
     }
 
     private void ApplyRegion()
     {
-        int width;
-        int height;
+        var scale = CurrentScale();
         IntPtr region;
         if (_expanded)
         {
-            width = (int)Math.Round(ExpandedWidthLogical * _scale);
-            height = (int)Math.Round(ExpandedHeightLogical * _scale);
-            var radius = (int)Math.Round(14 * _scale);
+            var width = (int)Math.Round(ExpandedWidthLogical * scale);
+            var height = (int)Math.Round(ExpandedHeightLogical * scale);
+            var radius = (int)Math.Round(14 * scale);
             region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
         }
         else
         {
-            width = _collapsedSize;
-            height = _collapsedSize;
-            region = CreateEllipticRgn(0, 0, width + 1, height + 1);
+            var size = (int)Math.Round(CollapsedLogical * scale);
+            region = CreateEllipticRgn(0, 0, size + 1, size + 1);
         }
 
         if (region != IntPtr.Zero)
         {
-            SetWindowRgn(_hwnd, region, true);
+            if (SetWindowRgn(_hwnd, region, true) == 0)
+            {
+                DeleteObject(region);
+            }
         }
 
         RemoveWindowBorder();
@@ -215,7 +243,7 @@ public sealed partial class PetWindow : Window
     public void SetTopmost(bool value)
     {
         Topmost(value);
-        _services.Settings.Set("petTopmost", value);
+        _services.Settings.Set(SettingKeys.PetTopmost, value);
     }
 
     public void ShowPet(bool persist = true)
@@ -233,7 +261,7 @@ public sealed partial class PetWindow : Window
             ApplyRegion();
             if (persist)
             {
-                _services.Settings.Set("petVisible", true);
+                _services.Settings.Set(SettingKeys.PetVisible, true);
             }
         }
         catch (Exception)
@@ -253,7 +281,7 @@ public sealed partial class PetWindow : Window
 
             if (persist)
             {
-                _services.Settings.Set("petVisible", false);
+                _services.Settings.Set(SettingKeys.PetVisible, false);
             }
         }
         catch (Exception)
@@ -288,10 +316,10 @@ public sealed partial class PetWindow : Window
         _expanded = true;
         CollapsedRoot.Visibility = Visibility.Collapsed;
         ExpandedRoot.Visibility = Visibility.Visible;
-        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-        var work = display.WorkArea;
-        var width = (int)Math.Round(ExpandedWidthLogical * _scale);
-        var height = (int)Math.Round(ExpandedHeightLogical * _scale);
+        var scale = CurrentScale();
+        var width = (int)Math.Round(ExpandedWidthLogical * scale);
+        var height = (int)Math.Round(ExpandedHeightLogical * scale);
+        var work = DisplayArea.GetFromRect(new RectInt32(_collapsedX, _collapsedY, CollapsedSizePx(), CollapsedSizePx()), DisplayAreaFallback.Primary).WorkArea;
         var x = Math.Clamp(_collapsedX, work.X, Math.Max(work.X, work.X + work.Width - width));
         var y = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - height));
         AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
@@ -313,19 +341,20 @@ public sealed partial class PetWindow : Window
         _focusComposerOnIdle = false;
         ExpandedRoot.Visibility = Visibility.Collapsed;
         CollapsedRoot.Visibility = Visibility.Visible;
-        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, _collapsedSize, _collapsedSize));
+        var size = CollapsedSizePx();
+        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, size, size));
         ApplyRegion();
         Topmost(_topmost);
     }
 
     private string EnsurePetSession()
     {
-        var id = _services.Settings.Get<string?>("petSessionId", null);
+        var id = _services.Settings.Get<string?>(SettingKeys.LastPetSession, null);
         var session = id is null ? null : _services.Sessions.GetSession(id);
         if (session is null)
         {
             session = _services.Sessions.CreateSession("新对话", SessionOrigin.Pet);
-            _services.Settings.Set("petSessionId", session.Id);
+            _services.Settings.Set(SettingKeys.LastPetSession, session.Id);
             _services.Events.Publish(new SessionChangedEvent(session));
         }
 
@@ -342,11 +371,12 @@ public sealed partial class PetWindow : Window
         _currentSessionId = sessionId;
         MessagesPanel.Children.Clear();
         _messageViews.Clear();
+        _welcome = null;
         var messages = _services.Sessions.GetMessages(sessionId);
         if (messages.Count == 0)
         {
             var dark = Root.ActualTheme == ElementTheme.Dark;
-            MessagesPanel.Children.Add(new Border
+            _welcome = new Border
             {
                 Background = MochiPalette.Card(dark),
                 BorderBrush = MochiPalette.CardStroke(dark),
@@ -360,7 +390,8 @@ public sealed partial class PetWindow : Window
                     FontSize = 13,
                     TextWrapping = TextWrapping.Wrap,
                 },
-            });
+            };
+            MessagesPanel.Children.Add(_welcome);
         }
 
         foreach (var message in messages)
@@ -379,6 +410,12 @@ public sealed partial class PetWindow : Window
 
     private void AddMessageView(MessageRecord message)
     {
+        if (_welcome is not null)
+        {
+            MessagesPanel.Children.Remove(_welcome);
+            _welcome = null;
+        }
+
         var view = new MessageView(message, collapseTools: true, HandleApprovalAsync, hideTools: true, onCardAnswer: HandleCardAnswerAsync);
         _messageViews[message.Id] = view;
         MessagesPanel.Children.Add(view);
@@ -386,7 +423,13 @@ public sealed partial class PetWindow : Window
 
     private void ScrollToBottom()
     {
-        DispatcherQueue.TryEnqueue(() => MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true));
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (MessagesScroll.ScrollableHeight > 0)
+            {
+                MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true);
+            }
+        });
     }
 
     private void OnSessionEvent(SessionEvent sessionEvent)
@@ -408,31 +451,19 @@ public sealed partial class PetWindow : Window
 
         switch (sessionEvent)
         {
-            case MessageUpsertedEvent message:
-                if (message.Message.SessionId == _currentSessionId)
-                {
-                    ApplyMessage(message.Message);
-                }
-
+            case MessageUpsertedEvent message when message.Message.SessionId == _currentSessionId:
+                ApplyMessage(message.Message);
                 break;
-            case SessionDeletedEvent deleted:
-                if (deleted.SessionId == _currentSessionId)
-                {
-                    _currentSessionId = EnsurePetSession();
-                    LoadPetChat(_currentSessionId);
-                    UpdateUi();
-                }
-
+            case SessionDeletedEvent deleted when deleted.SessionId == _currentSessionId:
+                _currentSessionId = EnsurePetSession();
+                LoadPetChat(_currentSessionId);
+                UpdateUi();
                 break;
-            case SessionResetEvent reset:
-                if (reset.SessionId == _currentSessionId)
-                {
-                    _busy = false;
-                    _errorText = null;
-                    LoadPetChat(_currentSessionId);
-                    UpdateUi();
-                }
-
+            case SessionResetEvent reset when reset.SessionId == _currentSessionId:
+                _busy = false;
+                _errorText = null;
+                LoadPetChat(_currentSessionId);
+                UpdateUi();
                 break;
         }
     }
@@ -454,12 +485,15 @@ public sealed partial class PetWindow : Window
             AddMessageView(message);
         }
 
-        if (message.Role == MessageRole.Assistant)
+        var isLatest = _services.Sessions.GetMessages(message.SessionId).LastOrDefault()?.Id == message.Id;
+        if (isLatest)
         {
-            _pendingApproval = message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval && message.Blocks.Any(block => block.Decision == "pending" && (block.Kind == BlockKind.ApprovalRequest || block.Kind == BlockKind.Card));
+            _busy = message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
+            _pendingApproval = message.Role == MessageRole.Assistant
+                && message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval
+                && message.Blocks.Any(block => block.Decision == "pending" && (block.Kind == BlockKind.ApprovalRequest || block.Kind == BlockKind.Card));
         }
 
-        _busy = message.Role == MessageRole.User || message.Status is MessageStatus.Streaming or MessageStatus.WaitingApproval;
         if (wasBusy && message.Role == MessageRole.Assistant && message.Status == MessageStatus.Complete && !_busy)
         {
             TriggerTransient(PetVisualState.Done, 1600);
@@ -483,7 +517,7 @@ public sealed partial class PetWindow : Window
         {
             SetVisualState(PetVisualState.WaitingApproval);
         }
-        else if (_busy)
+        else if (_busy || _sending)
         {
             SetVisualState(PetVisualState.Thinking);
         }
@@ -515,23 +549,39 @@ public sealed partial class PetWindow : Window
 
     private void UpdateUi()
     {
-        SendButton.IsEnabled = !_busy;
-        StopButton.IsEnabled = _busy;
-        StopButton.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
-        InputBox.IsEnabled = !_busy;
+        var busy = _busy || _sending;
+        SendButton.IsEnabled = !busy;
+        StopButton.IsEnabled = busy;
+        StopButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        InputBox.IsEnabled = !busy;
+
+        var hasModels = _services.Providers.List().Count > 0;
         if (_errorText is not null)
         {
-            NoticeBar.Severity = InfoBarSeverity.Error;
-            NoticeBar.Title = "";
-            NoticeBar.Message = _errorText;
+            NoticeBar.ActionButton = null;
+            NoticeBar.ShowMessage(_errorText, InfoBarSeverity.Error);
+        }
+        else if (!hasModels)
+        {
+            var button = new Button
+            {
+                Content = "打开设置",
+                Style = Application.Current.Resources.TryGetValue("MochiSubtleButtonStyle", out var style) ? style as Style : null,
+            };
+            button.Click += (_, _) => _openSettings();
+            NoticeBar.Severity = InfoBarSeverity.Informational;
+            NoticeBar.Title = "未配置模型";
+            NoticeBar.Message = "添加模型配置后即可对话。";
+            NoticeBar.ActionButton = button;
             NoticeBar.IsOpen = true;
         }
         else
         {
+            NoticeBar.ActionButton = null;
             NoticeBar.IsOpen = false;
         }
 
-        if (_focusComposerOnIdle && !_busy)
+        if (_focusComposerOnIdle && !busy)
         {
             _focusComposerOnIdle = false;
             if (_expanded && InputBox.IsEnabled)
@@ -543,7 +593,7 @@ public sealed partial class PetWindow : Window
 
     private async Task SendAsync()
     {
-        if (_busy || _currentSessionId is null)
+        if (_busy || _sending || _currentSessionId is null)
         {
             return;
         }
@@ -555,9 +605,10 @@ public sealed partial class PetWindow : Window
         }
 
         var sessionId = _currentSessionId;
+        var savedText = InputBox.Text;
         InputBox.Text = "";
         _errorText = null;
-        _busy = true;
+        _sending = true;
         _pendingApproval = false;
         UpdateUi();
         SetVisualState(PetVisualState.Thinking);
@@ -567,10 +618,18 @@ public sealed partial class PetWindow : Window
         }
         catch (Exception exception)
         {
-            _busy = false;
+            if (_currentSessionId == sessionId && string.IsNullOrEmpty(InputBox.Text))
+            {
+                InputBox.Text = savedText;
+            }
+
             _errorText = exception.Message;
-            UpdateUi();
             TriggerTransient(PetVisualState.Error, 2000);
+        }
+        finally
+        {
+            _sending = false;
+            UpdateUi();
         }
     }
 
@@ -583,14 +642,10 @@ public sealed partial class PetWindow : Window
             return;
         }
 
-        _focusComposerOnIdle = _busy;
+        _focusComposerOnIdle = _busy || _sending;
         try
         {
             await _services.Runner.CancelTurnAsync(_currentSessionId);
-            if (_focusComposerOnIdle && !_busy)
-            {
-                UpdateUi();
-            }
         }
         catch (Exception exception)
         {
@@ -602,30 +657,13 @@ public sealed partial class PetWindow : Window
 
     private void InputBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != Windows.System.VirtualKey.Enter)
+        if (ChatHelpers.IsEnterToSendPressed(_services.Settings, e.Key, out _))
         {
-            return;
-        }
-
-        var shift = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
-        var control = InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        var ctrlEnterSends = _services.Settings.Get("sendKeyMode", "enter") == "ctrlenter";
-        if (ctrlEnterSends)
-        {
-            if (shift || !control)
+            e.Handled = true;
+            if (!_busy && !_sending)
             {
-                return;
+                _ = SendAsync();
             }
-        }
-        else if (shift || control)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        if (!_busy)
-        {
-            _ = SendAsync();
         }
     }
 
@@ -637,19 +675,21 @@ public sealed partial class PetWindow : Window
             return;
         }
 
+        var sessionId = _currentSessionId;
         try
         {
-            await _services.Runner.ResolveApprovalAsync(_currentSessionId, requestId, decision, scope);
+            await _services.Runner.ResolveApprovalAsync(sessionId, requestId, decision, scope);
         }
         catch (Exception exception)
         {
-            _errorText = exception.Message;
-            UpdateUi();
-            if (_currentSessionId is not null)
+            if (_currentSessionId == sessionId)
             {
-                LoadPetChat(_currentSessionId);
+                _errorText = exception.Message;
+                LoadPetChat(sessionId);
                 UpdateUi();
             }
+
+            throw;
         }
         finally
         {
@@ -661,17 +701,28 @@ public sealed partial class PetWindow : Window
     {
         if (string.IsNullOrEmpty(block.RequestId) || _currentSessionId is null)
         {
-            return;
+            throw new InvalidOperationException("卡片标识缺失。");
         }
 
         await _services.Runner.AnswerCardAsync(_currentSessionId, block.RequestId, answerJson);
     }
 
-    private async void NewConversation_Click(object sender, RoutedEventArgs e) => await NewConversationAsync();
+    private async void NewConversation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await NewConversationAsync();
+        }
+        catch (Exception exception)
+        {
+            _errorText = exception.Message;
+            UpdateUi();
+        }
+    }
 
     private async Task NewConversationAsync()
     {
-        if (_busy && _currentSessionId is not null)
+        if ((_busy || _sending) && _currentSessionId is not null)
         {
             try
             {
@@ -683,10 +734,11 @@ public sealed partial class PetWindow : Window
         }
 
         var session = _services.Sessions.CreateSession("新对话", SessionOrigin.Pet);
-        _services.Settings.Set("petSessionId", session.Id);
+        _services.Settings.Set(SettingKeys.LastPetSession, session.Id);
         _services.Events.Publish(new SessionChangedEvent(session));
         _currentSessionId = session.Id;
         _busy = false;
+        _sending = false;
         _pendingApproval = false;
         _errorText = null;
         LoadPetChat(session.Id);
@@ -718,14 +770,14 @@ public sealed partial class PetWindow : Window
 
     private void PetButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_dragMoved)
+        if (DateTime.UtcNow < _suppressClickUntilUtc)
         {
-            _dragMoved = false;
+            _suppressClickUntilUtc = DateTime.MinValue;
             return;
         }
 
         var now = DateTime.UtcNow;
-        if ((now - _lastClickUtc).TotalMilliseconds <= 450)
+        if ((now - _lastClickUtc).TotalMilliseconds <= _doubleClickMs)
         {
             _lastClickUtc = DateTime.MinValue;
             _clickTimer.Stop();
@@ -753,6 +805,7 @@ public sealed partial class PetWindow : Window
 
         _dragging = true;
         _dragMoved = false;
+        _dragPointerId = e.Pointer.PointerId;
         GetCursorPos(out _dragStartCursor);
         _dragStartWindow = AppWindow.Position;
         _clickTimer.Stop();
@@ -760,7 +813,7 @@ public sealed partial class PetWindow : Window
 
     private void PetButton_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_dragging)
+        if (!_dragging || e.Pointer.PointerId != _dragPointerId)
         {
             return;
         }
@@ -775,7 +828,7 @@ public sealed partial class PetWindow : Window
         GetCursorPos(out var cursor);
         var dx = cursor.X - _dragStartCursor.X;
         var dy = cursor.Y - _dragStartCursor.Y;
-        if (!_dragMoved && Math.Abs(dx) + Math.Abs(dy) < 5)
+        if (!_dragMoved && Math.Abs(dx) + Math.Abs(dy) < DragThresholdPx)
         {
             return;
         }
@@ -794,11 +847,17 @@ public sealed partial class PetWindow : Window
         _collapsedY = newY;
     }
 
-    private void PetButton_PointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag();
+    private void PetButton_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_dragging && e.Pointer.PointerId == _dragPointerId)
+        {
+            EndDrag();
+        }
+    }
 
     private void PetButton_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
     {
-        _dragging = false;
+        EndDrag();
     }
 
     private void EndDrag()
@@ -812,8 +871,15 @@ public sealed partial class PetWindow : Window
         if (_dragMoved)
         {
             _clickTimer.Stop();
-            _services.Settings.Set("petX", _collapsedX);
-            _services.Settings.Set("petY", _collapsedY);
+            var size = CollapsedSizePx();
+            var work = DisplayArea.GetFromRect(new RectInt32(_collapsedX, _collapsedY, size, size), DisplayAreaFallback.Primary).WorkArea;
+            _collapsedX = Math.Clamp(_collapsedX, work.X, Math.Max(work.X, work.X + work.Width - size));
+            _collapsedY = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - size));
+            AppWindow.Move(new PointInt32(_collapsedX, _collapsedY));
+            _services.Settings.Set(SettingKeys.PetX, _collapsedX);
+            _services.Settings.Set(SettingKeys.PetY, _collapsedY);
+            _suppressClickUntilUtc = DateTime.UtcNow.AddMilliseconds(200);
+            _dragMoved = false;
         }
     }
 
@@ -826,6 +892,7 @@ public sealed partial class PetWindow : Window
         flyout.Placement = petCenterY < workArea.Y + workArea.Height / 2
             ? FlyoutPlacementMode.BottomEdgeAlignedLeft
             : FlyoutPlacementMode.TopEdgeAlignedLeft;
+
         var openDaily = new MenuFlyoutItem { Text = "打开日常主界面" };
         openDaily.Click += (_, _) =>
         {
@@ -837,19 +904,27 @@ public sealed partial class PetWindow : Window
         var openWork = new MenuFlyoutItem { Text = "打开工作模式" };
         openWork.Click += (_, _) => _openWork();
         var newChat = new MenuFlyoutItem { Text = "新建对话" };
-        newChat.Click += async (_, _) => await NewConversationAsync();
-        var topmostItem = new MenuFlyoutItem { Text = _topmost ? "取消置顶" : "置顶显示" };
-        topmostItem.Click += (_, _) =>
+        newChat.Click += async (_, _) =>
         {
-            Topmost(!_topmost);
-            _services.Settings.Set("petTopmost", _topmost);
+            try
+            {
+                await NewConversationAsync();
+            }
+            catch (Exception exception)
+            {
+                _errorText = exception.Message;
+                UpdateUi();
+            }
         };
+        var topmostItem = new MenuFlyoutItem { Text = _topmost ? "取消置顶" : "置顶显示" };
+        topmostItem.Click += (_, _) => SetTopmost(!_topmost);
         var settingsItem = new MenuFlyoutItem { Text = "设置" };
         settingsItem.Click += (_, _) => _openSettings();
         var hideItem = new MenuFlyoutItem { Text = "隐藏桌宠" };
         hideItem.Click += (_, _) => HidePet();
         var exitItem = new MenuFlyoutItem { Text = "退出" };
         exitItem.Click += (_, _) => _exitApp();
+
         flyout.Items.Add(openDaily);
         flyout.Items.Add(openWork);
         flyout.Items.Add(newChat);
@@ -861,14 +936,7 @@ public sealed partial class PetWindow : Window
         flyout.ShowAt(PetButton);
     }
 
-    private void PetButton_DragOver(object sender, DragEventArgs e) => Pet_DragOver(sender, e);
-
-    private async void PetButton_Drop(object sender, DragEventArgs e)
-    {
-        await HandleDropAsync(e);
-    }
-
-    private void Pet_DragOver(object sender, DragEventArgs e)
+    private void PetButton_DragOver(object sender, DragEventArgs e)
     {
         if (e.DataView.Contains(StandardDataFormats.StorageItems) || e.DataView.Contains(StandardDataFormats.Text))
         {
@@ -880,6 +948,8 @@ public sealed partial class PetWindow : Window
         }
     }
 
+    private async void PetButton_Drop(object sender, DragEventArgs e) => await HandleDropAsync(e);
+
     private async Task HandleDropAsync(DragEventArgs e)
     {
         try
@@ -890,6 +960,7 @@ public sealed partial class PetWindow : Window
             }
 
             var added = 0;
+            var failed = 0;
             if (e.DataView.Contains(StandardDataFormats.StorageItems))
             {
                 var items = await e.DataView.GetStorageItemsAsync();
@@ -903,6 +974,7 @@ public sealed partial class PetWindow : Window
                     }
                     catch (Exception)
                     {
+                        failed++;
                     }
                 }
             }
@@ -916,13 +988,24 @@ public sealed partial class PetWindow : Window
                 }
             }
 
-            if (added > 0)
+            if (added > 0 || failed > 0)
             {
-                var hint = new Flyout
+                var message = failed == 0 ? $"已记下 {added} 条碎片。" : $"已记下 {added} 条碎片，{failed} 个文件失败。";
+                if (_expanded)
                 {
-                    Content = new TextBlock { Text = $"已记下 {added} 条碎片。", TextWrapping = TextWrapping.Wrap },
-                };
-                hint.ShowAt(PetButton);
+                    NoticeBar.ShowMessage(message, failed == 0 ? InfoBarSeverity.Informational : InfoBarSeverity.Warning);
+                }
+                else
+                {
+                    _activeHint?.Hide();
+                    _activeHint = new Flyout
+                    {
+                        Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                    };
+                    _activeHint.ShowAt(PetButton);
+                    _hintTimer.Stop();
+                    _hintTimer.Start();
+                }
             }
         }
         catch (Exception exception)
@@ -942,6 +1025,9 @@ public sealed partial class PetWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
 
@@ -956,6 +1042,9 @@ public sealed partial class PetWindow : Window
 
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
 
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);

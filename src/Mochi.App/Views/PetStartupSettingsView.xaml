@@ -9,6 +9,7 @@
             <CheckBox x:Name="PetVisibleBox" Content="显示桌宠（关闭后仍驻留托盘，可用托盘菜单或快捷键重新显示）" />
             <CheckBox x:Name="PetTopmostBox" Content="桌宠始终置顶" />
             <CheckBox x:Name="AutostartBox" Content="登录 Windows 后自动启动 Mochi（写入当前用户的启动项）" />
+            <TextBlock x:Name="AutostartHintText" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Visibility="Collapsed" />
             <TextBlock Text="输入与发送" FontWeight="SemiBold" Margin="0,8,0,0" />
             <TextBlock Text="发送键" FontSize="12" Opacity="0.65" />
             <ComboBox x:Name="SendKeyBox" HorizontalAlignment="Stretch" AutomationProperties.Name="发送键">

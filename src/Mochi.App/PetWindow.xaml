@@ -35,11 +35,11 @@
                     AutomationProperties.Name="麻薯桌宠"
                     ToolTipService.ToolTip="单击展开，双击打开主界面，右键更多，也可以拖动">
                 <Border Background="{ThemeResource BrandMarkBrush}">
-                    <TextBlock Text="麻" FontSize="34" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="麻" FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource BrandMarkTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Button>
         </Grid>
-        <Grid x:Name="ExpandedRoot" Visibility="Collapsed" Background="{ThemeResource PetBackgroundBrush}" KeyDown="ExpandedRoot_KeyDown">
+        <Grid x:Name="ExpandedRoot" Visibility="Collapsed" Background="{ThemeResource PetBackgroundBrush}" KeyDown="ExpandedRoot_KeyDown" AllowDrop="True" DragOver="PetButton_DragOver" Drop="PetButton_Drop">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -55,7 +55,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Width="34" Height="34" Padding="0" Background="{ThemeResource BrandMarkBrush}" Style="{StaticResource MochiIconButtonStyle}" Click="Collapse_Click" VerticalAlignment="Center" AutomationProperties.Name="收起桌宠" ToolTipService.ToolTip="收起">
-                    <TextBlock Text="麻" FontSize="16" FontWeight="SemiBold" Foreground="#4A2430" />
+                    <TextBlock Text="麻" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource BrandMarkTextBrush}" />
                 </Button>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
                     <TextBlock Text="Mochi 麻薯" FontSize="15" FontWeight="SemiBold" />

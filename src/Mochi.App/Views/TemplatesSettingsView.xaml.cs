@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Services;
-using Mochi.Core.Data;
 
 namespace Mochi.App.Views;
 
@@ -43,13 +42,8 @@ public sealed partial class TemplatesSettingsView : UserControl
         ListViewItem? selected = null;
         foreach (var template in _services.Templates.List())
         {
-            var item = new ListViewItem
-            {
-                Tag = template.Id,
-                Content = new TextBlock { Text = template.Name, TextTrimming = TextTrimming.CharacterEllipsis },
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, template.Name);
-            ToolTipService.SetToolTip(item, template.Name);
+            var item = AppHelpers.BuildSettingsListItem(template.Name);
+            item.Tag = template.Id;
             TemplatesList.Items.Add(item);
             if (template.Id == selectId)
             {
@@ -96,14 +90,6 @@ public sealed partial class TemplatesSettingsView : UserControl
         StatusBar.IsOpen = false;
     }
 
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
-    }
-
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -119,7 +105,8 @@ public sealed partial class TemplatesSettingsView : UserControl
                 if (existing is null)
                 {
                     BeginNew();
-                    ShowStatus("模板已经不存在。", InfoBarSeverity.Warning);
+                    RefreshList();
+                    StatusBar.ShowMessage("模板已经不存在。", InfoBarSeverity.Warning);
                     return;
                 }
 
@@ -128,11 +115,11 @@ public sealed partial class TemplatesSettingsView : UserControl
 
             RefreshList(_editingId);
             FormTitle.Text = "编辑模板";
-            ShowStatus("已保存。");
+            StatusBar.ShowMessage("已保存。", InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -144,28 +131,27 @@ public sealed partial class TemplatesSettingsView : UserControl
     {
         if (_editingId is null)
         {
-            ShowStatus("先选择或保存一个模板。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("先选择或保存一个模板。", InfoBarSeverity.Warning);
             return;
         }
 
-        var dialog = new ContentDialog
+        var existing = _services.Templates.Get(_editingId);
+        if (existing is null)
         {
-            Title = "删除模板",
-            Content = $"确定删除「{NameBox.Text.Trim()}」吗？",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            BeginNew();
+            RefreshList();
+            StatusBar.ShowMessage("模板已经不存在。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除模板", $"确定删除「{existing.Name}」吗？", "删除"))
         {
             return;
         }
 
-        _services.Templates.Delete(_editingId);
+        _services.Templates.Delete(existing.Id);
         BeginNew();
         RefreshList();
-        ShowStatus("已删除。");
+        StatusBar.ShowMessage("已删除。", InfoBarSeverity.Success);
     }
 }

@@ -5,8 +5,11 @@ using Mochi.Core.Tools;
 
 namespace Mochi.App.Services;
 
-public sealed class AppServices
+public sealed class AppServices : IAsyncDisposable
 {
+    private CancellationTokenSource? _mcpCts;
+    private readonly object _mcpLock = new();
+
     public AppServices(string? dataRoot = null)
     {
         DataRoot = dataRoot ?? Environment.GetEnvironmentVariable("MOCHI_DATA_ROOT") ?? MochiPaths.DefaultDataRoot;
@@ -22,7 +25,12 @@ public sealed class AppServices
         SlashCommands = new SlashCommandStore(Db);
         SlashCommands.EnsureBuiltins();
         Templates = new AgentTemplateStore(Db);
-        Templates.EnsureDefaults();
+        if (!Settings.Get(SettingKeys.TemplatesSeeded, false))
+        {
+            Templates.EnsureDefaults();
+            Settings.Set(SettingKeys.TemplatesSeeded, true);
+        }
+
         McpServers = new McpServerStore(Db);
         Mcp = new McpManager();
         Directory.CreateDirectory(MochiPaths.SkillsDirectory(DataRoot));
@@ -34,7 +42,7 @@ public sealed class AppServices
         Sessions.RecoverStreamingMessages();
         Telemetry = TelemetryService.TryStart(Settings);
         Runner = new ChatRunner(Sessions, Approvals, Settings, Providers, Workspaces, Data, Clipboard, ToolPolicies, AgentFactory.Create, Events, Mcp, Templates);
-        _ = RefreshMcpAsync();
+        StartBackgroundMcpRefresh();
     }
 
     public string DataRoot { get; }
@@ -56,6 +64,86 @@ public sealed class AppServices
     public ToolPolicyService ToolPolicies { get; }
     public SessionEventBus Events { get; }
     public ChatRunner Runner { get; }
+    public string? LastMcpRefreshError { get; private set; }
 
-    public Task RefreshMcpAsync() => Mcp.RefreshAsync(McpServers);
+    public async Task RefreshMcpAsync(CancellationToken cancellationToken = default)
+    {
+        CancellationTokenSource linked;
+        lock (_mcpLock)
+        {
+            _mcpCts?.Cancel();
+            _mcpCts?.Dispose();
+            linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _mcpCts = linked;
+        }
+
+        try
+        {
+            await Mcp.RefreshAsync(McpServers, linked.Token).ConfigureAwait(false);
+            LastMcpRefreshError = null;
+        }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            // 被新的刷新请求或退出取消
+        }
+        catch (Exception exception)
+        {
+            LastMcpRefreshError = exception.Message;
+            throw;
+        }
+    }
+
+    private void StartBackgroundMcpRefresh()
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await RefreshMcpAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                LastMcpRefreshError = exception.Message;
+            }
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        CancellationTokenSource? cts;
+        lock (_mcpLock)
+        {
+            cts = _mcpCts;
+            _mcpCts = null;
+        }
+
+        if (cts is not null)
+        {
+            try
+            {
+                await cts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+            }
+
+            cts.Dispose();
+        }
+
+        try
+        {
+            await Mcp.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            Telemetry?.Dispose();
+        }
+        catch (Exception)
+        {
+        }
+    }
 }

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -8,20 +7,30 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Mochi.App.Services;
 using Mochi.App.Views;
+using Mochi.Core;
+using Mochi.Core.Data;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace Mochi.App;
 
 public sealed partial class MainWindow : Window
 {
-    private const int MinWindowWidth = 1220;
-    private const int MinWindowHeight = 680;
-    private const int DefaultWindowWidth = 1240;
-    private const int DefaultWindowHeight = 800;
+    private const int MinWindowWidthLogical = 1220;
+    private const int MinWindowHeightLogical = 680;
+    private const int DefaultWindowWidthLogical = 1240;
+    private const int DefaultWindowHeightLogical = 800;
+    private const double DefaultRightInsetLogical = 146;
+
     private readonly AppServices _services;
     private Action? _returnAction;
     private string _activePage = "home";
     private string _mode = "daily";
+    private HomeView? _homeView;
+    private DailyView? _dailyView;
+    private WorkView? _workView;
+    private SettingsView? _settingsView;
+
     private bool _appBarDragArmed;
     private bool _appBarDragging;
     private uint _appBarDragPointerId;
@@ -54,24 +63,81 @@ public sealed partial class MainWindow : Window
         catch (Exception)
         {
         }
+
         ExtendsContentIntoTitleBar = true;
-        Shell.Loaded += (_, _) =>
-        {
-            SetTitleBar(TitleBarBrand);
-            InitialFocusSink.Focus(FocusState.Programmatic);
-            ConfigureCaptionButtons();
-        };
-        Shell.ActualThemeChanged += (_, _) => ConfigureCaptionButtons();
+        Shell.Loaded += OnShellLoaded;
+        Shell.ActualThemeChanged += OnShellThemeChanged;
+        AppWindow.Changed += OnAppWindowChanged;
+        Closed += OnWindowClosed;
+
         ConfigureCaptionButtons();
         ConfigureMinimumSize();
-        AppWindow.Changed += OnAppWindowChanged;
         RestorePlacement();
         RememberNormalBounds();
-        if (_services.Settings.Get("mainMaximized", false) && AppWindow.Presenter is OverlappedPresenter presenter)
+        if (_services.Settings.Get(SettingKeys.MainMaximized, false) && AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.Maximize();
             _maximized = true;
         }
+    }
+
+    private void OnShellLoaded(object sender, RoutedEventArgs e)
+    {
+        SetTitleBar(TitleBarBrand);
+        InitialFocusSink.Focus(FocusState.Programmatic);
+        ConfigureCaptionButtons();
+        UpdateRightInset();
+    }
+
+    private void OnShellThemeChanged(FrameworkElement sender, object args) => ConfigureCaptionButtons();
+
+    private void OnWindowClosed(object sender, WindowEventArgs args)
+    {
+        Shell.Loaded -= OnShellLoaded;
+        Shell.ActualThemeChanged -= OnShellThemeChanged;
+        AppWindow.Changed -= OnAppWindowChanged;
+        Closed -= OnWindowClosed;
+    }
+
+    public void DisposeCachedViews()
+    {
+        _workView?.DisposeBrowser();
+    }
+
+    private double GetScale()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var dpi = GetDpiForWindow(hwnd);
+            return dpi > 0 ? dpi / 96.0 : 1.0;
+        }
+        catch (Exception)
+        {
+            return 1.0;
+        }
+    }
+
+    private double GetRightInsetLogical()
+    {
+        try
+        {
+            var scale = Shell.XamlRoot?.RasterizationScale ?? GetScale();
+            if (AppWindow.TitleBar.RightInset > 0 && scale > 0)
+            {
+                return Math.Max(96, AppWindow.TitleBar.RightInset / scale);
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return DefaultRightInsetLogical;
+    }
+
+    private void UpdateRightInset()
+    {
+        SettingsNav.Margin = new Thickness(0, 0, GetRightInsetLogical(), 0);
     }
 
     private void ConfigureCaptionButtons()
@@ -105,10 +171,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // The system caption buttons sit above the AppBar at the top right. Leave their
-        // input to Windows so minimize/maximize/close keep their native behavior.
         var position = point.Position;
-        if (position.X >= AppBar.ActualWidth - 146)
+        if (position.X >= AppBar.ActualWidth - GetRightInsetLogical())
         {
             return;
         }
@@ -151,14 +215,29 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        _appBarDragging = true;
-        if (GetCursorPos(out var cursor))
+        if (!GetCursorPos(out var cursor))
         {
-            AppWindow.Move(new PointInt32(
-                _appBarDragWindowX + cursor.X - _appBarDragCursorX,
-                _appBarDragWindowY + cursor.Y - _appBarDragCursorY));
+            return;
         }
 
+        if (!_appBarDragging && AppWindow.Presenter is OverlappedPresenter presenter && presenter.State == OverlappedPresenterState.Maximized)
+        {
+            var ratio = AppBar.ActualWidth > 0 ? Math.Clamp(_appBarDragStartX / AppBar.ActualWidth, 0.1, 0.9) : 0.5;
+            presenter.Restore();
+            var restoredSize = AppWindow.Size;
+            var newX = cursor.X - (int)(restoredSize.Width * ratio);
+            var newY = cursor.Y - Math.Max(12, (int)(_appBarDragStartY * GetScale()));
+            AppWindow.Move(new PointInt32(newX, newY));
+            _appBarDragWindowX = newX;
+            _appBarDragWindowY = newY;
+            _appBarDragCursorX = cursor.X;
+            _appBarDragCursorY = cursor.Y;
+        }
+
+        _appBarDragging = true;
+        AppWindow.Move(new PointInt32(
+            _appBarDragWindowX + cursor.X - _appBarDragCursorX,
+            _appBarDragWindowY + cursor.Y - _appBarDragCursorY));
         e.Handled = true;
     }
 
@@ -180,7 +259,7 @@ public sealed partial class MainWindow : Window
     private void AppBar_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         var position = e.GetPosition(AppBar);
-        if (IsInteractiveSource(e.OriginalSource) || position.X >= AppBar.ActualWidth - 146)
+        if (IsInteractiveSource(e.OriginalSource) || position.X >= AppBar.ActualWidth - GetRightInsetLogical())
         {
             return;
         }
@@ -234,8 +313,9 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.PreferredMinimumWidth = MinWindowWidth;
-            presenter.PreferredMinimumHeight = MinWindowHeight;
+            var scale = GetScale();
+            presenter.PreferredMinimumWidth = (int)Math.Round(MinWindowWidthLogical * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(MinWindowHeightLogical * scale);
         }
     }
 
@@ -272,6 +352,11 @@ public sealed partial class MainWindow : Window
             {
                 _maximized = false;
             }
+        }
+
+        if (args.DidSizeChange)
+        {
+            UpdateRightInset();
         }
 
         if ((args.DidPositionChange || args.DidSizeChange) && presenter.State == OverlappedPresenterState.Restored)
@@ -317,13 +402,13 @@ public sealed partial class MainWindow : Window
 
             if (_hasNormalBounds)
             {
-                _services.Settings.Set("mainX", _normalX);
-                _services.Settings.Set("mainY", _normalY);
-                _services.Settings.Set("mainW", _normalWidth);
-                _services.Settings.Set("mainH", _normalHeight);
+                _services.Settings.Set(SettingKeys.MainX, _normalX);
+                _services.Settings.Set(SettingKeys.MainY, _normalY);
+                _services.Settings.Set(SettingKeys.MainW, _normalWidth);
+                _services.Settings.Set(SettingKeys.MainH, _normalHeight);
             }
 
-            _services.Settings.Set("mainMaximized", _maximized);
+            _services.Settings.Set(SettingKeys.MainMaximized, _maximized);
         }
         catch (Exception)
         {
@@ -332,39 +417,47 @@ public sealed partial class MainWindow : Window
 
     private void RestorePlacement()
     {
+        var scale = GetScale();
+        var minW = (int)Math.Round(MinWindowWidthLogical * scale);
+        var minH = (int)Math.Round(MinWindowHeightLogical * scale);
+        var defW = (int)Math.Round(DefaultWindowWidthLogical * scale);
+        var defH = (int)Math.Round(DefaultWindowHeightLogical * scale);
         try
         {
-            var width = _services.Settings.Get("mainW", 0);
-            var height = _services.Settings.Get("mainH", 0);
-            if (width >= MinWindowWidth && height >= MinWindowHeight)
+            var width = _services.Settings.Get(SettingKeys.MainW, 0);
+            var height = _services.Settings.Get(SettingKeys.MainH, 0);
+            if (width >= minW && height >= minH)
             {
-                var x = _services.Settings.Get<int?>("mainX", null);
-                var y = _services.Settings.Get<int?>("mainY", null);
+                var x = _services.Settings.Get<int?>(SettingKeys.MainX, null);
+                var y = _services.Settings.Get<int?>(SettingKeys.MainY, null);
                 if (x is not null && y is not null)
                 {
-                    var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+                    var targetRect = new RectInt32(x.Value, y.Value, width, height);
+                    var display = DisplayArea.GetFromRect(targetRect, DisplayAreaFallback.Primary);
                     var work = display.WorkArea;
-                    x = Math.Clamp(x.Value, work.X, Math.Max(work.X, work.X + work.Width - width));
-                    y = Math.Clamp(y.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - height));
-                    AppWindow.MoveAndResize(new RectInt32(x.Value, y.Value, width, height));
+                    var clampedW = Math.Min(width, Math.Max(minW, work.Width));
+                    var clampedH = Math.Min(height, Math.Max(minH, work.Height));
+                    var clampedX = Math.Clamp(x.Value, work.X, Math.Max(work.X, work.X + work.Width - clampedW));
+                    var clampedY = Math.Clamp(y.Value, work.Y, Math.Max(work.Y, work.Y + work.Height - clampedH));
+                    AppWindow.MoveAndResize(new RectInt32(clampedX, clampedY, clampedW, clampedH));
                     return;
                 }
 
-                AppWindow.Resize(new SizeInt32(Math.Max(width, MinWindowWidth), Math.Max(height, MinWindowHeight)));
+                AppWindow.Resize(new SizeInt32(width, height));
                 return;
             }
 
-            AppWindow.Resize(new SizeInt32(DefaultWindowWidth, DefaultWindowHeight));
+            AppWindow.Resize(new SizeInt32(defW, defH));
         }
         catch (Exception)
         {
-            AppWindow.Resize(new SizeInt32(DefaultWindowWidth, DefaultWindowHeight));
+            AppWindow.Resize(new SizeInt32(defW, defH));
         }
     }
 
     public void ShowInitialPage()
     {
-        var lastPage = _services.Settings.Get<string?>("lastPage", null);
+        var lastPage = _services.Settings.Get<string?>(SettingKeys.LastPage, null);
         if (lastPage is "daily" or "work")
         {
             _mode = lastPage;
@@ -380,6 +473,42 @@ public sealed partial class MainWindow : Window
                 break;
             default:
                 ShowHome();
+                break;
+        }
+    }
+
+    private async void GlobalSearch_Click(object sender, RoutedEventArgs e)
+    {
+        var hit = await GlobalSearchDialog.ShowAsync(_services, Shell.XamlRoot);
+        if (hit is null)
+        {
+            return;
+        }
+
+        switch (hit.Kind)
+        {
+            case "session":
+                if (hit.Origin == SessionOrigin.Work)
+                {
+                    ShowWork(hit.Id);
+                }
+                else
+                {
+                    ShowDaily(hit.Id);
+                }
+
+                break;
+            case "note":
+                ShowDaily();
+                _dailyView?.OpenSection("notes", hit.Id);
+                break;
+            case "todo":
+                ShowDaily();
+                _dailyView?.OpenSection("todos");
+                break;
+            case "fragment":
+                ShowDaily();
+                _dailyView?.OpenSection("records");
                 break;
         }
     }
@@ -428,47 +557,85 @@ public sealed partial class MainWindow : Window
         ShowSettings();
     }
 
+    private void SwitchHost(UIElement view)
+    {
+        if (!RootHost.Children.Contains(view))
+        {
+            RootHost.Children.Add(view);
+        }
+
+        foreach (var child in RootHost.Children)
+        {
+            child.Visibility = ReferenceEquals(child, view) ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     public void ShowHome()
     {
-        _services.Settings.Set("lastPage", "home");
-        var view = new HomeView(_services, ShowDaily, ShowWork, ShowSettings);
+        _services.Settings.Set(SettingKeys.LastPage, "home");
+        _homeView ??= new HomeView(_services, ShowDaily, ShowWork, ShowSettings);
+        _homeView.Refresh();
         _returnAction = ShowHome;
-        RootHost.Children.Clear();
-        RootHost.Children.Add(view);
+        SwitchHost(_homeView);
         UpdateNav("home");
     }
 
     public void ShowDaily(string? sessionId = null)
     {
-        _services.Settings.Set("lastPage", "daily");
-        var view = new DailyView(_services, sessionId, ShowHome, () => ShowWork(), ShowSettings);
+        _services.Settings.Set(SettingKeys.LastPage, "daily");
+        if (_dailyView is null)
+        {
+            _dailyView = new DailyView(_services, sessionId, ShowHome, () => ShowWork(), ShowSettings);
+        }
+        else if (sessionId is not null)
+        {
+            _dailyView.ActivateSession(sessionId);
+        }
+        else
+        {
+            _dailyView.RefreshOnReturn();
+        }
+
         _returnAction = () => ShowDaily();
-        RootHost.Children.Clear();
-        RootHost.Children.Add(view);
+        SwitchHost(_dailyView);
         UpdateNav("daily");
     }
 
     public void ShowWork(string? sessionId = null)
     {
-        _services.Settings.Set("lastPage", "work");
-        var view = new WorkView(_services, sessionId, ShowHome, ShowDaily, ShowSettings);
+        _services.Settings.Set(SettingKeys.LastPage, "work");
+        if (_workView is null)
+        {
+            _workView = new WorkView(_services, sessionId, ShowHome, () => ShowDaily(), ShowSettings);
+        }
+        else if (sessionId is not null)
+        {
+            _workView.ActivateSession(sessionId);
+        }
+        else
+        {
+            _workView.RefreshOnReturn();
+        }
+
         _returnAction = () => ShowWork();
-        RootHost.Children.Clear();
-        RootHost.Children.Add(view);
+        SwitchHost(_workView);
         UpdateNav("work");
     }
 
     public void ShowSettings()
     {
         var returnAction = _returnAction ?? ShowHome;
-        var view = new SettingsView(_services, returnAction);
-        RootHost.Children.Clear();
-        RootHost.Children.Add(view);
+        _settingsView ??= new SettingsView(_services, returnAction);
+        _returnAction = returnAction;
+        SwitchHost(_settingsView);
         UpdateNav("settings");
     }
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT

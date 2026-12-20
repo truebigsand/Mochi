@@ -7,7 +7,7 @@
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="斜杠命令" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Text="管理输入框 / 菜单中的提示词命令；内置命令可编辑，不可删除。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
+            <TextBlock Text="管理输入框 / 菜单中的提示词命令；内置命令不可改名或删除。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
             <InfoBar AutomationProperties.LiveSetting="Polite" x:Name="StatusBar" IsOpen="False" IsClosable="True" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnSpacing="20">
@@ -23,6 +23,7 @@
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="命令列表" FontSize="12" Opacity="0.65" />
                 <ListView Grid.Row="1" x:Name="CommandsList" SelectionChanged="CommandsList_SelectionChanged" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="斜杠命令列表" />
+                <TextBlock Grid.Row="1" AutomationProperties.LiveSetting="Polite" x:Name="EmptyText" Text="还没有斜杠命令。" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" FontSize="12" Opacity="0.6" TextWrapping="Wrap" TextAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
                     <Button Content="新建" Click="New_Click" />
                     <Button x:Name="DeleteButton" Content="删除" Click="Delete_Click" />

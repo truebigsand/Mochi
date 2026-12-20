@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Services;
@@ -18,25 +17,19 @@ public sealed partial class GeneralSettingsView : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
-            if (_initialized)
+            if (!_initialized)
             {
-                return;
+                _initialized = true;
+                DefaultDirBox.Text = _services.Settings.GetDefaultWorkingDirectory();
+                OtelEnabledBox.IsChecked = _services.Settings.Get(SettingKeys.OtelEnabled, false);
+                OtelEndpointBox.Text = _services.Settings.Get<string?>(SettingKeys.OtelEndpoint, null) ?? "";
+                SkillsHint.Text = "应用技能目录：" + MochiPaths.SkillsDirectory(_services.DataRoot) + "（每个技能一个子目录，包含 SKILL.md）。工作区技能目录：<工作区>/.agents/skills 与 <工作区>/skills。";
+                DataRootText.Text = _services.DataRoot;
             }
 
-            _initialized = true;
-            LoadAll();
+            RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
+            RefreshList(ExtraSkillsList, ExtraSkillsEmpty, _services.Settings.Get(SettingKeys.ExtraSkillDirectories, new List<string>()));
         };
-    }
-
-    private void LoadAll()
-    {
-        DefaultDirBox.Text = _services.Settings.GetDefaultWorkingDirectory();
-        RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
-        RefreshList(ExtraSkillsList, ExtraSkillsEmpty, _services.Settings.Get("extraSkillDirectories", new List<string>()));
-        OtelEnabledBox.IsChecked = _services.Settings.Get("otelEnabled", false);
-        OtelEndpointBox.Text = _services.Settings.Get<string?>("otelEndpoint", null) ?? "";
-        SkillsHint.Text = "应用技能目录：" + MochiPaths.SkillsDirectory(_services.DataRoot) + "（每个技能一个子目录，包含 SKILL.md）。工作区技能目录：<工作区>/.agents/skills 与 <工作区>/skills。额外目录：";
-        DataRootText.Text = _services.DataRoot;
     }
 
     private static void RefreshList(ListView list, TextBlock empty, IEnumerable<string> values)
@@ -44,21 +37,12 @@ public sealed partial class GeneralSettingsView : UserControl
         list.Items.Clear();
         foreach (var value in values)
         {
-            var listItem = new ListViewItem { Tag = value, Content = new TextBlock { Text = value, TextTrimming = TextTrimming.CharacterEllipsis } };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(listItem, value);
-            ToolTipService.SetToolTip(listItem, value);
+            var listItem = AppHelpers.BuildSettingsListItem(value);
+            listItem.Tag = value;
             list.Items.Add(listItem);
         }
 
         empty.Visibility = list.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
     }
 
     private async Task<string?> PickFolderAsync()
@@ -67,13 +51,17 @@ public sealed partial class GeneralSettingsView : UserControl
         {
             var picker = new FolderPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
             picker.FileTypeFilter.Add("*");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!));
+            if (!AppHelpers.InitPicker(picker))
+            {
+                return null;
+            }
+
             var folder = await picker.PickSingleFolderAsync();
             return folder?.Path;
         }
         catch (Exception exception)
         {
-            ShowStatus("选择目录失败：" + exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage("选择目录失败：" + exception.Message, InfoBarSeverity.Error);
             return null;
         }
     }
@@ -95,7 +83,7 @@ public sealed partial class GeneralSettingsView : UserControl
         var path = DefaultDirBox.Text.Trim();
         if (path.Length == 0)
         {
-            ShowStatus("默认工作目录不能为空。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("默认工作目录不能为空。", InfoBarSeverity.Warning);
             return;
         }
 
@@ -105,11 +93,11 @@ public sealed partial class GeneralSettingsView : UserControl
             Directory.CreateDirectory(full);
             _services.Settings.SetDefaultWorkingDirectory(full);
             DefaultDirBox.Text = full;
-            ShowStatus("已保存默认工作目录。");
+            StatusBar.ShowMessage("已保存默认工作目录。", InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -126,16 +114,16 @@ public sealed partial class GeneralSettingsView : UserControl
             if (_services.Settings.AddWhitelistDirectory(path))
             {
                 RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
-                ShowStatus("已加入白名单。新增会话后生效。");
+                StatusBar.ShowMessage("已加入白名单。新增会话后生效。", InfoBarSeverity.Success);
             }
             else
             {
-                ShowStatus("这个目录已经在白名单中。", InfoBarSeverity.Informational);
+                StatusBar.ShowMessage("这个目录已经在白名单中。", InfoBarSeverity.Informational);
             }
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -143,13 +131,13 @@ public sealed partial class GeneralSettingsView : UserControl
     {
         if (WhitelistList.SelectedItem is not ListViewItem { Tag: string path })
         {
-            ShowStatus("先选择要移除的目录。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("先选择要移除的目录。", InfoBarSeverity.Warning);
             return;
         }
 
         _services.Settings.RemoveWhitelistDirectory(path);
         RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
-        ShowStatus("已移除白名单目录。");
+        StatusBar.ShowMessage("已移除白名单目录。", InfoBarSeverity.Success);
     }
 
     private async void AddSkillDir_Click(object sender, RoutedEventArgs e)
@@ -160,17 +148,25 @@ public sealed partial class GeneralSettingsView : UserControl
             return;
         }
 
-        var directories = _services.Settings.Get("extraSkillDirectories", new List<string>());
-        if (!directories.Any(existing => string.Equals(existing, path, StringComparison.OrdinalIgnoreCase)))
+        try
         {
-            directories.Add(path);
-            _services.Settings.Set("extraSkillDirectories", directories);
-            RefreshList(ExtraSkillsList, ExtraSkillsEmpty, directories);
-            ShowStatus("已添加技能目录。");
+            var full = Path.GetFullPath(path);
+            var directories = _services.Settings.Get(SettingKeys.ExtraSkillDirectories, new List<string>());
+            if (!directories.Any(existing => string.Equals(existing, full, StringComparison.OrdinalIgnoreCase)))
+            {
+                directories.Add(full);
+                _services.Settings.Set(SettingKeys.ExtraSkillDirectories, directories);
+                RefreshList(ExtraSkillsList, ExtraSkillsEmpty, directories);
+                StatusBar.ShowMessage("已添加技能目录。", InfoBarSeverity.Success);
+            }
+            else
+            {
+                StatusBar.ShowMessage("这个目录已经添加。", InfoBarSeverity.Informational);
+            }
         }
-        else
+        catch (Exception exception)
         {
-            ShowStatus("这个目录已经添加。", InfoBarSeverity.Informational);
+            StatusBar.ShowMessage("添加技能目录失败：" + exception.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -178,34 +174,31 @@ public sealed partial class GeneralSettingsView : UserControl
     {
         if (ExtraSkillsList.SelectedItem is not ListViewItem { Tag: string path })
         {
-            ShowStatus("先选择要移除的目录。", InfoBarSeverity.Warning);
+            StatusBar.ShowMessage("先选择要移除的目录。", InfoBarSeverity.Warning);
             return;
         }
 
-        var directories = _services.Settings.Get("extraSkillDirectories", new List<string>());
+        var directories = _services.Settings.Get(SettingKeys.ExtraSkillDirectories, new List<string>());
         directories.RemoveAll(existing => string.Equals(existing, path, StringComparison.OrdinalIgnoreCase));
-        _services.Settings.Set("extraSkillDirectories", directories);
+        _services.Settings.Set(SettingKeys.ExtraSkillDirectories, directories);
         RefreshList(ExtraSkillsList, ExtraSkillsEmpty, directories);
-        ShowStatus("已移除技能目录。");
+        StatusBar.ShowMessage("已移除技能目录。", InfoBarSeverity.Success);
     }
 
     private void SaveOtel_Click(object sender, RoutedEventArgs e)
     {
-        _services.Settings.Set("otelEnabled", OtelEnabledBox.IsChecked == true);
-        _services.Settings.Set("otelEndpoint", OtelEndpointBox.Text.Trim());
-        ShowStatus("已保存遥测设置。重启应用后生效。");
+        var endpoint = OtelEndpointBox.Text.Trim();
+        if (endpoint.Length > 0 && (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
+        {
+            StatusBar.ShowMessage("遥测端点必须是有效的 http:// 或 https:// 地址。", InfoBarSeverity.Warning);
+            return;
+        }
+
+        _services.Settings.Set(SettingKeys.OtelEnabled, OtelEnabledBox.IsChecked == true);
+        _services.Settings.Set(SettingKeys.OtelEndpoint, endpoint);
+        StatusBar.ShowMessage("已保存遥测设置。重启应用后生效。", InfoBarSeverity.Success);
     }
 
     private void OpenDataDir_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Directory.CreateDirectory(_services.DataRoot);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_services.DataRoot}\"") { UseShellExecute = true });
-        }
-        catch (Exception exception)
-        {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
-        }
-    }
+        => AppHelpers.OpenFolderInExplorer(_services.DataRoot, StatusBar);
 }

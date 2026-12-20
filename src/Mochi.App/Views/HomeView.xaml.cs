@@ -13,7 +13,7 @@ public sealed partial class HomeView : UserControl
     private readonly Action<string?> _onDaily;
     private readonly Action<string?> _onWork;
     private readonly Action _onSettings;
-    private bool _subscribed;
+    private volatile bool _subscribed;
 
     public HomeView(AppServices services, Action<string?> onDaily, Action<string?> onWork, Action onSettings)
     {
@@ -25,6 +25,8 @@ public sealed partial class HomeView : UserControl
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
+
+    public void Refresh() => Load();
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -50,7 +52,13 @@ public sealed partial class HomeView : UserControl
     {
         if (sessionEvent is SessionChangedEvent or SessionDeletedEvent or SessionResetEvent)
         {
-            DispatcherQueue.TryEnqueue(Load);
+            DispatcherQueue?.TryEnqueue(() =>
+            {
+                if (_subscribed)
+                {
+                    Load();
+                }
+            });
         }
     }
 
@@ -69,13 +77,18 @@ public sealed partial class HomeView : UserControl
                 SessionOrigin.Pet => "桌宠",
                 _ => "日常模式",
             };
-            var time = DateTimeOffset.FromUnixTimeMilliseconds(session.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm");
+            var time = AppHelpers.FormatShortTime(session.UpdatedAt);
             var row = new Grid { ColumnSpacing = 10 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.Children.Add(new FontIcon
             {
-                Glyph = session.Origin == SessionOrigin.Work ? "\uE943" : "\uE8BD",
+                Glyph = session.Origin switch
+                {
+                    SessionOrigin.Work => "\uE943",
+                    SessionOrigin.Pet => "\uE734",
+                    _ => "\uE8BD",
+                },
                 FontSize = 14,
                 Opacity = 0.72,
                 VerticalAlignment = VerticalAlignment.Center,

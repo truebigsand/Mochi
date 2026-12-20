@@ -1,3 +1,4 @@
+using System.Text;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
@@ -31,24 +32,9 @@ public sealed class MarkdownView : ContentControl
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         IsTabStop = false;
-        ActualThemeChanged += (_, _) =>
-        {
-            var dark = ActualTheme == ElementTheme.Dark;
-            if (dark != _dark)
-            {
-                _dark = dark;
-                Render();
-            }
-        };
-        Loaded += (_, _) =>
-        {
-            var dark = ActualTheme == ElementTheme.Dark;
-            if (dark != _dark)
-            {
-                _dark = dark;
-                Render();
-            }
-        };
+        _dark = ResolveInitialDark();
+        ActualThemeChanged += (_, _) => SyncThemeAndRender();
+        Loaded += (_, _) => SyncThemeAndRender();
     }
 
     public void SetMarkdown(string? markdown)
@@ -60,7 +46,48 @@ public sealed class MarkdownView : ContentControl
         }
 
         _markdown = markdown;
+        _dark = ResolveCurrentDark();
         Render();
+    }
+
+    private bool ResolveInitialDark()
+    {
+        if (ActualTheme is ElementTheme.Dark)
+        {
+            return true;
+        }
+
+        if (ActualTheme is ElementTheme.Light)
+        {
+            return false;
+        }
+
+        return Application.Current?.RequestedTheme == ApplicationTheme.Dark;
+    }
+
+    private bool ResolveCurrentDark()
+    {
+        if (ActualTheme is ElementTheme.Dark)
+        {
+            return true;
+        }
+
+        if (ActualTheme is ElementTheme.Light)
+        {
+            return false;
+        }
+
+        return _dark;
+    }
+
+    private void SyncThemeAndRender()
+    {
+        var dark = ActualTheme == ElementTheme.Dark;
+        if (dark != _dark)
+        {
+            _dark = dark;
+            Render();
+        }
     }
 
     private void Render()
@@ -157,18 +184,19 @@ public sealed class MarkdownView : ContentControl
     private static StackPanel BuildList(ListBlock list, bool dark)
     {
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(6, 0, 0, 0) };
-        var index = 1;
+        var index = int.TryParse(list.OrderedStart, out var start) ? start : 1;
         foreach (var item in list.OfType<ListItemBlock>())
         {
+            var isTaskItem = item.FirstOrDefault() is ParagraphBlock { Inline.FirstChild: TaskList };
             var row = new Grid { ColumnSpacing = 6 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var marker = new TextBlock
             {
-                Text = list.IsOrdered ? $"{index}." : "•",
+                Text = isTaskItem ? "" : (list.IsOrdered ? $"{index}." : "•"),
                 FontSize = 14,
                 Foreground = MochiPalette.SecondaryText(dark),
-                MinWidth = 16,
+                MinWidth = isTaskItem ? 0 : 16,
             };
             Grid.SetColumn(marker, 0);
             var content = BuildBlocks(item, dark);
@@ -182,8 +210,9 @@ public sealed class MarkdownView : ContentControl
         return panel;
     }
 
-    private static Border BuildCodeBlock(string language, string code, bool dark)
+    private static Border BuildCodeBlock(string info, string code, bool dark)
     {
+        var language = info.Trim().Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         var header = new Grid { Padding = new Thickness(12, 6, 8, 4) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -201,7 +230,7 @@ public sealed class MarkdownView : ContentControl
             firstLine = firstLine[..24] + "…";
         }
 
-        var languageLabel = string.IsNullOrWhiteSpace(language) ? "代码" : " " + language.Trim() + " 代码";
+        var languageLabel = string.IsNullOrWhiteSpace(language) ? "代码" : " " + language + " 代码";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(copy, firstLine.Length == 0 ? "复制" + languageLabel : $"复制{languageLabel}：{firstLine}");
         ToolTipService.SetToolTip(copy, "复制代码");
         var resetTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.CreateTimer();
@@ -210,6 +239,7 @@ public sealed class MarkdownView : ContentControl
             resetTimer.Interval = TimeSpan.FromSeconds(2);
             resetTimer.IsRepeating = false;
             resetTimer.Tick += (_, _) => copy.Content = "复制";
+            copy.Unloaded += (_, _) => resetTimer.Stop();
         }
 
         copy.Click += (_, _) =>
@@ -220,20 +250,16 @@ public sealed class MarkdownView : ContentControl
                 package.SetText(code);
                 Clipboard.SetContent(package);
                 copy.Content = "已复制";
-                if (resetTimer is not null)
-                {
-                    resetTimer.Stop();
-                    resetTimer.Start();
-                }
             }
             catch (Exception)
             {
                 copy.Content = "复制失败";
-                if (resetTimer is not null)
-                {
-                    resetTimer.Stop();
-                    resetTimer.Start();
-                }
+            }
+
+            if (resetTimer is not null)
+            {
+                resetTimer.Stop();
+                resetTimer.Start();
             }
         };
         Grid.SetColumn(copy, 1);
@@ -288,12 +314,22 @@ public sealed class MarkdownView : ContentControl
             foreach (var cell in row.OfType<TableCell>())
             {
                 var content = BuildBlocks(cell, dark);
+                if (column < table.ColumnDefinitions.Count)
+                {
+                    content.HorizontalAlignment = table.ColumnDefinitions[column].Alignment switch
+                    {
+                        TableColumnAlign.Center => HorizontalAlignment.Center,
+                        TableColumnAlign.Right => HorizontalAlignment.Right,
+                        _ => HorizontalAlignment.Left,
+                    };
+                }
+
                 var border = new Border
                 {
                     Child = content,
                     Padding = new Thickness(8, 4, 8, 4),
                     BorderBrush = MochiPalette.CardStroke(dark),
-                    BorderThickness = new Thickness(0, 0, 1, 1),
+                    BorderThickness = new Thickness(column == 0 ? 1 : 0, r == 0 ? 1 : 0, 1, 1),
                     Background = row.IsHeader ? MochiPalette.CodeBackground(dark) : MochiPalette.Card(dark),
                 };
                 Grid.SetRow(border, r);
@@ -352,7 +388,8 @@ public sealed class MarkdownView : ContentControl
                 {
                     if (link.IsImage)
                     {
-                        target.Add(new Run { Text = "[图片]" });
+                        var alt = ExtractPlainText(link);
+                        target.Add(new Run { Text = string.IsNullOrWhiteSpace(alt) ? "[图片]" : $"[图片：{alt}]", Foreground = MochiPalette.SecondaryText(dark) });
                         break;
                     }
 
@@ -362,14 +399,17 @@ public sealed class MarkdownView : ContentControl
                 case AutolinkInline autolink:
                 {
                     var text = autolink.Url;
-                    var link = new Hyperlink { Foreground = MochiPalette.Accent(dark) };
-                    if (Uri.TryCreate(text, UriKind.Absolute, out var uri))
+                    if (TryParseSafeUri(text, out var uri))
                     {
-                        link.NavigateUri = uri;
+                        var link = new Hyperlink { Foreground = MochiPalette.Accent(dark), NavigateUri = uri };
+                        link.Inlines.Add(new Run { Text = text });
+                        target.Add(link);
+                    }
+                    else
+                    {
+                        target.Add(new Run { Text = text });
                     }
 
-                    link.Inlines.Add(new Run { Text = text });
-                    target.Add(link);
                     break;
                 }
                 case LineBreakInline:
@@ -388,14 +428,55 @@ public sealed class MarkdownView : ContentControl
         }
     }
 
-    private static Hyperlink CreateHyperlink(LinkInline link, string url, bool dark)
+    private static string ExtractPlainText(ContainerInline container)
     {
-        var hyperlink = new Hyperlink { Foreground = MochiPalette.Accent(dark) };
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        var builder = new StringBuilder();
+        for (var child = container.FirstChild; child is not null; child = child.NextSibling)
         {
-            hyperlink.NavigateUri = uri;
+            if (child is LiteralInline lit)
+            {
+                builder.Append(lit.Content);
+            }
+            else if (child is ContainerInline nested)
+            {
+                builder.Append(ExtractPlainText(nested));
+            }
         }
 
+        return builder.ToString().Trim();
+    }
+
+    private static bool TryParseSafeUri(string? url, out Uri? uri)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var parsed)
+            && parsed.Scheme is "http" or "https" or "mailto")
+        {
+            uri = parsed;
+            return true;
+        }
+
+        uri = null;
+        return false;
+    }
+
+    private static Microsoft.UI.Xaml.Documents.Inline CreateHyperlink(LinkInline link, string url, bool dark)
+    {
+        if (!TryParseSafeUri(url, out var uri))
+        {
+            var span = new Span();
+            if (link.FirstChild is null)
+            {
+                span.Inlines.Add(new Run { Text = url });
+            }
+            else
+            {
+                AddInlines(span.Inlines, link, dark);
+            }
+
+            return span;
+        }
+
+        var hyperlink = new Hyperlink { Foreground = MochiPalette.Accent(dark), NavigateUri = uri };
         if (link.FirstChild is null)
         {
             hyperlink.Inlines.Add(new Run { Text = url });
@@ -419,51 +500,97 @@ public sealed class MarkdownView : ContentControl
 
         var keywords = KeywordSets[lang];
         var slashComments = lang is "csharp" or "javascript";
-        var hashComments = lang is "python" or "bash";
+        var hashComments = lang is "python" or "bash" or "powershell";
+        var plain = new StringBuilder();
         var index = 0;
+
+        void FlushPlain()
+        {
+            if (plain.Length > 0)
+            {
+                target.Inlines.Add(new Run { Text = plain.ToString() });
+                plain.Clear();
+            }
+        }
+
         while (index < code.Length)
         {
             var ch = code[index];
             if (slashComments && ch == '/' && index + 1 < code.Length && code[index + 1] == '/')
             {
+                FlushPlain();
                 var end = code.IndexOf('\n', index);
                 if (end < 0) end = code.Length;
                 AddRun(target, code[index..end], MochiPalette.Comment(dark));
                 index = end;
                 continue;
             }
+
             if (slashComments && ch == '/' && index + 1 < code.Length && code[index + 1] == '*')
             {
+                FlushPlain();
                 var end = code.IndexOf("*/", index + 2, StringComparison.Ordinal);
                 end = end < 0 ? code.Length : end + 2;
                 AddRun(target, code[index..end], MochiPalette.Comment(dark));
                 index = end;
                 continue;
             }
-            if (hashComments && ch == '#')
+
+            if (hashComments && ch == '#' && !(index > 0 && code[index - 1] is '{' or '$'))
             {
+                FlushPlain();
                 var end = code.IndexOf('\n', index);
                 if (end < 0) end = code.Length;
                 AddRun(target, code[index..end], MochiPalette.Comment(dark));
                 index = end;
                 continue;
             }
+
+            if (lang == "csharp" && ch == '@' && index + 1 < code.Length && code[index + 1] == '"')
+            {
+                FlushPlain();
+                var end = index + 2;
+                while (end < code.Length)
+                {
+                    if (code[end] == '"')
+                    {
+                        if (end + 1 < code.Length && code[end + 1] == '"')
+                        {
+                            end += 2;
+                            continue;
+                        }
+
+                        end++;
+                        break;
+                    }
+
+                    end++;
+                }
+
+                AddRun(target, code[index..Math.Min(end, code.Length)], MochiPalette.String(dark));
+                index = end;
+                continue;
+            }
+
             if (ch is '\"' or '\'' or '`')
             {
+                FlushPlain();
                 var quote = ch;
                 var end = index + 1;
                 while (end < code.Length)
                 {
-                    if (code[end] == '\\')
+                    if (code[end] == '\\' && lang != "powershell")
                     {
                         end += 2;
                         continue;
                     }
+
                     if (code[end] == quote)
                     {
                         end++;
                         break;
                     }
+
                     end++;
                 }
 
@@ -472,40 +599,58 @@ public sealed class MarkdownView : ContentControl
                 index = end;
                 continue;
             }
+
             if (char.IsDigit(ch))
             {
+                FlushPlain();
                 var end = index + 1;
-                while (end < code.Length && (char.IsLetterOrDigit(code[end]) || code[end] is '.' or '_' or 'x'))
+                while (end < code.Length && IsNumberChar(code[end]))
                 {
                     end++;
                 }
+
                 AddRun(target, code[index..end], MochiPalette.Number(dark));
                 index = end;
                 continue;
             }
+
             if (char.IsLetter(ch) || ch == '_' || ch == '$')
             {
                 var end = index + 1;
-                while (end < code.Length && (char.IsLetterOrDigit(code[end]) || code[end] == '_'))
+                while (end < code.Length && (char.IsLetterOrDigit(code[end]) || code[end] is '_' or '-'))
                 {
+                    if (code[end] == '-' && lang != "powershell")
+                    {
+                        break;
+                    }
+
                     end++;
                 }
+
                 var word = code[index..end];
                 if (keywords.Contains(word))
                 {
+                    FlushPlain();
                     AddRun(target, word, MochiPalette.Keyword(dark));
                 }
                 else
                 {
-                    target.Inlines.Add(new Run { Text = word });
+                    plain.Append(word);
                 }
+
                 index = end;
                 continue;
             }
-            target.Inlines.Add(new Run { Text = ch.ToString() });
+
+            plain.Append(ch);
             index++;
         }
+
+        FlushPlain();
     }
+
+    private static bool IsNumberChar(char ch)
+        => char.IsAsciiHexDigit(ch) || ch is '.' or '_' or 'x' or 'X' or 'b' or 'B' or 'L' or 'l' or 'f' or 'F' or 'm' or 'M';
 
     private static void AddRun(TextBlock target, string text, Brush brush)
     {
@@ -521,12 +666,13 @@ public sealed class MarkdownView : ContentControl
             "json" => "json",
             "js" or "javascript" or "ts" or "typescript" or "jsx" or "tsx" => "javascript",
             "py" or "python" => "python",
-            "sh" or "bash" or "shell" or "zsh" or "powershell" or "ps1" or "pwsh" => "bash",
+            "powershell" or "ps1" or "pwsh" => "powershell",
+            "sh" or "bash" or "shell" or "zsh" => "bash",
             _ => null,
         };
     }
 
-    private static readonly Dictionary<string, HashSet<string>> KeywordSets = new()
+    private static readonly Dictionary<string, HashSet<string>> KeywordSets = new(StringComparer.OrdinalIgnoreCase)
     {
         ["csharp"] = new([
             "using", "namespace", "class", "struct", "record", "public", "private", "protected", "internal", "static", "void", "var",
@@ -549,5 +695,10 @@ public sealed class MarkdownView : ContentControl
             "if", "then", "else", "fi", "for", "do", "done", "while", "case", "esac", "function", "echo", "export", "local", "return",
             "exit", "set", "source", "cd",
         ]),
+        ["powershell"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "if", "elseif", "else", "for", "foreach", "while", "switch", "function", "param", "return", "try", "catch", "finally",
+            "throw", "Write-Output", "Write-Host", "Get-Item", "Get-ChildItem", "Set-Content", "Get-Content", "$true", "$false", "$null",
+        },
     };
 }

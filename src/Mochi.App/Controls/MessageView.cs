@@ -8,7 +8,6 @@ using Mochi.Core;
 using Mochi.Core.Agent;
 using Mochi.Core.Data;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.UI.Text;
 using FontWeights = Microsoft.UI.Text.FontWeights;
 
 namespace Mochi.App.Controls;
@@ -50,6 +49,7 @@ public sealed class MessageView : ContentControl
         _onApproval = onApproval;
         _onCardAnswer = onCardAnswer;
         _actions = actions;
+        _dark = ResolveInitialDark();
         _signature = BuildSignature(record);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         IsTabStop = false;
@@ -82,6 +82,21 @@ public sealed class MessageView : ContentControl
         }
     }
 
+    private bool ResolveInitialDark()
+    {
+        if (ActualTheme is ElementTheme.Dark)
+        {
+            return true;
+        }
+
+        if (ActualTheme is ElementTheme.Light)
+        {
+            return false;
+        }
+
+        return Application.Current?.RequestedTheme == ApplicationTheme.Dark;
+    }
+
     private void SyncTheme()
     {
         var dark = ActualTheme == ElementTheme.Dark;
@@ -98,10 +113,20 @@ public sealed class MessageView : ContentControl
         builder.Append(record.Role).Append('|').Append(record.Status).Append('|').Append(record.Blocks.Count);
         foreach (var block in record.Blocks)
         {
-            builder.Append('|').Append(block.Kind).Append(':').Append(block.CallId).Append(':').Append(block.RequestId).Append(':')
-                .Append(block.Decision).Append(':').Append(block.Scope).Append(':').Append(block.IsError).Append(':')
-                .Append(block.ToolName).Append(':').Append(block.Status).Append(':').Append(block.Result).Append(':')
-                .Append(block.ErrorMessage).Append(':').Append(block.CardJson).Append(':').Append(block.AttachmentId);
+            builder.Append('|').Append(block.Kind)
+                .Append(':').Append(block.CallId)
+                .Append(':').Append(block.RequestId)
+                .Append(':').Append(block.Decision)
+                .Append(':').Append(block.Scope)
+                .Append(':').Append(block.IsError)
+                .Append(':').Append(block.ToolName)
+                .Append(':').Append(block.Status)
+                .Append(':').Append(block.ArgsJson?.Length ?? 0)
+                .Append(':').Append(block.Result?.Length ?? 0)
+                .Append(':').Append(HashTail(block.Result))
+                .Append(':').Append(block.ErrorMessage?.Length ?? 0)
+                .Append(':').Append(block.CardJson?.Length ?? 0)
+                .Append(':').Append(block.AttachmentId);
             if (record.Status != MessageStatus.Streaming)
             {
                 builder.Append(':').Append(block.Text?.Length ?? 0);
@@ -109,6 +134,17 @@ public sealed class MessageView : ContentControl
         }
 
         return builder.ToString();
+    }
+
+    private static int HashTail(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0;
+        }
+
+        var start = Math.Max(0, text.Length - 32);
+        return HashCode.Combine(text.Length, text[start..]);
     }
 
     private void Rebuild()
@@ -205,11 +241,14 @@ public sealed class MessageView : ContentControl
             Add("重新生成这一轮", _actions.Regenerate);
             Add("从这里分叉", _actions.Fork);
         }
-        else if (record.Role == MessageRole.Assistant && record.Status == MessageStatus.Complete)
+        else if (record.Role == MessageRole.Assistant && record.Status is MessageStatus.Complete or MessageStatus.Interrupted or MessageStatus.Failed)
         {
             AddCopy("复制回复");
             Add("重新生成这一轮", _actions.Regenerate);
-            Add("从这里分叉", _actions.Fork);
+            if (record.Status == MessageStatus.Complete)
+            {
+                Add("从这里分叉", _actions.Fork);
+            }
         }
 
         return menu.Items.Count > 0 ? menu : null;
@@ -465,9 +504,10 @@ public sealed class MessageView : ContentControl
         var getters = new List<Func<List<string>>>();
         var controls = new List<Control>();
         Action? clearRequiredError = null;
+        const string requiredMessage = "请回答所有必答问题。";
         var error = new TextBlock
         {
-            Text = "请回答所有必答问题。",
+            Text = requiredMessage,
             FontSize = 11,
             Foreground = MochiPalette.Error(dark),
             Visibility = Visibility.Collapsed,
@@ -536,7 +576,7 @@ public sealed class MessageView : ContentControl
 
         clearRequiredError = () =>
         {
-            if (error.Visibility != Visibility.Visible || error.Text != "请回答所有必答问题。")
+            if (error.Visibility != Visibility.Visible || error.Text != requiredMessage)
             {
                 return;
             }
@@ -570,6 +610,7 @@ public sealed class MessageView : ContentControl
                     var values = getters[index]();
                     if (question.Required && values.Count == 0)
                     {
+                        error.Text = requiredMessage;
                         error.Visibility = Visibility.Visible;
                         return;
                     }
@@ -586,7 +627,8 @@ public sealed class MessageView : ContentControl
 
                 try
                 {
-                    await _onCardAnswer!(record, block, CardSpecCodec.SerializeAnswers(answers));
+                    var payload = CardSpecCodec.SerializeAnswers(answers);
+                    await _onCardAnswer!(record, block, payload);
                 }
                 catch (Exception exception)
                 {
@@ -618,21 +660,29 @@ public sealed class MessageView : ContentControl
     {
         var calls = trace.Count(item => item.Block.Kind == BlockKind.ToolCall);
         var results = trace.Where(item => item.Block.Kind == BlockKind.ToolResult).ToList();
+        var runningCount = trace.Count(item => item.Block.Kind == BlockKind.ToolCall && item.Block.Status == "running");
+        var headerText = calls > 0
+            ? (runningCount > 0 && record.Status == MessageStatus.Streaming ? $"工具调用 · {calls}（运行中…）" : $"工具调用 · {calls}")
+            : $"工具结果 · {results.Count}";
         var header = new TextBlock
         {
-            Text = calls > 0 ? $"工具调用 · {calls}" : $"工具结果 · {results.Count}",
+            Text = headerText,
             FontSize = 12,
             Foreground = MochiPalette.SecondaryText(dark),
         };
         var content = new StackPanel { Spacing = 8 };
+        var matchedResultIds = new HashSet<int>();
         foreach (var (_, block) in trace)
         {
             if (block.Kind == BlockKind.ToolCall)
             {
                 var item = new StackPanel { Spacing = 2 };
+                var titleText = block.Status == "running" && record.Status == MessageStatus.Streaming
+                    ? $"{block.ToolName ?? "工具"} · 运行中…"
+                    : (block.ToolName ?? "工具");
                 item.Children.Add(new TextBlock
                 {
-                    Text = block.ToolName ?? "工具",
+                    Text = titleText,
                     FontWeight = FontWeights.SemiBold,
                     FontSize = 12,
                 });
@@ -645,33 +695,48 @@ public sealed class MessageView : ContentControl
                     IsTextSelectionEnabled = true,
                     Foreground = MochiPalette.SecondaryText(dark),
                 });
-                foreach (var result in results.Where(result => result.Block.CallId == block.CallId))
+                if (!string.IsNullOrEmpty(block.CallId))
                 {
-                    item.Children.Add(new TextBlock
+                    for (var rIdx = 0; rIdx < results.Count; rIdx++)
                     {
-                        Text = Truncate(result.Block.Result ?? "", 1500),
-                        FontFamily = new FontFamily("Consolas"),
-                        FontSize = 11.5,
-                        TextWrapping = TextWrapping.Wrap,
-                        IsTextSelectionEnabled = true,
-                        Foreground = result.Block.IsError == true ? MochiPalette.Error(dark) : MochiPalette.SecondaryText(dark),
-                    });
+                        var result = results[rIdx];
+                        if (result.Block.CallId == block.CallId)
+                        {
+                            matchedResultIds.Add(rIdx);
+                            item.Children.Add(new TextBlock
+                            {
+                                Text = Truncate(result.Block.Result ?? "", 1500),
+                                FontFamily = new FontFamily("Consolas"),
+                                FontSize = 11.5,
+                                TextWrapping = TextWrapping.Wrap,
+                                IsTextSelectionEnabled = true,
+                                Foreground = result.Block.IsError == true ? MochiPalette.Error(dark) : MochiPalette.SecondaryText(dark),
+                            });
+                        }
+                    }
                 }
 
                 content.Children.Add(item);
             }
-            else if (!trace.Any(call => call.Block.Kind == BlockKind.ToolCall && call.Block.CallId == block.CallId))
+        }
+
+        for (var rIdx = 0; rIdx < results.Count; rIdx++)
+        {
+            if (matchedResultIds.Contains(rIdx))
             {
-                content.Children.Add(new TextBlock
-                {
-                    Text = Truncate(block.Result ?? "", 1500),
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 11.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true,
-                    Foreground = MochiPalette.SecondaryText(dark),
-                });
+                continue;
             }
+
+            var result = results[rIdx];
+            content.Children.Add(new TextBlock
+            {
+                Text = Truncate(result.Block.Result ?? "", 1500),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Foreground = result.Block.IsError == true ? MochiPalette.Error(dark) : MochiPalette.SecondaryText(dark),
+            });
         }
 
         return new Expander
@@ -722,38 +787,74 @@ public sealed class MessageView : ContentControl
 
         if (block.Decision == "pending")
         {
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = compact ? 4 : 6 };
             var buttonFont = compact ? 11 : 12;
             var buttonPadding = compact ? new Thickness(7, 3, 7, 3) : new Thickness(10, 4, 10, 4);
-            var allowOnce = new Button { Content = "允许一次", FontSize = buttonFont, Padding = buttonPadding };
+            var allowOnce = new Button { Content = "允许一次", FontSize = buttonFont, Padding = buttonPadding, HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
             if (Application.Current.Resources.TryGetValue("BrandAccentButtonStyle", out var style) && style is Style accentStyle)
             {
                 allowOnce.Style = accentStyle;
             }
 
-            var allowSession = new Button { Content = "本会话允许", FontSize = buttonFont, Padding = buttonPadding };
-            var allowAlways = new Button { Content = "始终允许", FontSize = buttonFont, Padding = buttonPadding };
-            var deny = new Button { Content = "拒绝", FontSize = buttonFont, Padding = buttonPadding };
+            var allowSession = new Button { Content = "本会话允许", FontSize = buttonFont, Padding = buttonPadding, HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
+            var allowAlways = new Button { Content = "始终允许", FontSize = buttonFont, Padding = buttonPadding, HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
+            var deny = new Button { Content = "拒绝", FontSize = buttonFont, Padding = buttonPadding, HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
             var all = new[] { allowOnce, allowSession, allowAlways, deny };
-            void Decide(ApprovalDecision decision, ApprovalScope scope)
+            async void Decide(ApprovalDecision decision, ApprovalScope scope)
             {
                 foreach (var button in all)
                 {
                     button.IsEnabled = false;
                 }
 
-                _ = _onApproval(record, block, decision, scope);
+                try
+                {
+                    await _onApproval(record, block, decision, scope);
+                }
+                catch (Exception)
+                {
+                    foreach (var button in all)
+                    {
+                        button.IsEnabled = true;
+                    }
+                }
             }
 
             allowOnce.Click += (_, _) => Decide(ApprovalDecision.Approved, ApprovalScope.Once);
             allowSession.Click += (_, _) => Decide(ApprovalDecision.Approved, ApprovalScope.Session);
             allowAlways.Click += (_, _) => Decide(ApprovalDecision.Approved, ApprovalScope.Always);
             deny.Click += (_, _) => Decide(ApprovalDecision.Denied, ApprovalScope.Once);
-            buttons.Children.Add(allowOnce);
-            buttons.Children.Add(allowSession);
-            buttons.Children.Add(allowAlways);
-            buttons.Children.Add(deny);
-            panel.Children.Add(buttons);
+
+            if (compact)
+            {
+                // 桌宠窄卡片使用 2x2 网格，避免四个按钮横向裁切。
+                var grid = new Grid { ColumnSpacing = 4, RowSpacing = 4 };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(allowOnce, 0);
+                Grid.SetColumn(allowOnce, 0);
+                Grid.SetRow(allowSession, 0);
+                Grid.SetColumn(allowSession, 1);
+                Grid.SetRow(allowAlways, 1);
+                Grid.SetColumn(allowAlways, 0);
+                Grid.SetRow(deny, 1);
+                Grid.SetColumn(deny, 1);
+                grid.Children.Add(allowOnce);
+                grid.Children.Add(allowSession);
+                grid.Children.Add(allowAlways);
+                grid.Children.Add(deny);
+                panel.Children.Add(grid);
+            }
+            else
+            {
+                var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                buttons.Children.Add(allowOnce);
+                buttons.Children.Add(allowSession);
+                buttons.Children.Add(allowAlways);
+                buttons.Children.Add(deny);
+                panel.Children.Add(buttons);
+            }
         }
         else
         {

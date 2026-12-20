@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Services;
+using Mochi.Core.Data;
 
 namespace Mochi.App.Views;
 
@@ -60,7 +61,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         SectionList.SelectionChanged += SectionList_SelectionChanged;
-        var saved = _services.Settings.Get("settingsSection", "models");
+        var saved = _services.Settings.Get(SettingKeys.SettingsSection, "models");
         var index = 0;
         for (var i = 0; i < SectionList.Items.Count; i++)
         {
@@ -81,7 +82,7 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        _services.Settings.Set("settingsSection", key);
+        _services.Settings.Set(SettingKeys.SettingsSection, key);
         if (!_sectionViews.TryGetValue(key, out var view))
         {
             view = key switch

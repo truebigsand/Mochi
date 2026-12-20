@@ -20,6 +20,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid x:Name="TitleBarBrand" Grid.Column="0" ColumnSpacing="10" Background="Transparent" Margin="0,0,12,0" VerticalAlignment="Stretch" AutomationProperties.Name="Mochi">
                 <Grid.ColumnDefinitions>
@@ -27,7 +28,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Width="32" Height="32" CornerRadius="11" Background="{ThemeResource BrandMarkBrush}" VerticalAlignment="Center">
-                    <TextBlock Text="麻" FontSize="15" FontWeight="SemiBold" Foreground="#4A2430" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="麻" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource BrandMarkTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <TextBlock Grid.Column="1" Text="Mochi" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
             </Grid>
@@ -51,7 +52,13 @@
                     <TextBlock x:Name="ModeThumbLabel" Text="日常" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandOnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Grid>
-            <ToggleButton Grid.Column="4" x:Name="SettingsNav" Style="{StaticResource IconToggleStyle}" Click="SettingsNav_Click" VerticalAlignment="Center" Margin="0,0,146,0" AutomationProperties.Name="设置" ToolTipService.ToolTip="设置">
+            <Button Grid.Column="4" x:Name="GlobalSearchButton" Style="{StaticResource MochiIconButtonStyle}" Width="38" Height="38" Margin="0,0,4,0" Click="GlobalSearch_Click" VerticalAlignment="Center" AutomationProperties.Name="统一搜索" ToolTipService.ToolTip="统一搜索（Ctrl+K）">
+                <Button.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="K" Modifiers="Control" />
+                </Button.KeyboardAccelerators>
+                <FontIcon Glyph="&#xE721;" FontSize="15" />
+            </Button>
+            <ToggleButton Grid.Column="5" x:Name="SettingsNav" Style="{StaticResource IconToggleStyle}" Click="SettingsNav_Click" VerticalAlignment="Center" Margin="0,0,146,0" AutomationProperties.Name="设置" ToolTipService.ToolTip="设置">
                 <FontIcon Glyph="&#xE713;" FontSize="16" />
             </ToggleButton>
         </Grid>

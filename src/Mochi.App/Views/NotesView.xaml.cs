@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Services;
@@ -11,20 +12,41 @@ namespace Mochi.App.Views;
 public sealed partial class NotesView : UserControl
 {
     private readonly AppServices _services;
+    private readonly DispatcherQueueTimer? _searchTimer;
     private string? _editingId;
+    private long _lastLoadedUpdatedAt;
     private bool _suppressSelection;
-    private bool _subscribed;
+    private volatile bool _subscribed;
     private bool _loadingEditor;
     private bool _dirty;
-    private bool _ignoreSelfChange;
     private bool _skipNextSearchReload;
+    private int _selfWriteCount;
 
     public NotesView(AppServices services)
     {
         _services = services;
         InitializeComponent();
+        _searchTimer = DispatcherQueue?.CreateTimer();
+        if (_searchTimer is not null)
+        {
+            _searchTimer.Interval = TimeSpan.FromMilliseconds(150);
+            _searchTimer.IsRepeating = false;
+            _searchTimer.Tick += (_, _) => Reload(_editingId, saveDraft: false);
+        }
+
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    public void SelectNote(string noteId)
+    {
+        if (_dirty && !SaveCore(allowEmptyDraft: true, showFeedback: false))
+        {
+            return;
+        }
+
+        ClearSearch();
+        Reload(noteId, saveDraft: false);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -36,14 +58,15 @@ public sealed partial class NotesView : UserControl
             _subscribed = true;
         }
 
-        Reload(_editingId);
+        Reload(_editingId, saveDraft: false);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _searchTimer?.Stop();
         if (_dirty)
         {
-            AutoSaveDraft();
+            SaveCore(allowEmptyDraft: true, showFeedback: false);
         }
 
         if (_subscribed)
@@ -56,39 +79,61 @@ public sealed partial class NotesView : UserControl
 
     private void SaveDraftOnClose()
     {
-        if (_dirty && AutoSaveDraft())
+        if (!_dirty)
         {
-            Reload(_editingId);
+            return;
+        }
+
+        var saved = SaveCore(allowEmptyDraft: true, showFeedback: false);
+        var exiting = (Application.Current as App)?.IsExiting == true;
+        if (saved && !exiting)
+        {
+            Reload(_editingId, saveDraft: false);
         }
     }
 
     private void OnDataChanged(string kind)
     {
-        if (!_subscribed || kind != "notes")
+        if (!_subscribed || kind != "notes" || Volatile.Read(ref _selfWriteCount) > 0)
         {
             return;
         }
 
-        if (_ignoreSelfChange)
+        DispatcherQueue?.TryEnqueue(() =>
         {
-            _ignoreSelfChange = false;
-            return;
-        }
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_dirty && !AutoSaveDraft())
+            if (!_subscribed)
             {
                 return;
             }
 
-            Reload(_editingId);
+            if (_dirty && _editingId is not null)
+            {
+                var remote = _services.Data.GetNote(_editingId);
+                if (remote is not null && remote.UpdatedAt > _lastLoadedUpdatedAt)
+                {
+                    StatusBar.ShowMessage("此笔记已在外部更新，请先保存或切换后查看最新内容。", InfoBarSeverity.Warning);
+                    return;
+                }
+            }
+
+            Reload(_editingId, saveDraft: false);
         });
     }
 
-    private void Reload(string? preferId = null)
+    private void ClearSearch()
     {
-        if (_dirty && !AutoSaveDraft())
+        if (SearchBox.Text.Length == 0)
+        {
+            return;
+        }
+
+        _skipNextSearchReload = true;
+        SearchBox.Text = "";
+    }
+
+    private void Reload(string? preferId = null, bool saveDraft = true)
+    {
+        if (saveDraft && _dirty && !SaveCore(allowEmptyDraft: true, showFeedback: false))
         {
             return;
         }
@@ -96,54 +141,75 @@ public sealed partial class NotesView : UserControl
         var query = SearchBox.Text.Trim();
         var notes = query.Length == 0 ? _services.Data.ListNotes() : _services.Data.SearchNotes(query);
         _suppressSelection = true;
-        NotesList.Items.Clear();
-        ListViewItem? selected = null;
-        foreach (var note in notes)
+        try
         {
-            var title = new TextBlock { Text = note.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
-            var time = DateTimeOffset.FromUnixTimeMilliseconds(note.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm");
-            var meta = new TextBlock { Text = time + (string.IsNullOrWhiteSpace(note.Tags) ? "" : $" · {note.Tags}"), FontSize = 11, Opacity = 0.6 };
-            var panel = new StackPanel { Spacing = 2 };
-            panel.Children.Add(title);
-            panel.Children.Add(meta);
-            var item = new ListViewItem { Tag = note.Id, Content = panel };
-            ToolTipService.SetToolTip(item, note.Title);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, note.Title);
-            NotesList.Items.Add(item);
-            if (note.Id == (preferId ?? _editingId))
+            NotesList.Items.Clear();
+            ListViewItem? selected = null;
+            foreach (var note in notes)
             {
-                selected = item;
+                var title = new TextBlock
+                {
+                    Text = note.Title,
+                    FontSize = 14,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 220,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                };
+                var time = AppHelpers.FormatShortTime(note.UpdatedAt);
+                var meta = new TextBlock
+                {
+                    Text = time + (string.IsNullOrWhiteSpace(note.Tags) ? "" : $" · {note.Tags}"),
+                    FontSize = 11,
+                    Opacity = 0.6,
+                };
+                var panel = new StackPanel { Spacing = 2 };
+                panel.Children.Add(title);
+                panel.Children.Add(meta);
+                var item = new ListViewItem { Tag = note.Id, Content = panel };
+                ToolTipService.SetToolTip(item, note.Title);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, note.Title);
+                NotesList.Items.Add(item);
+                if (note.Id == (preferId ?? _editingId))
+                {
+                    selected = item;
+                }
+            }
+
+            var isEmpty = NotesList.Items.Count == 0;
+            EmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+            if (isEmpty)
+            {
+                EmptyText.Text = query.Length == 0
+                    ? "还没有笔记。点「新建笔记」，或让助手从记录里整理。"
+                    : "没有找到匹配的笔记。";
+            }
+
+            if (selected is null && NotesList.Items.Count > 0)
+            {
+                selected = (ListViewItem)NotesList.Items[0];
+            }
+
+            NotesList.SelectedItem = selected;
+            if (saveDraft || !_dirty)
+            {
+                if (selected?.Tag is string id)
+                {
+                    var note = _services.Data.GetNote(id);
+                    if (note is not null)
+                    {
+                        _editingId = id;
+                        LoadEditor(note);
+                    }
+                }
+                else if (query.Length == 0 || _editingId is null || _services.Data.GetNote(_editingId) is null)
+                {
+                    BeginNew();
+                }
             }
         }
-
-        var isEmpty = NotesList.Items.Count == 0;
-        EmptyText.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
-        if (isEmpty)
+        finally
         {
-            EmptyText.Text = query.Length == 0
-                ? "还没有笔记。点「新建笔记」，或让助手从记录里整理。"
-                : "没有找到匹配的笔记。";
-        }
-
-        if (selected is null && NotesList.Items.Count > 0)
-        {
-            selected = (ListViewItem)NotesList.Items[0];
-        }
-
-        NotesList.SelectedItem = selected;
-        _suppressSelection = false;
-        if (selected?.Tag is string id)
-        {
-            var note = _services.Data.GetNote(id);
-            if (note is not null)
-            {
-                _editingId = id;
-                LoadEditor(note);
-            }
-        }
-        else if (query.Length == 0 || _editingId is null || _services.Data.GetNote(_editingId) is null)
-        {
-            BeginNew();
+            _suppressSelection = false;
         }
     }
 
@@ -155,6 +221,7 @@ public sealed partial class NotesView : UserControl
             TitleBox.Text = note.Title;
             TagsBox.Text = note.Tags ?? "";
             ContentBox.Text = note.ContentMd;
+            _lastLoadedUpdatedAt = note.UpdatedAt;
         }
         finally
         {
@@ -174,6 +241,7 @@ public sealed partial class NotesView : UserControl
     private void BeginNew()
     {
         _editingId = null;
+        _lastLoadedUpdatedAt = 0;
         _suppressSelection = true;
         NotesList.SelectedItem = null;
         _suppressSelection = false;
@@ -195,26 +263,17 @@ public sealed partial class NotesView : UserControl
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
-        if (_dirty)
+        if (_dirty && !SaveCore(allowEmptyDraft: true, showFeedback: false))
         {
-            if (!AutoSaveDraft())
-            {
-                return;
-            }
-
-            if (SearchBox.Text.Length == 0)
-            {
-                Reload(null);
-            }
+            return;
         }
 
         if (SearchBox.Text.Length > 0)
         {
-            _skipNextSearchReload = true;
-            SearchBox.Text = "";
-            Reload(null);
+            ClearSearch();
         }
 
+        Reload(null, saveDraft: false);
         BeginNew();
     }
 
@@ -227,8 +286,15 @@ public sealed partial class NotesView : UserControl
 
         if (_dirty)
         {
-            AutoSaveDraft();
-            Reload(id);
+            if (!SaveCore(allowEmptyDraft: true, showFeedback: false))
+            {
+                _suppressSelection = true;
+                NotesList.SelectedItem = NotesList.Items.OfType<ListViewItem>().FirstOrDefault(item => item.Tag as string == _editingId);
+                _suppressSelection = false;
+                return;
+            }
+
+            Reload(id, saveDraft: false);
             return;
         }
 
@@ -245,52 +311,80 @@ public sealed partial class NotesView : UserControl
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (SaveCore(allowEmptyDraft: false, showFeedback: true))
+        {
+            Reload(_editingId, saveDraft: false);
+        }
+    }
+
+    private bool SaveCore(bool allowEmptyDraft, bool showFeedback)
+    {
+        if (allowEmptyDraft && !_dirty)
+        {
+            return true;
+        }
+
         var title = TitleBox.Text.Trim();
+        var content = ContentBox.Text;
+        var tags = TagsBox.Text.Trim();
+        if (allowEmptyDraft && _editingId is null && title.Length == 0 && content.Trim().Length == 0 && tags.Length == 0)
+        {
+            _dirty = false;
+            return true;
+        }
+
         if (title.Length == 0)
         {
             title = "未命名笔记";
         }
 
-        var content = ContentBox.Text;
-        var tags = TagsBox.Text.Trim();
         try
         {
-            string id;
-            _ignoreSelfChange = true;
+            Interlocked.Increment(ref _selfWriteCount);
             try
             {
                 if (_editingId is null)
                 {
                     var note = _services.Data.AddNote(title, content, tags.Length == 0 ? null : tags);
-                    id = note.Id;
+                    _editingId = note.Id;
+                    _lastLoadedUpdatedAt = note.UpdatedAt;
                 }
                 else
                 {
                     var note = _services.Data.GetNote(_editingId);
                     if (note is null)
                     {
-                        BeginNew();
-                        ShowStatus("这篇笔记已经不存在。", InfoBarSeverity.Warning);
-                        return;
+                        _dirty = false;
+                        if (showFeedback)
+                        {
+                            BeginNew();
+                            StatusBar.ShowMessage("这篇笔记已经不存在。", InfoBarSeverity.Warning);
+                        }
+
+                        return !showFeedback;
                     }
 
                     _services.Data.UpdateNote(note with { Title = title, ContentMd = content, Tags = tags.Length == 0 ? null : tags });
-                    id = _editingId;
+                    _lastLoadedUpdatedAt = _services.Data.GetNote(_editingId)?.UpdatedAt ?? _lastLoadedUpdatedAt;
                 }
             }
             finally
             {
-                _ignoreSelfChange = false;
+                Interlocked.Decrement(ref _selfWriteCount);
             }
 
-            _editingId = id;
             _dirty = false;
-            Reload(id);
-            ShowStatus("已保存。");
+            if (showFeedback)
+            {
+                StatusBar.ShowMessage("已保存。", InfoBarSeverity.Success);
+            }
+
+            return true;
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
+            return false;
         }
     }
 
@@ -301,148 +395,80 @@ public sealed partial class NotesView : UserControl
             var hasDraft = !string.IsNullOrWhiteSpace(TitleBox.Text) || !string.IsNullOrWhiteSpace(TagsBox.Text) || !string.IsNullOrWhiteSpace(ContentBox.Text);
             if (!hasDraft)
             {
-                ShowStatus("先选择一篇已保存的笔记。", InfoBarSeverity.Warning);
+                StatusBar.ShowMessage("先选择一篇已保存的笔记。", InfoBarSeverity.Warning);
                 return;
             }
 
-            var discard = new ContentDialog
-            {
-                Title = "舍弃草稿",
-                Content = "当前未保存的草稿将被清空。",
-                PrimaryButtonText = "舍弃",
-                CloseButtonText = "取消",
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = XamlRoot,
-            };
-            DialogTheme.Apply(discard);
-            if (await discard.ShowAsync() != ContentDialogResult.Primary)
+            if (!await AppHelpers.ConfirmAsync(XamlRoot, "舍弃草稿", "当前未保存的草稿将被清空。", "舍弃"))
             {
                 return;
             }
 
             BeginNew();
-            ShowStatus("已舍弃草稿。");
+            StatusBar.ShowMessage("已舍弃草稿。", InfoBarSeverity.Success);
             return;
         }
 
-        var title = TitleBox.Text.Trim();
-        if (title.Length == 0)
-        {
-            title = "未命名笔记";
-        }
-
-        var dialog = new ContentDialog
-        {
-            Title = "删除笔记",
-            Content = $"确定删除「{title}」吗？",
-            PrimaryButtonText = "删除",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        DialogTheme.Apply(dialog);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        var saved = _services.Data.GetNote(_editingId);
+        var displayTitle = string.IsNullOrWhiteSpace(saved?.Title) ? "未命名笔记" : saved.Title;
+        if (!await AppHelpers.ConfirmAsync(XamlRoot, "删除笔记", $"确定删除「{displayTitle}」吗？", "删除"))
         {
             return;
         }
 
-        _services.Data.DeleteNote(_editingId);
-        _editingId = null;
-        _dirty = false;
-        Reload();
-        ShowStatus("已删除。");
+        try
+        {
+            Interlocked.Increment(ref _selfWriteCount);
+            bool deleted;
+            try
+            {
+                deleted = _services.Data.DeleteNote(_editingId);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _selfWriteCount);
+            }
+
+            _editingId = null;
+            _dirty = false;
+            Reload(null, saveDraft: false);
+            StatusBar.ShowMessage(deleted ? "已删除。" : "这篇笔记已经不存在。", deleted ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+        }
+        catch (Exception exception)
+        {
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
+        }
     }
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
         try
         {
+            var rawName = string.IsNullOrWhiteSpace(TitleBox.Text) ? "笔记" : TitleBox.Text.Trim();
             var picker = new FileSavePicker
             {
-                SuggestedFileName = string.IsNullOrWhiteSpace(TitleBox.Text) ? "笔记" : TitleBox.Text.Trim(),
+                SuggestedFileName = ChatHelpers.SanitizeFileName(rawName),
             };
             picker.FileTypeChoices.Add("Markdown 文档", new List<string> { ".md" });
-            var handle = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow!);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, handle);
+            if (!AppHelpers.InitPicker(picker))
+            {
+                return;
+            }
+
             var file = await picker.PickSaveFileAsync();
             if (file is null)
             {
                 return;
             }
 
-            await FileIO.WriteTextAsync(file, ContentBox.Text, UnicodeEncoding.Utf8);
-            ShowStatus("已导出到 " + file.Path);
+            var body = ContentBox.Text;
+            await FileIO.WriteTextAsync(file, body, UnicodeEncoding.Utf8);
+            StatusBar.ShowMessage("已导出到 " + file.Path, InfoBarSeverity.Success);
         }
         catch (Exception exception)
         {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
+            StatusBar.ShowMessage(exception.Message, InfoBarSeverity.Error);
         }
-    }
-
-    private bool AutoSaveDraft()
-    {
-        if (!_dirty)
-        {
-            return true;
-        }
-
-        var title = TitleBox.Text.Trim();
-        var content = ContentBox.Text;
-        var tags = TagsBox.Text.Trim();
-        if (_editingId is null && title.Length == 0 && content.Trim().Length == 0 && tags.Length == 0)
-        {
-            _dirty = false;
-            return true;
-        }
-
-        if (title.Length == 0)
-        {
-            title = "未命名笔记";
-        }
-
-        try
-        {
-            _ignoreSelfChange = true;
-            try
-            {
-                if (_editingId is null)
-                {
-                    var created = _services.Data.AddNote(title, content, tags.Length == 0 ? null : tags);
-                    _editingId = created.Id;
-                }
-                else
-                {
-                    var note = _services.Data.GetNote(_editingId);
-                    if (note is null)
-                    {
-                        _dirty = false;
-                        return true;
-                    }
-
-                    _services.Data.UpdateNote(note with { Title = title, ContentMd = content, Tags = tags.Length == 0 ? null : tags });
-                }
-            }
-            finally
-            {
-                _ignoreSelfChange = false;
-            }
-
-            _dirty = false;
-            return true;
-        }
-        catch (Exception exception)
-        {
-            ShowStatus(exception.Message, InfoBarSeverity.Error);
-            return false;
-        }
-    }
-
-    private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = "";
-        StatusBar.Message = message;
-        StatusBar.IsOpen = true;
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e)
@@ -453,6 +479,14 @@ public sealed partial class NotesView : UserControl
             return;
         }
 
-        Reload(_editingId);
+        if (_searchTimer is null)
+        {
+            Reload(_editingId, saveDraft: false);
+        }
+        else
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        }
     }
 }
