@@ -10,12 +10,22 @@ namespace Mochi.App.Views;
 public sealed partial class GeneralSettingsView : UserControl
 {
     private readonly AppServices _services;
+    private bool _initialized;
 
     public GeneralSettingsView(AppServices services)
     {
         _services = services;
         InitializeComponent();
-        Loaded += (_, _) => LoadAll();
+        Loaded += (_, _) =>
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
+            LoadAll();
+        };
     }
 
     private void LoadAll()

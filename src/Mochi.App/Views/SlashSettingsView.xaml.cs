@@ -10,6 +10,7 @@ public sealed partial class SlashSettingsView : UserControl
     private string? _editingId;
     private bool _editingBuiltin;
     private bool _suppressSelection;
+    private bool _initialized;
 
     public SlashSettingsView(AppServices services)
     {
@@ -17,6 +18,12 @@ public sealed partial class SlashSettingsView : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
             RefreshList();
             if (CommandsList.Items.Count == 0)
             {

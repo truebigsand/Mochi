@@ -8,6 +8,7 @@ public sealed partial class SettingsView : UserControl
 {
     private readonly AppServices _services;
     private readonly Action _goBack;
+    private readonly Dictionary<string, UserControl> _sectionViews = new();
     private bool _initialized;
 
     public SettingsView(AppServices services, Action goBack)
@@ -81,19 +82,28 @@ public sealed partial class SettingsView : UserControl
         }
 
         _services.Settings.Set("settingsSection", key);
-        SectionHost.Content = key switch
+        if (!_sectionViews.TryGetValue(key, out var view))
         {
-            "models" => new ModelsSettingsView(_services),
-            "search" => new SearchSettingsView(_services),
-            "mcp" => new McpSettingsView(_services),
-            "templates" => new TemplatesSettingsView(_services),
-            "slash" => new SlashSettingsView(_services),
-            "general" => new GeneralSettingsView(_services),
-            "tools" => new ToolPoliciesSettingsView(_services),
-            "petstartup" => new PetStartupSettingsView(_services),
-            "data" => new DataSettingsView(_services),
-            _ => null,
-        };
+            view = key switch
+            {
+                "models" => new ModelsSettingsView(_services),
+                "search" => new SearchSettingsView(_services),
+                "mcp" => new McpSettingsView(_services),
+                "templates" => new TemplatesSettingsView(_services),
+                "slash" => new SlashSettingsView(_services),
+                "general" => new GeneralSettingsView(_services),
+                "tools" => new ToolPoliciesSettingsView(_services),
+                "petstartup" => new PetStartupSettingsView(_services),
+                "data" => new DataSettingsView(_services),
+                _ => null,
+            };
+            if (view is not null)
+            {
+                _sectionViews[key] = view;
+            }
+        }
+
+        SectionHost.Content = view;
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => _goBack();

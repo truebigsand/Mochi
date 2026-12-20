@@ -16,6 +16,7 @@ public sealed partial class ModelsSettingsView : UserControl
     private bool _suppressSelection;
     private bool _suppressKind;
     private bool _suppressPreset;
+    private bool _initialized;
 
     public ModelsSettingsView(AppServices services)
     {
@@ -34,6 +35,12 @@ public sealed partial class ModelsSettingsView : UserControl
         _suppressPreset = false;
         Loaded += (_, _) =>
         {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
             RefreshList();
             BeginNew();
         };

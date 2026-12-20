@@ -10,6 +10,7 @@ public sealed partial class TemplatesSettingsView : UserControl
     private readonly AppServices _services;
     private string? _editingId;
     private bool _suppressSelection;
+    private bool _initialized;
 
     public TemplatesSettingsView(AppServices services)
     {
@@ -17,6 +18,12 @@ public sealed partial class TemplatesSettingsView : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
             RefreshList();
             if (TemplatesList.Items.Count == 0)
             {

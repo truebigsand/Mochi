@@ -11,6 +11,7 @@ public sealed partial class McpSettingsView : UserControl
     private readonly AppServices _services;
     private string? _editingId;
     private bool _suppressSelection;
+    private bool _initialized;
 
     public McpSettingsView(AppServices services)
     {
@@ -18,6 +19,12 @@ public sealed partial class McpSettingsView : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
             RefreshList();
             if (ServersList.Items.Count == 0)
             {
