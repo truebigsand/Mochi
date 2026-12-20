@@ -21,15 +21,15 @@ public sealed partial class GeneralSettingsView : UserControl
     private void LoadAll()
     {
         DefaultDirBox.Text = _services.Settings.GetDefaultWorkingDirectory();
-        RefreshList(WhitelistList, _services.Settings.GetWhitelistDirectories());
-        RefreshList(ExtraSkillsList, _services.Settings.Get("extraSkillDirectories", new List<string>()));
+        RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
+        RefreshList(ExtraSkillsList, ExtraSkillsEmpty, _services.Settings.Get("extraSkillDirectories", new List<string>()));
         OtelEnabledBox.IsChecked = _services.Settings.Get("otelEnabled", false);
         OtelEndpointBox.Text = _services.Settings.Get<string?>("otelEndpoint", null) ?? "";
         SkillsHint.Text = "应用技能目录：" + MochiPaths.SkillsDirectory(_services.DataRoot) + "（每个技能一个子目录，包含 SKILL.md）。工作区技能目录：<工作区>/.agents/skills 与 <工作区>/skills。额外目录：";
         DataRootText.Text = _services.DataRoot;
     }
 
-    private static void RefreshList(ListView list, IEnumerable<string> values)
+    private static void RefreshList(ListView list, TextBlock empty, IEnumerable<string> values)
     {
         list.Items.Clear();
         foreach (var value in values)
@@ -38,6 +38,8 @@ public sealed partial class GeneralSettingsView : UserControl
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(listItem, value);
             list.Items.Add(listItem);
         }
+
+        empty.Visibility = list.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowStatus(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
@@ -112,7 +114,7 @@ public sealed partial class GeneralSettingsView : UserControl
         {
             if (_services.Settings.AddWhitelistDirectory(path))
             {
-                RefreshList(WhitelistList, _services.Settings.GetWhitelistDirectories());
+                RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
                 ShowStatus("已加入白名单。新增会话后生效。");
             }
             else
@@ -135,7 +137,7 @@ public sealed partial class GeneralSettingsView : UserControl
         }
 
         _services.Settings.RemoveWhitelistDirectory(path);
-        RefreshList(WhitelistList, _services.Settings.GetWhitelistDirectories());
+        RefreshList(WhitelistList, WhitelistEmpty, _services.Settings.GetWhitelistDirectories());
         ShowStatus("已移除白名单目录。");
     }
 
@@ -152,7 +154,7 @@ public sealed partial class GeneralSettingsView : UserControl
         {
             directories.Add(path);
             _services.Settings.Set("extraSkillDirectories", directories);
-            RefreshList(ExtraSkillsList, directories);
+            RefreshList(ExtraSkillsList, ExtraSkillsEmpty, directories);
             ShowStatus("已添加技能目录。");
         }
         else
@@ -172,7 +174,7 @@ public sealed partial class GeneralSettingsView : UserControl
         var directories = _services.Settings.Get("extraSkillDirectories", new List<string>());
         directories.RemoveAll(existing => string.Equals(existing, path, StringComparison.OrdinalIgnoreCase));
         _services.Settings.Set("extraSkillDirectories", directories);
-        RefreshList(ExtraSkillsList, directories);
+        RefreshList(ExtraSkillsList, ExtraSkillsEmpty, directories);
         ShowStatus("已移除技能目录。");
     }
 

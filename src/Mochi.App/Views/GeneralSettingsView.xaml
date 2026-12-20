@@ -18,14 +18,20 @@
             </Grid>
             <TextBlock Text="白名单目录" FontWeight="SemiBold" Margin="0,10,0,0" />
             <TextBlock Text="白名单根内可自动读取与搜索；根外读取会逐次审批，审批时选「始终允许」会把对应目录加入这里。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
-            <ListView x:Name="WhitelistList" Height="120" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="白名单目录列表" />
+            <Grid Height="120">
+                <ListView x:Name="WhitelistList" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="白名单目录列表" />
+                <TextBlock x:Name="WhitelistEmpty" Text="还没有白名单目录。" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Opacity="0.6" Visibility="Collapsed" IsHitTestVisible="False" />
+            </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="添加目录" Click="AddWhitelist_Click" />
                 <Button Content="移除所选" Click="RemoveWhitelist_Click" />
             </StackPanel>
             <TextBlock Text="技能目录" FontWeight="SemiBold" Margin="0,10,0,0" />
             <TextBlock x:Name="SkillsHint" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
-            <ListView x:Name="ExtraSkillsList" Height="100" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="额外技能目录列表" />
+            <Grid Height="100">
+                <ListView x:Name="ExtraSkillsList" SelectionMode="Single" ItemContainerStyle="{StaticResource SessionListItemStyle}" AutomationProperties.Name="额外技能目录列表" />
+                <TextBlock x:Name="ExtraSkillsEmpty" Text="还没有额外技能目录。" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" Opacity="0.6" Visibility="Collapsed" IsHitTestVisible="False" />
+            </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="添加技能目录" Click="AddSkillDir_Click" />
                 <Button Content="移除所选" Click="RemoveSkillDir_Click" />
