@@ -26,7 +26,7 @@
                     AutomationProperties.Name="返回工作台">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE72B;" FontSize="12" />
-                    <TextBlock Text="返回工作台" FontSize="12.5" />
+                    <TextBlock Text="返回工作台" FontSize="13" />
                 </StackPanel>
             </Button>
 

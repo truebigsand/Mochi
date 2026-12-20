@@ -313,7 +313,7 @@ public sealed partial class ChatView : UserControl
             Child = new TextBlock
             {
                 Text = modeBadge,
-                FontSize = 11.5,
+                FontSize = 11,
                 Foreground = _host.Theme.Brush("MochiInfoBrush"),
             },
         });
@@ -366,11 +366,14 @@ public sealed partial class ChatView : UserControl
     {
         var removeBtn = new Button
         {
-            Content = "×",
-            Style = Application.Current.Resources["GhostButtonStyle"] as Style,
-            Padding = new Thickness(5, 0, 5, 0),
-            FontSize = 12,
+            Content = new FontIcon { Glyph = "\uE711", FontSize = 10 },
+            Style = Application.Current.Resources["IconButtonStyle"] as Style,
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(0),
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(removeBtn, $"移除 {text}");
         removeBtn.Click += (_, _) => onRemove();
 
         return new Border
@@ -379,7 +382,7 @@ public sealed partial class ChatView : UserControl
             BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8, 2, 4, 2),
+            Padding = new Thickness(8, 2, 3, 2),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -499,8 +502,8 @@ public sealed partial class ChatView : UserControl
                     Spacing = 1,
                     Children =
                     {
-                        new TextBlock { Text = "/" + captured.Name, FontSize = 12.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = _host.Theme.Brush("MochiTextBrush") },
-                        new TextBlock { Text = captured.Description, FontSize = 11.5, Foreground = _host.Theme.Brush("MochiTextMutedBrush") },
+                        new TextBlock { Text = "/" + captured.Name, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = _host.Theme.Brush("MochiTextBrush") },
+                        new TextBlock { Text = captured.Description, FontSize = 12, Foreground = _host.Theme.Brush("MochiTextMutedBrush") },
                     },
                 },
             };
@@ -562,7 +565,7 @@ public sealed partial class ChatView : UserControl
                 Content = label,
                 Style = Application.Current.Resources["NavButtonStyle"] as Style,
                 Padding = new Thickness(8, 6, 8, 6),
-                FontSize = 12.5,
+                FontSize = 13,
             };
             btn.Click += (_, _) =>
             {

@@ -121,7 +121,9 @@ public sealed partial class WorkShellView : UserControl
 
     private void RefreshModelStatus()
     {
-        ModelStatusLabel.Text = _host.GetDefaultProviderLabel() ?? "未配置模型（点击设置）";
+        var label = _host.GetDefaultProviderLabel();
+        ModelStatusLabel.Text = label ?? "未配置模型（点击设置）";
+        ModelStatusDot.Background = _host.Theme.Brush(label is null ? "MochiWarningBrush" : "MochiSuccessBrush");
         _chatView.RefreshProviders();
     }
 
@@ -145,14 +147,35 @@ public sealed partial class WorkShellView : UserControl
         {
             var captured = conv;
             var isSelected = captured.Id == _vm.ActiveConversationId;
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (captured.Pinned)
+            {
+                row.Children.Add(new FontIcon
+                {
+                    Glyph = "\uE718",
+                    FontSize = 11,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+
+            var titleText = new TextBlock
+            {
+                Text = captured.Title,
+                FontSize = 13,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(titleText, 1);
+            row.Children.Add(titleText);
+
             var btn = new Button
             {
-                Content = new TextBlock
-                {
-                    Text = captured.Pinned ? $"★ {captured.Title}" : captured.Title,
-                    FontSize = 12.5,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                },
+                Content = row,
                 Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
                 Padding = new Thickness(10, 6, 10, 6),
                 ContextFlyout = BuildConversationMenu(captured),

@@ -64,7 +64,7 @@ public sealed class ModelsPage : UserControl
         var list = _host.Providers.List();
         if (list.Count == 0)
         {
-            _listPanel.Children.Add(new TextBlock { Text = "尚未添加任何模型配置。", FontSize = 12.5, Foreground = theme.Brush("MochiTextMutedBrush") });
+            _listPanel.Children.Add(new TextBlock { Text = "尚未添加任何模型配置。", FontSize = 13, Foreground = theme.Brush("MochiTextMutedBrush") });
             return;
         }
 
@@ -81,7 +81,7 @@ public sealed class ModelsPage : UserControl
                 Spacing = 2,
                 Children =
                 {
-                    new TextBlock { Text = title, FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     new TextBlock { Text = $"{AppUtilities.ProviderKindLabel(captured.Kind)} · {captured.Model}", FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush") },
                 },
             });
@@ -121,7 +121,7 @@ public sealed class ModelsPage : UserControl
                 BorderBrush = theme.Brush(captured.IsDefault ? "MochiAccentBrush" : "MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12, 10, 12, 10),
+                Padding = new Thickness(14, 10, 14, 10),
                 Child = row,
             });
         }

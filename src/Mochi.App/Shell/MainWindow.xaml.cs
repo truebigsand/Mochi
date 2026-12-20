@@ -272,16 +272,9 @@ public sealed partial class MainWindow : Window
 
     private void UpdateBrandBadge()
     {
-        if (_host.Theme.Palette == ThemePalette.Mochi)
-        {
-            BrandBadge.CornerRadius = new CornerRadius(12);
-            BrandGlyph.Text = "麻";
-        }
-        else
-        {
-            BrandBadge.CornerRadius = new CornerRadius(7);
-            BrandGlyph.Text = "M";
-        }
+        // 与桌面图标及悬浮球统一为 28% 圆角 Squircle 与「麻」字标。
+        BrandBadge.CornerRadius = new CornerRadius(7);
+        BrandGlyph.Text = "麻";
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs e) => UpdateRightInset();

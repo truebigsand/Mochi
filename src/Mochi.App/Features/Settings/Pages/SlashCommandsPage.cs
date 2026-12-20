@@ -63,7 +63,7 @@ public sealed class SlashCommandsPage : UserControl
                 Spacing = 2,
                 Children =
                 {
-                    new TextBlock { Text = "/" + captured.Name + (captured.Builtin ? "（内置）" : ""), FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = "/" + captured.Name + (captured.Builtin ? "（内置）" : ""), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     new TextBlock { Text = captured.Description, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
                 },
             });
@@ -96,7 +96,7 @@ public sealed class SlashCommandsPage : UserControl
                 BorderBrush = theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12, 8, 12, 8),
+                Padding = new Thickness(14, 10, 14, 10),
                 Child = row,
             });
         }

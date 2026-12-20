@@ -73,7 +73,7 @@ public sealed class McpPage : UserControl
         var items = _host.McpServers.List();
         if (items.Count == 0)
         {
-            _listPanel.Children.Add(new TextBlock { Text = "尚未配置 MCP 服务。", FontSize = 12.5, Foreground = theme.Brush("MochiTextMutedBrush") });
+            _listPanel.Children.Add(new TextBlock { Text = "尚未配置 MCP 服务。", FontSize = 13, Foreground = theme.Brush("MochiTextMutedBrush") });
             return;
         }
 
@@ -87,11 +87,11 @@ public sealed class McpPage : UserControl
 
             var detail = captured.Transport == "stdio" ? $"{captured.Command} {string.Join(" ", resolved.Args)}" : captured.Url ?? "";
             var info = new StackPanel { Spacing = 2 };
-            info.Children.Add(new TextBlock { Text = $"{captured.Name} · {captured.Transport}", FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") });
-            info.Children.Add(new TextBlock { Text = detail, FontSize = 11.5, Foreground = theme.Brush("MochiTextMutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = $"{captured.Name} · {captured.Transport}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") });
+            info.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
             if (resolved.Warnings is { Count: > 0 })
             {
-                info.Children.Add(new TextBlock { Text = string.Join("；", resolved.Warnings), FontSize = 11.5, Foreground = theme.Brush("MochiDangerBrush"), TextWrapping = TextWrapping.Wrap });
+                info.Children.Add(new TextBlock { Text = string.Join("；", resolved.Warnings), FontSize = 12, Foreground = theme.Brush("MochiDangerBrush"), TextWrapping = TextWrapping.Wrap });
             }
 
             row.Children.Add(info);
@@ -119,7 +119,7 @@ public sealed class McpPage : UserControl
                 BorderBrush = theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12, 8, 12, 8),
+                Padding = new Thickness(14, 10, 14, 10),
                 Child = row,
             });
         }

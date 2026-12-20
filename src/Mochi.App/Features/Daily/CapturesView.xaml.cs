@@ -63,7 +63,7 @@ public sealed partial class CapturesView : UserControl
             body.Children.Add(new TextBlock
             {
                 Text = captured.Text,
-                FontSize = 13.5,
+                FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
                 Foreground = _host.Theme.Brush("MochiTextBrush"),
@@ -78,7 +78,7 @@ public sealed partial class CapturesView : UserControl
             meta.Children.Add(new TextBlock
             {
                 Text = $"{AppUtilities.CaptureSourceLabel(captured.Source)} · {AppUtilities.FormatRelativeTime(captured.CreatedAt)}{tagPart}",
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -88,7 +88,7 @@ public sealed partial class CapturesView : UserControl
             {
                 Content = "转待办",
                 Style = Application.Current.Resources["GhostButtonStyle"] as Style,
-                FontSize = 11.5,
+                FontSize = 12,
                 Padding = new Thickness(8, 2, 8, 2),
             };
             toTodoBtn.Click += (_, _) =>
@@ -103,7 +103,7 @@ public sealed partial class CapturesView : UserControl
             {
                 Content = "删除",
                 Style = Application.Current.Resources["DangerButtonStyle"] as Style,
-                FontSize = 11.5,
+                FontSize = 12,
                 Padding = new Thickness(8, 2, 8, 2),
             };
             delBtn.Click += async (_, _) =>
@@ -137,7 +137,7 @@ public sealed partial class CapturesView : UserControl
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14, 12, 14, 10),
+                Padding = new Thickness(14, 10, 14, 10),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Child = row,
             });

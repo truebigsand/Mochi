@@ -32,7 +32,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="尚未配置模型提供方，对话发送前请先添加一个模型。"
-                           FontSize="12.5"
+                           FontSize="13"
                            Foreground="{StaticResource MochiWarningBrush}"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="1"
@@ -120,7 +120,7 @@
                                 Content="关闭"
                                 Style="{StaticResource GhostButtonStyle}"
                                 Padding="6,2"
-                                FontSize="11.5"
+                                FontSize="12"
                                 Click="OnDismissErrorClicked" />
                     </Grid>
                 </Border>
@@ -148,7 +148,7 @@
                 <Border Background="{StaticResource MochiSurfaceBrush}"
                         BorderBrush="{StaticResource MochiBorderStrongBrush}"
                         BorderThickness="1"
-                        CornerRadius="12"
+                        CornerRadius="10"
                         Padding="12,10,12,8">
                     <StackPanel Spacing="6">
                         <!-- 引用与附件标签 -->
@@ -163,7 +163,7 @@
                                  TextWrapping="Wrap"
                                  BorderThickness="0"
                                  Background="Transparent"
-                                 FontSize="13.5"
+                                 FontSize="13"
                                  MinHeight="46"
                                  MaxHeight="180"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -198,7 +198,7 @@
                                         Click="OnAttachClicked"
                                         ToolTipService.ToolTip="添加附件"
                                         AutomationProperties.Name="添加附件">
-                                    <FontIcon Glyph="&#xE723;" FontSize="13.5" />
+                                    <FontIcon Glyph="&#xE723;" FontSize="13" />
                                 </Button>
                                 <Button x:Name="ReferenceButton"
                                         Style="{StaticResource IconButtonStyle}"
@@ -207,7 +207,7 @@
                                         Click="OnReferenceClicked"
                                         ToolTipService.ToolTip="引用速记 / 笔记 / 待办 / 文件 (@)"
                                         AutomationProperties.Name="引用内容">
-                                    <FontIcon Glyph="&#xE8FA;" FontSize="13.5" />
+                                    <FontIcon Glyph="&#xE8FA;" FontSize="13" />
                                 </Button>
                                 <Button x:Name="ToolGroupsButton"
                                         Style="{StaticResource GhostButtonStyle}"
@@ -217,7 +217,7 @@
                                         Click="OnToolGroupsClicked"
                                         AutomationProperties.Name="当前对话工具组">
                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE90F;" FontSize="12.5" VerticalAlignment="Center" />
+                                        <FontIcon Glyph="&#xE90F;" FontSize="12" VerticalAlignment="Center" />
                                         <TextBlock x:Name="ToolGroupsLabel" Text="工具" FontSize="12" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
@@ -238,7 +238,7 @@
                                         Style="{StaticResource DangerButtonStyle}"
                                         Height="32"
                                         Padding="12,0"
-                                        FontSize="12.5"
+                                        FontSize="13"
                                         Content="停止"
                                         Click="OnStopClicked"
                                         AutomationProperties.Name="停止生成" />
@@ -246,7 +246,7 @@
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         Height="32"
                                         Padding="14,0"
-                                        FontSize="12.5"
+                                        FontSize="13"
                                         Content="发送"
                                         Click="OnSendClicked"
                                         AutomationProperties.Name="发送消息" />

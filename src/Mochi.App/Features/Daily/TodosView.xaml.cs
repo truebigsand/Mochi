@@ -68,7 +68,7 @@ public sealed partial class TodosView : UserControl
             titleStack.Children.Add(new TextBlock
             {
                 Text = captured.Title,
-                FontSize = 13.5,
+                FontSize = 13,
                 Foreground = _host.Theme.Brush(isDone ? "MochiTextMutedBrush" : "MochiTextBrush"),
                 TextDecorations = isDone ? Windows.UI.Text.TextDecorations.Strikethrough : Windows.UI.Text.TextDecorations.None,
                 TextWrapping = TextWrapping.Wrap,
@@ -100,10 +100,10 @@ public sealed partial class TodosView : UserControl
                 var badge = new Border
                 {
                     Background = _host.Theme.Brush(bgKey),
-                    CornerRadius = new CornerRadius(5),
-                    Padding = new Thickness(7, 2, 7, 2),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(6, 2, 6, 2),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = label, FontSize = 11.5, Foreground = _host.Theme.Brush(fgKey) },
+                    Child = new TextBlock { Text = label, FontSize = 11, Foreground = _host.Theme.Brush(fgKey) },
                 };
                 Grid.SetColumn(badge, 2);
                 row.Children.Add(badge);
@@ -113,7 +113,7 @@ public sealed partial class TodosView : UserControl
             {
                 Content = "删除",
                 Style = Application.Current.Resources["DangerButtonStyle"] as Style,
-                FontSize = 11.5,
+                FontSize = 12,
                 Padding = new Thickness(8, 2, 8, 2),
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -137,8 +137,8 @@ public sealed partial class TodosView : UserControl
                 Background = _host.Theme.Brush("MochiSurfaceBrush"),
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12, 10, 12, 10),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14, 10, 14, 10),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Child = row,
             });

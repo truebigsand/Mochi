@@ -33,7 +33,7 @@ public sealed partial class NotesView : UserControl
             NotesListPanel.Children.Add(new TextBlock
             {
                 Text = "还没有笔记。",
-                FontSize = 12.5,
+                FontSize = 12,
                 Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                 Margin = new Thickness(6, 14, 0, 0),
             });
@@ -73,7 +73,7 @@ public sealed partial class NotesView : UserControl
                         new TextBlock
                         {
                             Text = string.IsNullOrWhiteSpace(preview) ? AppUtilities.FormatRelativeTime(captured.UpdatedAt) : preview,
-                            FontSize = 11.5,
+                            FontSize = 12,
                             TextTrimming = TextTrimming.CharacterEllipsis,
                             Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                         },

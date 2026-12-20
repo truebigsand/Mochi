@@ -64,7 +64,7 @@ public sealed class MessageRenderer(
             Background = theme.Brush("MochiUserBubbleBrush"),
             BorderBrush = theme.Brush("MochiBorderBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 10, 14, 10),
             MaxWidth = Math.Min(640, maxWidth * 0.82),
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -158,7 +158,7 @@ public sealed class MessageRenderer(
             root.Children.Add(new TextBlock
             {
                 Text = "已停止生成",
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = theme.Brush("MochiTextMutedBrush"),
             });
         }
@@ -180,9 +180,9 @@ public sealed class MessageRenderer(
 
         header.Children.Add(new Border
         {
-            Width = 7,
-            Height = 7,
-            CornerRadius = new CornerRadius(4),
+            Width = 6,
+            Height = 6,
+            CornerRadius = new CornerRadius(3),
             Background = theme.Brush(statusBrushKey),
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -206,7 +206,7 @@ public sealed class MessageRenderer(
         var statusText = new TextBlock
         {
             Text = isError ? "失败" : isRunning ? "执行中" : call.Status == "interrupted" ? "已中断" : "已完成",
-            FontSize = 11.5,
+            FontSize = 12,
             Foreground = theme.Brush("MochiTextMutedBrush"),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
@@ -247,7 +247,7 @@ public sealed class MessageRenderer(
         topRow.Children.Add(new TextBlock
         {
             Text = "需要授权",
-            FontSize = 12.5,
+            FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = theme.Brush("MochiWarningBrush"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -256,7 +256,7 @@ public sealed class MessageRenderer(
         {
             Text = block.ToolName ?? "tool",
             FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
-            FontSize = 12.5,
+            FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = theme.Brush("MochiTextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -327,7 +327,7 @@ public sealed class MessageRenderer(
         stack.Children.Add(new TextBlock
         {
             Text = spec.Title,
-            FontSize = 13.5,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = theme.Brush("MochiTextBrush"),
         });
@@ -428,7 +428,7 @@ public sealed class MessageRenderer(
                     stack.Children.Add(new TextBlock
                     {
                         Text = $"{a.Question}：{string.Join("、", a.Values)}",
-                        FontSize = 12.5,
+                        FontSize = 13,
                         Foreground = theme.Brush("MochiTextSecondaryBrush"),
                         TextWrapping = TextWrapping.Wrap,
                     });
@@ -465,7 +465,7 @@ public sealed class MessageRenderer(
             Child = new TextBlock
             {
                 Text = AppUtilities.RiskLabel(risk),
-                FontSize = 10.5,
+                FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = theme.Brush(fgKey),
             },
@@ -477,12 +477,12 @@ public sealed class MessageRenderer(
         Background = theme.Brush("MochiSurfaceBrush"),
         BorderBrush = theme.Brush("MochiBorderBrush"),
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(5),
+        CornerRadius = new CornerRadius(6),
         Padding = new Thickness(7, 2, 7, 2),
         Child = new TextBlock
         {
             Text = text,
-            FontSize = 11.5,
+            FontSize = 11,
             Foreground = theme.Brush("MochiTextSecondaryBrush"),
         },
     };
@@ -507,7 +507,7 @@ public sealed class MessageRenderer(
             {
                 Text = content.Length > 1800 ? content[..1800] + "\n…（已截断）" : content,
                 FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 12,
                 IsTextSelectionEnabled = true,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = theme.Brush("MochiTextSecondaryBrush"),
@@ -536,7 +536,7 @@ public sealed class MessageRenderer(
         {
             Content = text,
             Style = Application.Current.Resources["MiniActionButtonStyle"] as Style,
-            FontSize = 11.5,
+            FontSize = 11,
             Padding = new Thickness(7, 2, 7, 2),
         };
         btn.Click += (_, _) => onClick();

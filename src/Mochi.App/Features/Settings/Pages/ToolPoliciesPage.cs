@@ -88,8 +88,8 @@ public sealed class ToolPoliciesPage : UserControl
                 Spacing = 2,
                 Children =
                 {
-                    new TextBlock { Text = $"{captured.Name}  ·  {AppUtilities.CategoryLabel(captured.Category)}  ·  {AppUtilities.RiskLabel(captured.Risk)}", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
-                    new TextBlock { Text = captured.Description, FontSize = 11.5, Foreground = theme.Brush("MochiTextMutedBrush") },
+                    new TextBlock { Text = $"{captured.Name}  ·  {AppUtilities.CategoryLabel(captured.Category)}  ·  {AppUtilities.RiskLabel(captured.Risk)}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = captured.Description, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush") },
                 },
             });
 
@@ -125,8 +125,8 @@ public sealed class ToolPoliciesPage : UserControl
                 Background = theme.Brush("MochiSurfaceAltBrush"),
                 BorderBrush = theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(10, 8, 10, 8),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(14, 10, 14, 10),
                 Child = row,
             });
         }

@@ -149,18 +149,32 @@ public sealed partial class DailyShellView : UserControl
             var isSelected = _vm.ActiveSection == "chat" && conv.Id == _vm.ActiveConversationId;
             var captured = conv;
 
-            var row = new Grid { ColumnSpacing = 4 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var title = captured.Pinned ? $"★ {captured.Title}" : captured.Title;
-            row.Children.Add(new TextBlock
+            if (captured.Pinned)
             {
-                Text = title,
-                FontSize = 12.5,
+                var pinIcon = new FontIcon
+                {
+                    Glyph = "\uE718",
+                    FontSize = 11,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                row.Children.Add(pinIcon);
+            }
+
+            var titleText = new TextBlock
+            {
+                Text = captured.Title,
+                FontSize = 13,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
-            });
+            };
+            Grid.SetColumn(titleText, 1);
+            row.Children.Add(titleText);
 
             var btn = new Button
             {

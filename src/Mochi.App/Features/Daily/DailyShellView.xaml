@@ -12,7 +12,7 @@
               Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
-              Padding="10,12,10,10">
+              Padding="10,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -55,7 +55,7 @@
                             <FontIcon Glyph="&#xE8A5;" FontSize="13" />
                             <TextBlock Text="速记" FontSize="13" />
                         </StackPanel>
-                        <TextBlock x:Name="CapturesCountText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CapturesCountText" Grid.Column="1" FontSize="12" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
                 <Button x:Name="NavNotesBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="notes" AutomationProperties.Name="笔记">
@@ -68,7 +68,7 @@
                             <FontIcon Glyph="&#xE70B;" FontSize="13" />
                             <TextBlock Text="笔记" FontSize="13" />
                         </StackPanel>
-                        <TextBlock x:Name="NotesCountText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="NotesCountText" Grid.Column="1" FontSize="12" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
                 <Button x:Name="NavTodosBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="todos" AutomationProperties.Name="待办">
@@ -81,7 +81,7 @@
                             <FontIcon Glyph="&#xE73E;" FontSize="13" />
                             <TextBlock Text="待办" FontSize="13" />
                         </StackPanel>
-                        <TextBlock x:Name="TodosCountText" Grid.Column="1" FontSize="11.5" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TodosCountText" Grid.Column="1" FontSize="12" Foreground="{StaticResource MochiTextMutedBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
             </StackPanel>
@@ -120,9 +120,9 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Border x:Name="ModelStatusDot"
-                                Width="7"
-                                Height="7"
-                                CornerRadius="4"
+                                Width="6"
+                                Height="6"
+                                CornerRadius="3"
                                 Background="{StaticResource MochiSuccessBrush}"
                                 VerticalAlignment="Center" />
                         <TextBlock x:Name="ModelStatusLabel"

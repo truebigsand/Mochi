@@ -82,7 +82,7 @@ public sealed class CommandPalette
                     resultsPanel.Children.Add(new TextBlock
                     {
                         Text = item.Group,
-                        FontSize = 11.5,
+                        FontSize = 11,
                         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                         Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                         Margin = new Thickness(8, 8, 8, 2),
@@ -116,7 +116,7 @@ public sealed class CommandPalette
                     textStack.Children.Add(new TextBlock
                     {
                         Text = item.Subtitle,
-                        FontSize = 11.5,
+                        FontSize = 12,
                         Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                         TextTrimming = TextTrimming.CharacterEllipsis,
                     });

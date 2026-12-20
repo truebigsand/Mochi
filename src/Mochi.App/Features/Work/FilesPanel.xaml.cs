@@ -135,7 +135,7 @@ public sealed partial class FilesPanel : UserControl
             {
                 Content = captured,
                 FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 12,
                 Style = Application.Current.Resources["NavButtonStyle"] as Style,
                 Padding = new Thickness(8, 4, 8, 4),
             };

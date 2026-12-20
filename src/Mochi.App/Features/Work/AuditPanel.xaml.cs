@@ -60,15 +60,15 @@ public sealed partial class AuditPanel : UserControl
             {
                 Background = _host.Theme.Brush(bgKey),
                 CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(5, 1, 5, 1),
-                Child = new TextBlock { Text = AppUtilities.RiskLabel(entry.Risk), FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = _host.Theme.Brush(fgKey) },
+                Padding = new Thickness(6, 1, 6, 1),
+                Child = new TextBlock { Text = AppUtilities.RiskLabel(entry.Risk), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = _host.Theme.Brush(fgKey) },
             });
 
             var name = new TextBlock
             {
                 Text = entry.ToolName,
                 FontFamily = Application.Current.Resources["MochiMonoFontFamily"] as FontFamily ?? new FontFamily("Consolas"),
-                FontSize = 11.5,
+                FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = _host.Theme.Brush("MochiTextBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -80,7 +80,7 @@ public sealed partial class AuditPanel : UserControl
             var timeText = new TextBlock
             {
                 Text = AppUtilities.FormatRelativeTime(entry.Timestamp),
-                FontSize = 10.5,
+                FontSize = 11,
                 Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -117,8 +117,8 @@ public sealed partial class AuditPanel : UserControl
                 Background = _host.Theme.Brush("MochiSurfaceAltBrush"),
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(9, 7, 9, 7),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 8, 10, 8),
                 Child = stack,
             });
         }

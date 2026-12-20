@@ -155,7 +155,7 @@ public static class MarkdownRenderer
         {
             Content = "复制",
             Style = Application.Current.Resources["OutlineButtonStyle"] as Style,
-            FontSize = 11.5,
+            FontSize = 11,
             Padding = new Thickness(8, 2, 8, 2),
         };
         copyButton.Click += (_, _) =>
@@ -191,7 +191,7 @@ public static class MarkdownRenderer
         header.Children.Add(new TextBlock
         {
             Text = string.IsNullOrWhiteSpace(language) ? "code" : language.Trim(),
-            FontSize = 11.5,
+            FontSize = 11,
             Foreground = theme.Brush("MochiTextMutedBrush"),
             VerticalAlignment = VerticalAlignment.Center,
         });
@@ -233,7 +233,7 @@ public static class MarkdownRenderer
         var block = new RichTextBlock
         {
             FontFamily = font,
-            FontSize = 12.5,
+            FontSize = 13,
             IsTextSelectionEnabled = true,
             Foreground = theme.Brush("MochiTextBrush"),
             LineHeight = 19,

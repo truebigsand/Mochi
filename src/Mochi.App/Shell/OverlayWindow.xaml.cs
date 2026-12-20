@@ -33,6 +33,10 @@ public sealed partial class OverlayWindow : Window
     private PointInt32 _dragStartWindow;
     private bool _forceClose;
     private string? _overlayConversationId;
+    private int _collapsedX;
+    private int _collapsedY;
+    private bool _expandedFromRight;
+    private PointInt32 _expandedOrigin;
 
     public OverlayWindow(AppHost host, Action showMain)
     {
@@ -103,23 +107,36 @@ public sealed partial class OverlayWindow : Window
 
     public void SetExpanded(bool expanded)
     {
-        _expanded = expanded;
-        CollapsedBadge.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
-        ExpandedPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        if (expanded == _expanded)
+        {
+            return;
+        }
 
         var scale = GetDpiScale();
-        var size = expanded
-            ? new SizeInt32(Scale(ExpandedWidthDip, scale), Scale(ExpandedHeightDip, scale))
-            : new SizeInt32(Scale(CollapsedSizeDip, scale), Scale(CollapsedSizeDip, scale));
-        var pos = AppWindow.Position;
-        var work = GetWorkArea(pos);
-
-        var newX = Math.Clamp(pos.X, work.X, Math.Max(work.X, work.X + work.Width - size.Width));
-        var newY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
-        AppWindow.MoveAndResize(new RectInt32(newX, newY, size.Width, size.Height));
+        var collapsedPx = Scale(CollapsedSizeDip, scale);
+        var expW = Scale(ExpandedWidthDip, scale);
+        var expH = Scale(ExpandedHeightDip, scale);
 
         if (expanded)
         {
+            // 先记录收起态精确锚点；展开时依据球体所在屏幕半侧决定向左或向右展开。
+            _collapsedX = AppWindow.Position.X;
+            _collapsedY = AppWindow.Position.Y;
+            var work = GetWorkArea(new PointInt32(_collapsedX + (collapsedPx / 2), _collapsedY + (collapsedPx / 2)));
+            _expandedFromRight = (_collapsedX + (collapsedPx / 2)) > (work.X + (work.Width / 2));
+
+            var targetX = _expandedFromRight
+                ? _collapsedX + collapsedPx - expW
+                : _collapsedX;
+            var newX = Math.Clamp(targetX, work.X, Math.Max(work.X, work.X + work.Width - expW));
+            var newY = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - expH));
+            _expandedOrigin = new PointInt32(newX, newY);
+
+            _expanded = true;
+            CollapsedBadge.Visibility = Visibility.Collapsed;
+            ExpandedPanel.Visibility = Visibility.Visible;
+            AppWindow.MoveAndResize(new RectInt32(newX, newY, expW, expH));
+
             RefreshRecentCaptures();
             if (_askTab)
             {
@@ -130,6 +147,30 @@ public sealed partial class OverlayWindow : Window
             {
                 DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
             }
+        }
+        else
+        {
+            // 若用户在展开态拖动过顶栏，将平移量同步到收起态锚点，并吸附至对应侧边缘。
+            var cur = AppWindow.Position;
+            var dx = cur.X - _expandedOrigin.X;
+            var dy = cur.Y - _expandedOrigin.Y;
+            if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1)
+            {
+                var movedWork = GetWorkArea(cur);
+                _collapsedX = Math.Clamp(_collapsedX + dx, movedWork.X, Math.Max(movedWork.X, movedWork.X + movedWork.Width - collapsedPx));
+                _collapsedY = Math.Clamp(_collapsedY + dy, movedWork.Y, Math.Max(movedWork.Y, movedWork.Y + movedWork.Height - collapsedPx));
+                _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, movedWork);
+            }
+
+            var work = GetWorkArea(new PointInt32(_collapsedX, _collapsedY));
+            _collapsedX = Math.Clamp(_collapsedX, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx));
+            _collapsedY = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
+
+            _expanded = false;
+            CollapsedBadge.Visibility = Visibility.Visible;
+            ExpandedPanel.Visibility = Visibility.Collapsed;
+            AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, collapsedPx, collapsedPx));
+            SaveCollapsedPosition();
         }
 
         UpdateBackdropForState();
@@ -186,24 +227,16 @@ public sealed partial class OverlayWindow : Window
         var x = _host.Settings.Get(SettingKeys.OverlayX, defaultX);
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
         var targetWork = GetWorkArea(new PointInt32(x, y));
-        var clampedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
-        var clampedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
-        AppWindow.Move(new PointInt32(clampedX, clampedY));
+        _collapsedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
+        _collapsedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
+        AppWindow.Move(new PointInt32(_collapsedX, _collapsedY));
     }
 
     private void ApplyBadgeAppearance()
     {
-        if (_host.Theme.Palette == ThemePalette.Mochi)
-        {
-            CollapsedBadge.CornerRadius = new CornerRadius(32);
-            BadgeText.Text = "麻";
-        }
-        else
-        {
-            CollapsedBadge.CornerRadius = new CornerRadius(16);
-            BadgeText.Text = "M";
-        }
-
+        // 与桌面图标及主窗口顶栏徽标统一为 28% 圆角 Squircle 与「麻」字标。
+        CollapsedBadge.CornerRadius = new CornerRadius(18);
+        BadgeText.Text = "麻";
         UpdateWindowRegion();
     }
 
@@ -294,9 +327,8 @@ public sealed partial class OverlayWindow : Window
                 var badgePx = Scale(64, dpiScale);
                 var left = Math.Max(0, (winW - badgePx) / 2);
                 var top = Math.Max(0, (winH - badgePx) / 2);
-                rgn = _host.Theme.Palette == ThemePalette.Mochi
-                    ? CreateEllipticRgn(left, top, left + badgePx + 1, top + badgePx + 1)
-                    : CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, Scale(32, dpiScale), Scale(32, dpiScale));
+                var ellipse = Scale(36, dpiScale); // 18px 圆角 × 2，与 28% Squircle 对齐
+                rgn = CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, ellipse, ellipse);
             }
 
             if (rgn != IntPtr.Zero)
@@ -383,14 +415,14 @@ public sealed partial class OverlayWindow : Window
                 Background = _host.Theme.Brush(isUser ? "MochiUserBubbleBrush" : "MochiSurfaceAltBrush"),
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 7, 10, 7),
                 HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                 MaxWidth = 260,
                 Child = new TextBlock
                 {
                     Text = text.Trim(),
-                    FontSize = 12.5,
+                    FontSize = 13,
                     TextWrapping = TextWrapping.Wrap,
                     IsTextSelectionEnabled = true,
                     Foreground = _host.Theme.Brush("MochiTextBrush"),
@@ -413,7 +445,7 @@ public sealed partial class OverlayWindow : Window
                 Background = _host.Theme.Brush("MochiSurfaceAltBrush"),
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(8, 6, 8, 6),
                 Child = new StackPanel
                 {
@@ -432,7 +464,7 @@ public sealed partial class OverlayWindow : Window
                         new TextBlock
                         {
                             Text = $"{AppUtilities.CaptureSourceLabel(item.Source)} · {AppUtilities.FormatRelativeTime(item.CreatedAt)}",
-                            FontSize = 10.5,
+                            FontSize = 11,
                             Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                         },
                     },
@@ -488,6 +520,11 @@ public sealed partial class OverlayWindow : Window
             _movedDuringDrag = true;
         }
 
+        if (!_movedDuringDrag)
+        {
+            return;
+        }
+
         AppWindow.Move(new PointInt32(_dragStartWindow.X + dx, _dragStartWindow.Y + dy));
     }
 
@@ -499,11 +536,15 @@ public sealed partial class OverlayWindow : Window
         }
 
         var wasClick = !_movedDuringDrag;
-        EndDrag(sender as UIElement, e);
+        _dragging = false;
+        (sender as UIElement)?.ReleasePointerCapture(e.Pointer);
         if (wasClick)
         {
             SetExpanded(true);
+            return;
         }
+
+        ApplyEdgeSnapAndSave();
     }
 
     private void OnHeaderPointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag(sender as UIElement, e);
@@ -520,25 +561,56 @@ public sealed partial class OverlayWindow : Window
         var pos = AppWindow.Position;
         var size = AppWindow.Size;
         var work = GetWorkArea(pos);
-        var targetX = pos.X;
+        var targetX = SnapXIfClose(pos.X, size.Width, work);
         var targetY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
 
-        var snapThreshold = Scale(SnapThresholdDip, GetDpiScale());
-        if (_host.Settings.Get(SettingKeys.OverlaySnapEdge, true))
+        AppWindow.Move(new PointInt32(targetX, targetY));
+        if (_expanded)
         {
-            if (Math.Abs(pos.X - work.X) <= snapThreshold)
-            {
-                targetX = work.X;
-            }
-            else if (Math.Abs((pos.X + size.Width) - (work.X + work.Width)) <= snapThreshold)
-            {
-                targetX = work.X + work.Width - size.Width;
-            }
+            var dx = targetX - _expandedOrigin.X;
+            var dy = targetY - _expandedOrigin.Y;
+            var collapsedPx = Scale(CollapsedSizeDip, GetDpiScale());
+            _collapsedX = SnapXIfClose(
+                Math.Clamp(_collapsedX + dx, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx)),
+                collapsedPx,
+                work);
+            _collapsedY = Math.Clamp(_collapsedY + dy, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
+            _expandedOrigin = new PointInt32(targetX, targetY);
+        }
+        else
+        {
+            _collapsedX = targetX;
+            _collapsedY = targetY;
         }
 
-        AppWindow.Move(new PointInt32(targetX, targetY));
-        _host.Settings.Set(SettingKeys.OverlayX, targetX);
-        _host.Settings.Set(SettingKeys.OverlayY, targetY);
+        SaveCollapsedPosition();
+    }
+
+    private int SnapXIfClose(int x, int width, RectInt32 work)
+    {
+        if (!_host.Settings.Get(SettingKeys.OverlaySnapEdge, true))
+        {
+            return x;
+        }
+
+        var snapThreshold = Scale(SnapThresholdDip, GetDpiScale());
+        if (Math.Abs(x - work.X) <= snapThreshold)
+        {
+            return work.X;
+        }
+
+        if (Math.Abs((x + width) - (work.X + work.Width)) <= snapThreshold)
+        {
+            return work.X + work.Width - width;
+        }
+
+        return x;
+    }
+
+    private void SaveCollapsedPosition()
+    {
+        _host.Settings.Set(SettingKeys.OverlayX, _collapsedX);
+        _host.Settings.Set(SettingKeys.OverlayY, _collapsedY);
     }
 
     private void OnBadgeRightTapped(object sender, RightTappedRoutedEventArgs e)
@@ -797,9 +869,6 @@ public sealed partial class OverlayWindow : Window
 
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateEllipticRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect);
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr hObject);

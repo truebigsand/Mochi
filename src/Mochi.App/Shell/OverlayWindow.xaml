@@ -8,11 +8,11 @@
           Drop="OnDrop"
           Background="Transparent">
 
-        <!-- 收起态 64×64 徽标 -->
+        <!-- 收起态 64×64 Squircle 徽标（与桌面图标及顶栏徽标统一比例与字形） -->
         <Border x:Name="CollapsedBadge"
                 Width="64"
                 Height="64"
-                CornerRadius="16"
+                CornerRadius="18"
                 Background="{StaticResource MochiBrandMarkBrush}"
                 BorderThickness="0"
                 HorizontalAlignment="Center"
@@ -24,9 +24,10 @@
                 ToolTipService.ToolTip="左键展开 · 拖动移动 · 拖入保存速记"
                 AutomationProperties.Name="Mochi 悬浮图标">
             <TextBlock x:Name="BadgeText"
-                       Text="M"
-                       FontSize="22"
-                       FontWeight="Bold"
+                       Text="麻"
+                       FontSize="28"
+                       FontWeight="SemiBold"
+                       Margin="0,-2,0,0"
                        Foreground="{StaticResource MochiBrandMarkTextBrush}"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
@@ -106,7 +107,7 @@
                                 Click="OnOpenMainClicked"
                                 ToolTipService.ToolTip="打开主窗口"
                                 AutomationProperties.Name="打开主窗口">
-                            <FontIcon Glyph="&#xE80F;" FontSize="12.5" />
+                            <FontIcon Glyph="&#xE80F;" FontSize="13" />
                         </Button>
                         <Button Style="{StaticResource IconButtonStyle}"
                                 Width="28"
@@ -114,7 +115,7 @@
                                 Click="OnCollapseClicked"
                                 ToolTipService.ToolTip="收起 (Esc)"
                                 AutomationProperties.Name="收起悬浮窗">
-                            <FontIcon Glyph="&#xE738;" FontSize="12.5" />
+                            <FontIcon Glyph="&#xE738;" FontSize="13" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -155,7 +156,7 @@
                                      Padding="8,5"
                                      VerticalAlignment="Center"
                                      VerticalContentAlignment="Center"
-                                     FontSize="12.5"
+                                     FontSize="13"
                                      KeyDown="OnAskInputKeyDown">
                                 <TextBox.Resources>
                                     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
@@ -170,7 +171,8 @@
                             <Button x:Name="AskSendButton"
                                     Grid.Column="1"
                                     Style="{StaticResource PrimaryButtonStyle}"
-                                    Padding="10,5"
+                                    Height="32"
+                                    Padding="12,0"
                                     FontSize="12"
                                     Content="发送"
                                     Click="OnAskSendClicked" />
@@ -197,7 +199,7 @@
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              Height="96"
-                             FontSize="12.5"
+                             FontSize="13"
                              BorderBrush="{StaticResource MochiBorderBrush}"
                              CornerRadius="8" />
 
@@ -208,12 +210,13 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="CaptureHintText"
                                    Text=""
-                                   FontSize="11.5"
+                                   FontSize="12"
                                    Foreground="{StaticResource MochiSuccessBrush}"
                                    VerticalAlignment="Center" />
                         <Button Grid.Column="1"
                                 Style="{StaticResource PrimaryButtonStyle}"
-                                Padding="12,5"
+                                Height="32"
+                                Padding="12,0"
                                 FontSize="12"
                                 Content="保存速记"
                                 Click="OnSaveCaptureClicked" />

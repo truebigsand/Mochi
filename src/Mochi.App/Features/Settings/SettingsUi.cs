@@ -14,7 +14,6 @@ internal static class SettingsUi
             Spacing = 14,
             MaxWidth = 820,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(32, 24, 32, 32),
         };
 
         stack.Children.Add(new StackPanel
@@ -23,8 +22,8 @@ internal static class SettingsUi
             Margin = new Thickness(0, 0, 0, 4),
             Children =
             {
-                new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
-                new TextBlock { Text = subtitle, FontSize = 12.5, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                new TextBlock { Text = subtitle, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
             },
         });
 
@@ -35,10 +34,9 @@ internal static class SettingsUi
 
         var wrapper = new Grid
         {
-            Padding = new Thickness(32, 24, 32, 32),
+            Padding = new Thickness(28, 24, 28, 24),
             Children = { stack },
         };
-        stack.Margin = new Thickness(0);
 
         return new ScrollViewer
         {
@@ -66,7 +64,7 @@ internal static class SettingsUi
         panel.Children.Add(new TextBlock
         {
             Text = label,
-            FontSize = 12.5,
+            FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             Foreground = theme.Brush("MochiTextSecondaryBrush"),
         });
@@ -76,7 +74,7 @@ internal static class SettingsUi
             panel.Children.Add(new TextBlock
             {
                 Text = hint,
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = theme.Brush("MochiTextMutedBrush"),
                 TextWrapping = TextWrapping.Wrap,
             });

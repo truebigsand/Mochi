@@ -133,7 +133,7 @@ public sealed class OverlayStartupPage : UserControl
             startupPanel.Children.Add(new TextBlock
             {
                 Text = "当前为 MSIX 安装版本，请在系统「设置 → 应用 → 启动」中管理开机启动。",
-                FontSize = 12.5,
+                FontSize = 13,
                 Foreground = theme.Brush("MochiTextMutedBrush"),
                 TextWrapping = TextWrapping.Wrap,
             });
@@ -166,7 +166,7 @@ public sealed class OverlayStartupPage : UserControl
                 startupPanel.Children.Add(new TextBlock
                 {
                     Text = $"检测到其他路径的启动项：{stale}，勾选后可覆盖为当前路径。",
-                    FontSize = 11.5,
+                    FontSize = 12,
                     Foreground = theme.Brush("MochiWarningBrush"),
                     TextWrapping = TextWrapping.Wrap,
                 });
@@ -197,7 +197,7 @@ public sealed class OverlayStartupPage : UserControl
                 Spacing = 10,
                 Children =
                 {
-                    new TextBlock { Text = "全局唤起快捷键", FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = "全局唤起快捷键", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { modsCombo, keyCombo, applyHotkeyBtn } },
                     hotkeyStatus,
                 },

@@ -89,7 +89,7 @@ public sealed class WorkspaceRulesPage : UserControl
                 Spacing = 8,
                 Children =
                 {
-                    new TextBlock { Text = "白名单目录", FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = "白名单目录", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     _whitelistPanel,
                     addWhitelistBtn,
                 },
@@ -99,7 +99,7 @@ public sealed class WorkspaceRulesPage : UserControl
                 Spacing = 8,
                 Children =
                 {
-                    new TextBlock { Text = "额外技能目录 (Agent Skills)", FontSize = 13.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = "额外技能目录 (Agent Skills)", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     _skillsPanel,
                     addSkillBtn,
                 },

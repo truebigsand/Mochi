@@ -63,7 +63,7 @@ public sealed class AppearancePage : UserControl
                 Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = "主题配色", FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
+                    new TextBlock { Text = "主题配色", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
                     paletteRow,
                 },
             }),
@@ -108,8 +108,8 @@ public sealed class AppearancePage : UserControl
                 Children =
                 {
                     swatches,
-                    new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 13.5, FontWeight = FontWeights.SemiBold },
-                    new TextBlock { Text = desc, FontSize = 11.5, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 14, FontWeight = FontWeights.SemiBold },
+                    new TextBlock { Text = desc, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
                 },
             },
         };

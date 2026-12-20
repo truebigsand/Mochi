@@ -85,7 +85,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="10,5" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -155,7 +155,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -219,7 +219,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextMutedBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="7,2" />
         <Setter Property="FontSize" Value="11.5" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -273,7 +273,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiDangerBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiDangerBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="10,5" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -341,7 +341,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
@@ -402,7 +402,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
@@ -579,7 +579,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -641,7 +641,7 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
