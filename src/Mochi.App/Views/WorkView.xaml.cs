@@ -27,6 +27,8 @@ public sealed partial class WorkView : UserControl
     private readonly Action<string?> _onDaily;
     private readonly Action _onSettings;
     private static readonly Dictionary<string, string> ComposerDrafts = new();
+    private static readonly Dictionary<string, List<MessageReference>> ReferenceDrafts = new();
+    private static readonly Dictionary<string, List<AttachmentInput>> AttachmentDrafts = new();
     private readonly string? _initialSessionId;
     private readonly Dictionary<string, MessageView> _messageViews = new();
     private readonly HashSet<string> _resolving = new();
@@ -321,8 +323,7 @@ public sealed partial class WorkView : UserControl
         _stickToBottom = true;
         _lastVerticalOffset = 0;
         ScrollToBottomButton.Visibility = Visibility.Collapsed;
-        _pendingReferences.Clear();
-        _pendingAttachments.Clear();
+        RestorePendingDrafts(id);
         RebuildComposerChips();
         RestoreComposerDraft(id);
         var messages = _services.Sessions.GetMessages(id);
@@ -1344,6 +1345,47 @@ public sealed partial class WorkView : UserControl
         }
     }
 
+    private void SyncPendingDrafts()
+    {
+        if (_currentSessionId is null)
+        {
+            return;
+        }
+
+        if (_pendingReferences.Count == 0)
+        {
+            ReferenceDrafts.Remove(_currentSessionId);
+        }
+        else
+        {
+            ReferenceDrafts[_currentSessionId] = _pendingReferences.ToList();
+        }
+
+        if (_pendingAttachments.Count == 0)
+        {
+            AttachmentDrafts.Remove(_currentSessionId);
+        }
+        else
+        {
+            AttachmentDrafts[_currentSessionId] = _pendingAttachments.ToList();
+        }
+    }
+
+    private void RestorePendingDrafts(string id)
+    {
+        _pendingReferences.Clear();
+        _pendingAttachments.Clear();
+        if (ReferenceDrafts.TryGetValue(id, out var references))
+        {
+            _pendingReferences.AddRange(references);
+        }
+
+        if (AttachmentDrafts.TryGetValue(id, out var attachments))
+        {
+            _pendingAttachments.AddRange(attachments);
+        }
+    }
+
     private void SaveComposerDraft()
     {
         if (_currentSessionId is null)
@@ -1513,6 +1555,7 @@ public sealed partial class WorkView : UserControl
 
     private void RebuildComposerChips()
     {
+        SyncPendingDrafts();
         ComposerChips.Children.Clear();
         var dark = ActualTheme == ElementTheme.Dark;
         foreach (var reference in _pendingReferences)

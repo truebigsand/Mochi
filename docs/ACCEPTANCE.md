@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,495,711 字节，`SHA256 afb16dc81f3df1b5b615f4db92082f81f6d919696d0e0a91c56958cd9faca637`
-- `Mochi.msix`：108,017,285 字节，`SHA256 8c4efc7b871e96712696d639f1ba86b16717e63187d9baffbd459bbf31b889e7`
+- `Mochi-win-x64.zip`：122,496,216 字节，`SHA256 25a3e1a94d6ab8d0960ceaa79951234e75d8b24274fdf0420700831a736aa9ec`
+- `Mochi.msix`：108,017,608 字节，`SHA256 62fef2520d272136baf85167e1f5c4476ca0c32c04588d3decb4ffb14dfadcd9`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -258,4 +258,5 @@
 - **设置列表完整提示**：`ModelsSettingsView`、`McpSettingsView`、`TemplatesSettingsView`、`SlashSettingsView` 与 `GeneralSettingsView` 的列表项 `ToolTip` 设为完整显示标签（模型配置含默认星标、MCP 含传输方式与停用状态、斜杠命令含「内置」、目录为完整路径）。Debug 构建通过；设置冒烟 9 个分区全部加载且列表项可访问名称保持完整；悬停 ToolTip 显示未在锁屏下实测。
 - **设置分区切换保留未保存草稿**：`SettingsView` 以 `_sectionViews` 按 key 缓存分区控件；Models/MCP/Templates/Slash/General 的 `Loaded` 初始化增加 `_initialized` 守卫，避免重新挂载时 `RefreshList` / `BeginNew` / `LoadAll` 覆盖表单。UIA 实测：模型配置「配置名称」填「未保存模型草稿90」→ MCP 服务 → 返回仍为「未保存模型草稿90」；子代理模板「模板描述」填「未保存模板描述90」→ 斜杠命令 → 返回仍为「未保存模板描述90」；文件、技能与遥测「默认工作目录」填 `Z:\草稿目录90` → 工具权限 → 返回仍为 `Z:\草稿目录90`。
 - **未发送输入草稿按会话保留**：`DailyView`/`WorkView` 使用静态 `ComposerDrafts` 按会话 ID 保存 `InputBox` 文本，`InputBox_TextChanged` 写入（空白移除），`LoadChat` 时恢复并抑制斜杠/引用菜单；发送清空输入框即清除草稿。UIA 实测（`data-draft-test`）：日常「整理今天的记录」输入「日常草稿96」→ 切首页 → 点「日常模式」返回仍为「日常草稿96」；切到「桌宠对话」输入为空，输入「桌宠草稿96」后切回「整理今天的记录」恢复「日常草稿96」，再切「桌宠对话」恢复「桌宠草稿96」；清空该草稿后切换会话再回来为空；工作页输入「工作草稿96」→ 首页 → 工作模式返回仍为「工作草稿96」。进程内草稿不跨重启保存。
+- **待发送引用按会话保留**：`DailyView`/`WorkView` 新增静态 `ReferenceDrafts`/`AttachmentDrafts`，`RebuildComposerChips` 前调用 `SyncPendingDrafts` 同步当前会话列表，`LoadChat` 用 `RestorePendingDrafts` 恢复；移除标签或发送清空后同步移除。UIA 实测（`data-refdraft-test`）：日常「整理今天的记录」输入 `@` 并选「笔记｜Mochi 使用心得」，标签移除按钮「移除引用：Mochi 使用心得」出现且输入框清空；切首页再回日常标签仍在；切到「桌宠对话」无该标签，添加「笔记｜周会纪要 · 12 月 19 日」后切回「整理今天的记录」仅保留 Mochi 引用，再切「桌宠对话」仅保留周会引用；点「移除引用：周会纪要 · 12 月 19 日」后切换会话再回标签未恢复。附件列表共用同一同步/恢复路径，未单独 UI 实测。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
