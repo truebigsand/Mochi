@@ -52,6 +52,7 @@ public sealed partial class McpSettingsView : UserControl
 
         ServersList.SelectedItem = selected;
         _suppressSelection = false;
+        EmptyText.Visibility = ServersList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BeginNew()

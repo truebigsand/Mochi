@@ -51,6 +51,7 @@ public sealed partial class TemplatesSettingsView : UserControl
 
         TemplatesList.SelectedItem = selected;
         _suppressSelection = false;
+        EmptyText.Visibility = TemplatesList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BeginNew()

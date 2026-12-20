@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,174 字节，`SHA256 793bfbf85310ba52e01257558e5d15bff67b4a16a602e80ef60addd355e539f1`
-- `Mochi.msix`：108,014,885 字节，`SHA256 828313ff2b53f72b7f72c8224553527d689cb3ab4d24b103f300226a98af449f`
+- `Mochi-win-x64.zip`：122,493,623 字节，`SHA256 9d2f030235e2e3540af26067d499347b7bdd5fd294419859eda2e19b7d43899c`
+- `Mochi.msix`：108,015,341 字节，`SHA256 55b7873e9caa98feb558b4eb63e9f4885697a75e8cbe420fb5713553178cbcbd`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -237,4 +237,5 @@
 - **待办到期日内联校验**：到期日非空且不符合 `yyyy-MM-dd` 时，输入下方显示错误提示「到期日格式应为 yyyy-MM-dd，例如 2026-01-31。」（`MochiPalette.Error`）并禁用对话框「保存」；标题为空或日期非法均不可保存，改正后恢复。UIA 实测：新建「日期校验待办」并填 `2026/13/40` 后「保存」`IsEnabled=False`、错误文本可见（`IsOffscreen=False`）、标题值仍为「日期校验待办」；改为 `2026-01-02` 后「保存」`IsEnabled=True`、错误文本消失，保存后卡片数 3→4、元信息含「截止 2026-01-02（已逾期）」、状态栏「已新建。」。
 - **交互卡片必答提示**：`MessageView.BuildCard` 中缺少必答项点击「提交」时显示「请回答所有必答问题。」；选项事件调用 `clearRequiredError`，补齐全部必答项后自动隐藏提示，提交时仍保留校验。用 `mock_openai.py` 在 `127.0.0.1:8765` 提供「显示卡片」回复，UIA 实测：卡片出现后存在「提交」按钮与 4 个单选项；空选提交后错误文本可见（`IsOffscreen=False`）；仅选「浅色 — 明亮」时错误仍可见；再选「确认」后错误文本不再存在；点击「提交」后卡片显示「已回答」且不再有提交按钮。
 - **记录范围与待办筛选状态保持**：`RecordsView.Range_Click` 写入 `settings.recordsRange`（`all`/`today`/`week`），`TodosView.Filter_Click` 写入 `settings.todosFilter`（`all`/`open`/`done`/`overdue`），两者在 `OnLoaded` 读取并恢复按钮选中态（未知值回退 `all`）。UIA 实测：初始待办全部 On；切到「已完成」后 `todosFilter="done"`；切到笔记再回待办仍为「已完成」On；切到记录设「今天」后 `recordsRange="today"`；在待办与记录间切换各自保持；重启应用（`dailyTab=records`）后记录仍为「今天」On、空状态「今天还没有记录。」，切到待办仍为「已完成」On。
+- **设置列表空状态**：模型配置、子代理模板与 MCP 服务三个设置列表无条目时分别显示「还没有模型配置。点「新建」添加。」「还没有子代理模板。点「新建」添加。」「还没有 MCP 服务。点「新建」或「导入 JSON」添加。」，`RefreshList` 按条目数切换 `EmptyText` 可见性。UIA 实测：演示数据无 MCP 服务，打开 MCP 分区后空状态可见（`IsOffscreen=False`），切到模型配置分区（有 1 个配置）该空状态不出现；清空 `provider_profiles` 的数据打开模型配置分区后显示「还没有模型配置。点「新建」添加。」且表单标题为「新建模型配置」；模板空状态未单独用空数据实测。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

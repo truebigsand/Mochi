@@ -63,6 +63,7 @@ public sealed partial class ModelsSettingsView : UserControl
 
         ProviderList.SelectedItem = selected;
         _suppressSelection = false;
+        EmptyText.Visibility = ProviderList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BeginNew()
