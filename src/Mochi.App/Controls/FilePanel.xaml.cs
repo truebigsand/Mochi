@@ -26,7 +26,7 @@ public sealed partial class FilePanel : UserControl
     public void SetWorkspace(string? root)
     {
         _root = string.IsNullOrWhiteSpace(root) ? null : root;
-        SetRootText(_root ?? "未选择工作区", _root ?? "未选择工作区");
+        SetRootText(_root is null ? "未选择工作区" : DisplayRoot(_root), _root ?? "未选择工作区");
         if (FilterBox.Text.Length > 0)
         {
             FilterBox.Text = "";
@@ -45,6 +45,7 @@ public sealed partial class FilePanel : UserControl
     private void Reload()
     {
         Tree.RootNodes.Clear();
+        EmptyState.Visibility = Visibility.Collapsed;
         FilterNote.Text = "";
         FilterNote.Visibility = Visibility.Collapsed;
         ClearPreview();
@@ -53,7 +54,12 @@ public sealed partial class FilePanel : UserControl
         {
             if (_root is not null)
             {
-                SetRootText(_root + "（目录不存在）", _root + "（目录不存在）");
+                SetRootText(DisplayRoot(_root) + "（目录不存在）", _root + "（目录不存在）");
+                ShowEmptyState("工作区目录不存在");
+            }
+            else
+            {
+                ShowEmptyState("选择一个工作区后查看文件");
             }
 
             return;
@@ -76,6 +82,23 @@ public sealed partial class FilePanel : UserControl
         }
 
         rootNode.IsExpanded = true;
+        if (query.Length == 0 && rootNode.Children.Count == 0)
+        {
+            ShowEmptyState("这个工作区还没有文件。");
+        }
+    }
+
+    private static string DisplayRoot(string root)
+    {
+        var trimmed = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var name = Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(name) ? root : name;
+    }
+
+    private void ShowEmptyState(string message)
+    {
+        EmptyText.Text = message;
+        EmptyState.Visibility = Visibility.Visible;
     }
 
     private void LoadFiltered(TreeViewNode node, string root, string query)

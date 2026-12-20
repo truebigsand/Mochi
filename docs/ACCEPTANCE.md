@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,497,955 字节，`SHA256 2637acfa387da25d58df56c5cbfce2dccad96c95264ff385033a88bf6d633519`
-- `Mochi.msix`：108,018,699 字节，`SHA256 5ae64e32c3f2fcf31b14a754297c511f98a291727b3135a119668defae90836e`
+- `Mochi-win-x64.zip`：122,499,382 字节，`SHA256 8be00d8bc4e80cf74944aa3eb051dca1c7e426f19e120765410a27f97101d62f`
+- `Mochi.msix`：108,018,817 字节，`SHA256 efe22762868bd4c66b7911eb9851afdc21e39ec8ab54acde33de9a9318660102`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -269,4 +269,5 @@
 - **数据统计刷新与模板/MCP 计数**：`DataSettingsView.LoadStats` 文本加入「模板 N · MCP 服务 N」，并在 `Loaded` 时重新刷新统计。UIA 实测（`data-datastats-test`）：打开设置「数据」分区显示「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 3 · MCP 服务 0」；切到「子代理模板」删除当前模板（数据库剩 2）后切回「数据」，文本变为「会话 3 · 消息 10 · 笔记 3 · 待办 3 · 碎片 4 · 模板 2 · MCP 服务 0」，数据库 `agent_templates` 2 行。
 - **设置内容区边距**：`SettingsView.xaml` 右侧内容卡片 `Border` 的 `Padding` 从 `4` 调整为 `24,20,24,20`，模型、搜索、MCP、模板、斜杠、通用、工具权限、桌宠启动与数据 9 个分区共用同一外壳。解锁桌面后重新截图核对（1266×813）：模型配置页标题与表单距内容卡片左/上边缘 24/20px，`docs/images/settings.png` 已更新；设置冒烟 9 个分区全部加载。
 - **设置页布局统一**：9 个设置分区统一为 18px 标题 + 12px 说明页头、页头下的 `InfoBar`、`MaxWidth=720` 内容区；模型/MCP/模板/斜杠命令为 300px 列表栏（12px 灰色列表标题）+ 20px 间距 + 16px 表单标题，单列页与右侧表单宽度统一为 720；通用/桌宠/数据页补说明文字，表单字段间距统一为 8。用 `PrintWindow` 截取 9 个分区（1266×813）逐页核对，页头、边距、字段宽度与按钮位置一致；设置冒烟 9/9 分区加载，Debug 构建 0 警告 0 错误；`docs/images/settings.png` 更新为统一后的模型配置页。
+- **工作视图文件/浏览器面板视觉整理**：侧栏「文件 / 浏览器」改为等宽分段标签，内容卡片 `CornerRadius=16`、`Padding=12`；`FilePanel` 头部改为文件夹图标 + 根目录名（完整路径保留 ToolTip/HelpText），刷新/资源管理器改为图标按钮并保留 Automation Name「刷新」「资源管理器」，筛选框占位改为「筛选文件名」，无工作区/目录不存在/空目录显示空状态；`BrowserPanel` 后退/前进/刷新改为图标按钮（保留名称），地址栏圆角，「前往」使用柔和强调按钮，新增「输入网址开始浏览」空状态并在导航后隐藏。UIA 实测：`data-panelnoworkspace-test` 的 `RootText` 为「未选择工作区」且 EmptyText「选择一个工作区后查看文件」存在；`data-panelstyle-test` 的 `RootText` 为「ws-demo」、HelpText 为完整 `C:\Users\tzf\Desktop\SAST-WoC\_scratch\ws-demo`，文件树正常加载，刷新/资源管理器/后退/前进/刷新按钮名称存在；浏览器空地址点「前往」提示「请输入网址。」，地址栏填入 `http://127.0.0.1:8765/` 点「前往」后地址栏回显并加载本地测试页 `LOCAL-BROWSER-OK`；`PrintWindow` 截图核对浏览器初始空状态与导航后的页面内容。`docs/images/work.png` 已更新为改版后的工作模式截图。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

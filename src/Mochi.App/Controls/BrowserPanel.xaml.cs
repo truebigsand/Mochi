@@ -34,7 +34,14 @@ public sealed partial class BrowserPanel : UserControl
                 UpdateNavigation();
             };
             Web.CoreWebView2.SourceChanged += (_, _) => UpdateAddress();
-            Web.CoreWebView2.NavigationStarting += (_, _) => StatusBar.IsOpen = false;
+            Web.CoreWebView2.NavigationStarting += (_, args) =>
+            {
+                StatusBar.IsOpen = false;
+                if (args.Uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || args.Uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    BrowserEmpty.Visibility = Visibility.Collapsed;
+                }
+            };
         }
         catch (Exception exception)
         {
@@ -97,6 +104,7 @@ public sealed partial class BrowserPanel : UserControl
         {
             Web.Source = uri;
             AddressBox.Text = uri.AbsoluteUri;
+            BrowserEmpty.Visibility = Visibility.Collapsed;
         }
         catch (Exception exception)
         {
