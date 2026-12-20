@@ -164,15 +164,7 @@ public sealed partial class RecordsView : UserControl
         };
     }
 
-    private async void Add_Click(object sender, RoutedEventArgs e)
-    {
-        if (SearchBox.Text.Length > 0)
-        {
-            SearchBox.Text = "";
-        }
-
-        await EditAsync(null);
-    }
+    private async void Add_Click(object sender, RoutedEventArgs e) => await EditAsync(null);
 
     private async Task EditAsync(FragmentRecord? fragment)
     {
@@ -222,6 +214,11 @@ public sealed partial class RecordsView : UserControl
         else
         {
             _services.Data.UpdateFragment(fragment with { Text = text, Tags = tags.Length == 0 ? null : tags });
+        }
+
+        if (fragment is null && SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
         }
 
         ShowStatus(fragment is null ? "已记下。" : "已保存。");
