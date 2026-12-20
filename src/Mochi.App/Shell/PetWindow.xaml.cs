@@ -377,20 +377,47 @@ public sealed partial class PetWindow : Window
         if (messages.Count == 0)
         {
             var dark = Root.ActualTheme == ElementTheme.Dark;
+            var body = new StackPanel { Spacing = 8 };
+            body.Children.Add(new TextBlock
+            {
+                Text = "想记点什么，或者直接问我。",
+                FontSize = 13,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = "也可以直接把文本或文件拖到桌宠窗口记为碎片。",
+                FontSize = 11.5,
+                Foreground = MochiPalette.SecondaryText(dark),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            var chipStyle = Application.Current.Resources.TryGetValue("GhostChipButtonStyle", out var res) && res is Style s ? s : null;
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            Button QuickChip(string label, string template)
+            {
+                var btn = new Button { Content = label, Style = chipStyle, FontSize = 11.5, Padding = new Thickness(9, 4, 9, 4), MinHeight = 26 };
+                btn.Click += (_, _) =>
+                {
+                    InputBox.Text = template;
+                    InputBox.SelectionStart = template.Length;
+                    InputBox.Focus(FocusState.Programmatic);
+                };
+                return btn;
+            }
+
+            chips.Children.Add(QuickChip("记一条", "帮我记一条："));
+            chips.Children.Add(QuickChip("总结今天", "帮我总结今天的记录和待办"));
+            body.Children.Add(chips);
             _welcome = new Border
             {
                 Background = MochiPalette.Card(dark),
                 BorderBrush = MochiPalette.CardStroke(dark),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(12, 10, 12, 10),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Child = new TextBlock
-                {
-                    Text = "想记点什么，或者直接问我。",
-                    FontSize = 13,
-                    TextWrapping = TextWrapping.Wrap,
-                },
+                Padding = new Thickness(14, 12, 14, 12),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Child = body,
             };
             MessagesPanel.Children.Add(_welcome);
         }
@@ -538,13 +565,14 @@ public sealed partial class PetWindow : Window
 
     private void SetVisualState(PetVisualState state)
     {
-        StatusText.Text = state switch
+        var dark = Root.ActualTheme == ElementTheme.Dark;
+        (StatusText.Text, StatusDot.Fill) = state switch
         {
-            PetVisualState.Thinking => "思考中…",
-            PetVisualState.WaitingApproval => "等你处理",
-            PetVisualState.Done => "完成",
-            PetVisualState.Error => "出错了",
-            _ => "待机中",
+            PetVisualState.Thinking => ("思考中…", MochiPalette.Accent(dark)),
+            PetVisualState.WaitingApproval => ("等你处理", MochiPalette.Warning(dark)),
+            PetVisualState.Done => ("完成", MochiPalette.Success(dark)),
+            PetVisualState.Error => ("出错了", MochiPalette.Error(dark)),
+            _ => ("待机中", MochiPalette.SecondaryText(dark)),
         };
     }
 

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Mochi.App.Features.Daily;
 using Mochi.App.Features.Home;
 using Mochi.App.Features.Settings;
@@ -334,8 +335,26 @@ public sealed partial class MainWindow : Window
         SettingsNav.IsChecked = page == "settings";
         DailyModeButton.IsChecked = _mode == "daily";
         WorkModeButton.IsChecked = _mode == "work";
-        ModeThumbTransform.X = _mode == "work" ? 90 : 0;
+        var targetX = _mode == "work" ? 86d : 0d;
         ModeThumbLabel.Text = _mode == "work" ? "工作" : "日常";
+        if (Math.Abs(ModeThumbTransform.X - targetX) > 0.5)
+        {
+            var animation = new DoubleAnimation
+            {
+                To = targetX,
+                Duration = TimeSpan.FromMilliseconds(180),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            };
+            var storyboard = new Storyboard();
+            Storyboard.SetTarget(animation, ModeThumbTransform);
+            Storyboard.SetTargetProperty(animation, "X");
+            storyboard.Children.Add(animation);
+            storyboard.Begin();
+        }
+        else
+        {
+            ModeThumbTransform.X = targetX;
+        }
     }
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
@@ -576,7 +595,7 @@ public sealed partial class MainWindow : Window
     public void ShowHome()
     {
         _services.Settings.Set(SettingKeys.LastPage, "home");
-        _homeView ??= new HomeView(_services, ShowDaily, ShowWork, ShowSettings);
+        _homeView ??= new HomeView(_services, ShowDaily, ShowWork, ShowSettings, OpenDailySection);
         _homeView.Refresh();
         _returnAction = ShowHome;
         SwitchHost(_homeView);
@@ -623,6 +642,12 @@ public sealed partial class MainWindow : Window
         _returnAction = () => ShowWork();
         SwitchHost(_workView);
         UpdateNav("work");
+    }
+
+    private void OpenDailySection(string section)
+    {
+        ShowDaily();
+        _dailyView?.OpenSection(section);
     }
 
     public void ShowSettings()

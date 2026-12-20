@@ -13,7 +13,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Button x:Name="InitialFocusSink" Grid.Row="0" Grid.RowSpan="2" Width="0" Height="0" MinWidth="0" MinHeight="0" Padding="0" Opacity="0" IsHitTestVisible="False" IsTabStop="True" HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
-        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="20,0,0,0" PointerPressed="AppBar_PointerPressed" PointerMoved="AppBar_PointerMoved" PointerReleased="AppBar_PointerReleased" PointerCaptureLost="AppBar_PointerCaptureLost" DoubleTapped="AppBar_DoubleTapped">
+        <Grid x:Name="AppBar" Grid.Row="0" Background="{ThemeResource AppBarBackgroundBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="0,0,0,1" Padding="18,0,0,0" PointerPressed="AppBar_PointerPressed" PointerMoved="AppBar_PointerMoved" PointerReleased="AppBar_PointerReleased" PointerCaptureLost="AppBar_PointerCaptureLost" DoubleTapped="AppBar_DoubleTapped">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -22,22 +22,22 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Grid x:Name="TitleBarBrand" Grid.Column="0" ColumnSpacing="10" Background="Transparent" Margin="0,0,12,0" VerticalAlignment="Stretch" AutomationProperties.Name="Mochi">
+            <Grid x:Name="TitleBarBrand" Grid.Column="0" ColumnSpacing="10" Background="Transparent" Margin="0,0,14,0" VerticalAlignment="Stretch" AutomationProperties.Name="Mochi">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="32" Height="32" CornerRadius="11" Background="{ThemeResource BrandMarkBrush}" VerticalAlignment="Center">
-                    <TextBlock Text="麻" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource BrandMarkTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border Width="28" Height="28" CornerRadius="9" Background="{ThemeResource BrandMarkBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="麻" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource BrandMarkTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock Grid.Column="1" Text="Mochi" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Mochi" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
             </Grid>
             <ToggleButton Grid.Column="1" x:Name="HomeNav" Style="{StaticResource IconToggleStyle}" Click="HomeNav_Click" VerticalAlignment="Center" AutomationProperties.Name="首页" ToolTipService.ToolTip="首页">
-                <FontIcon Glyph="&#xE80F;" FontSize="16" />
+                <FontIcon Glyph="&#xE80F;" FontSize="15" />
             </ToggleButton>
-            <Grid Grid.Column="2" Width="184" Height="38" Margin="8,0,0,0" VerticalAlignment="Center">
-                <Border CornerRadius="12" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" />
-                <Grid Margin="2,0">
+            <Grid Grid.Column="2" Width="178" Height="34" Margin="8,0,0,0" VerticalAlignment="Center">
+                <Border CornerRadius="10" Background="{ThemeResource SegmentTrackBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" />
+                <Grid Margin="3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -45,21 +45,32 @@
                     <ToggleButton Grid.Column="0" x:Name="DailyModeButton" Style="{StaticResource ModeSwitchToggleStyle}" Content="日常" Click="DailyNav_Click" AutomationProperties.Name="日常模式" ToolTipService.ToolTip="日常模式" />
                     <ToggleButton Grid.Column="1" x:Name="WorkModeButton" Style="{StaticResource ModeSwitchToggleStyle}" Content="工作" Click="WorkNav_Click" AutomationProperties.Name="工作模式" ToolTipService.ToolTip="工作模式" />
                 </Grid>
-                <Border x:Name="ModeThumb" Width="90" Height="32" CornerRadius="9" Background="{ThemeResource BrandAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False">
+                <Border x:Name="ModeThumb" Width="86" Height="28" CornerRadius="7" Background="{ThemeResource BrandAccentBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="ModeThumbTransform" X="0" />
                     </Border.RenderTransform>
-                    <TextBlock x:Name="ModeThumbLabel" Text="日常" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource BrandOnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ModeThumbLabel" Text="日常" FontSize="12.5" FontWeight="SemiBold" Foreground="{ThemeResource BrandOnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Grid>
-            <Button Grid.Column="4" x:Name="GlobalSearchButton" Style="{StaticResource MochiIconButtonStyle}" Width="38" Height="38" Margin="0,0,4,0" Click="GlobalSearch_Click" VerticalAlignment="Center" AutomationProperties.Name="统一搜索" ToolTipService.ToolTip="统一搜索（Ctrl+K）">
+            <Button Grid.Column="4" x:Name="GlobalSearchButton" Style="{StaticResource SearchPillButtonStyle}" Width="216" Margin="0,0,6,0" Click="GlobalSearch_Click" VerticalAlignment="Center" AutomationProperties.Name="统一搜索" ToolTipService.ToolTip="统一搜索（Ctrl+K）">
                 <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="K" Modifiers="Control" />
                 </Button.KeyboardAccelerators>
-                <FontIcon Glyph="&#xE721;" FontSize="15" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE721;" FontSize="13" Opacity="0.7" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="搜索会话、笔记、待办…" FontSize="12" Opacity="0.65" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="2" Background="{ThemeResource KbdBackgroundBrush}" CornerRadius="5" Padding="5,1" VerticalAlignment="Center">
+                        <TextBlock Text="Ctrl K" FontSize="10.5" Opacity="0.7" />
+                    </Border>
+                </Grid>
             </Button>
             <ToggleButton Grid.Column="5" x:Name="SettingsNav" Style="{StaticResource IconToggleStyle}" Click="SettingsNav_Click" VerticalAlignment="Center" Margin="0,0,146,0" AutomationProperties.Name="设置" ToolTipService.ToolTip="设置">
-                <FontIcon Glyph="&#xE713;" FontSize="16" />
+                <FontIcon Glyph="&#xE713;" FontSize="15" />
             </ToggleButton>
         </Grid>
         <Grid x:Name="RootHost" Grid.Row="1" />
