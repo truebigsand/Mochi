@@ -1138,6 +1138,11 @@ public sealed partial class WorkView : UserControl
         _dailyModeList = false;
         DailySessionsToggle.IsChecked = false;
         _services.Settings.Set("workDailySessions", false);
+        if (SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+        }
+
         RefreshSessionList();
         if (workspace is null)
         {
