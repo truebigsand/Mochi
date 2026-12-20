@@ -33,6 +33,8 @@ public sealed partial class FilePanel : UserControl
     private void Reload()
     {
         Tree.RootNodes.Clear();
+        FilterNote.Text = "";
+        FilterNote.Visibility = Visibility.Collapsed;
         ClearPreview();
         _selectedPath = null;
         if (_root is null || !Directory.Exists(_root))
@@ -69,6 +71,8 @@ public sealed partial class FilePanel : UserControl
         node.Children.Clear();
         var matches = new List<string>();
         var scanned = 0;
+        var hitLimit = false;
+        var scanLimit = false;
         try
         {
             var options = new EnumerationOptions
@@ -82,6 +86,7 @@ public sealed partial class FilePanel : UserControl
                 scanned++;
                 if (scanned > 40000)
                 {
+                    scanLimit = true;
                     break;
                 }
 
@@ -90,6 +95,7 @@ public sealed partial class FilePanel : UserControl
                     matches.Add(file);
                     if (matches.Count >= 300)
                     {
+                        hitLimit = true;
                         break;
                     }
                 }
@@ -113,6 +119,19 @@ public sealed partial class FilePanel : UserControl
             node.Children.Add(new TreeViewNode { Content = new FileNode("（无匹配文件）", root, true) });
         }
 
+        var notes = new List<string>();
+        if (hitLimit)
+        {
+            notes.Add("仅显示前 300 项匹配");
+        }
+
+        if (scanLimit)
+        {
+            notes.Add("扫描到 40000 项后停止，结果可能不完整");
+        }
+
+        FilterNote.Text = notes.Count > 0 ? string.Join("；", notes) + "。" : "";
+        FilterNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         node.HasUnrealizedChildren = false;
     }
 
