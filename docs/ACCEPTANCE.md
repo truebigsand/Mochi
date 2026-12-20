@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,489,081 字节，`SHA256 3c3771f57b900cbd638e4e4f34dd204455c936411d2b03ba7dbe2cea54cfdec3`
-- `Mochi.msix`：108,010,737 字节，`SHA256 625b591879e004138d8fd86f32fbc0e39f7cb214e0feaf7db6ce2bff9a595178`
+- `Mochi-win-x64.zip`：122,489,099 字节，`SHA256 d26d2429e63aff2eaef58fdb62a3c1602508c3d69011eac96cb950a92d48eb1d`
+- `Mochi.msix`：108,010,872 字节，`SHA256 c4360177dbd3e7a6e3e8c53b2884bb89fe35bcb431a47c13e3c6a99a1c80a1c4`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -220,4 +220,5 @@
 - **点击侧栏当前会话返回对话**：日常页侧栏会话列表启用 `IsItemClickEnabled` 与 `ItemClick` 处理，在记录/笔记/待办标签页点击当前已选会话时调用 `ShowChatView`。UIA 实测：切到笔记标签（`NotesList` 存在），当前会话项「整理今天的记录」支持 `InvokePattern`；触发后 `NotesList` 消失、`ChatTab=On`、`MessagesScroll` 存在、标题仍为「整理今天的记录」。
 - **记住工作页日常会话开关**：`WorkView` 将「日常会话」开关写入 `settings.workDailySessions`，未指定会话进入时恢复；新建工作会话或切换工作区时写回 `false`。UIA 实测：初始 Off、列表仅「检查示例项目结构」；打开后 On、列表为「整理今天的记录 | 桌宠对话」、`workDailySessions=true`；回首页再进工作页仍为 On 且显示上述列表；关闭后 Off、列表恢复「检查示例项目结构」、`workDailySessions=false`。
 - **浏览器空地址提示与本地页面导航**：`BrowserPanel.Navigate` 在地址为空时于状态栏提示「请输入网址。」。以 `PrintWindow` 截取当前构建的工作页浏览器面板：地址栏为空点击「前往」后底部出现信息栏「请输入网址。」（见 `browser-empty-url.png`，1280×820；主窗口托管 UIA 树中未暴露该 InfoBar，故以截图作为可见性证据）。另用 `python -m http.server 8766` 提供本地 `index.html` / `page2.html`，在 UIA 中依次输入 `http://127.0.0.1:8766/` 与 `http://127.0.0.1:8766/page2.html` 并触发「前往」：第二次加载后「后退」可用，触发后退后地址栏回到根路径且「前进」可用；WebView2 文档正文未出现在主窗口 UIA 文本中，页面加载以地址栏与前进/后退状态验证，未做页面像素校验。
+- **代码块复制按钮帮助文本**：`MarkdownView` 为代码块复制按钮设置 `HelpText`，包含语言与首行摘录（无语言用「代码」，首行超过 24 字加省略号），并增加「复制代码」悬停提示；按钮名称仍为「复制」/「已复制」，原有复制反馈不变。UIA 实测 `data-ui-test` 会话中代码块按钮 `HelpText` 为「复制 csharp 代码：Console.WriteLine("hi");」；悬停提示未单独做指针悬停验证。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。

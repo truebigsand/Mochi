@@ -195,6 +195,15 @@ public sealed class MarkdownView : ContentControl
             VerticalAlignment = VerticalAlignment.Center,
         };
         var copy = new Button { Content = "复制", FontSize = 11, Padding = new Thickness(8, 2, 8, 2), MinHeight = 0 };
+        var firstLine = code.Trim().Split('\n')[0].Trim();
+        if (firstLine.Length > 24)
+        {
+            firstLine = firstLine[..24] + "…";
+        }
+
+        var languageLabel = string.IsNullOrWhiteSpace(language) ? "代码" : " " + language.Trim() + " 代码";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(copy, firstLine.Length == 0 ? "复制" + languageLabel : $"复制{languageLabel}：{firstLine}");
+        ToolTipService.SetToolTip(copy, "复制代码");
         var resetTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.CreateTimer();
         if (resetTimer is not null)
         {
