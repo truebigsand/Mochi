@@ -68,7 +68,7 @@
 - 工作模式且存在技能目录时启用 `AgentFileSkillsSource`；否则关闭 Agent Skills Provider。
 - 仅工作模式且模型配置开启 `HostedSearch` 时启用 HostedWebSearch；仅工作模式启用 OTel。
 - 工具审批通过 `ToolApprovalAgentOptions.AutoApprovalRules` 与 `ShouldAutoApprove` 判断：策略为 Allow，且路径敏感工具的所有路径都在允许根内；否则工具被 `ApprovalRequiredAIFunction` 包装，由框架产生 `ToolApprovalRequestContent`。
-- 工具权限页提供按工具名称或说明筛选的 `搜索工具` 输入框，无匹配时显示提示文本，修改策略仍写入 `PolicyStore` 并在状态栏反馈；工具默认策略在 `ToolCatalog`；`ToolFactory.Build` 按模式过滤、按 Deny 跳过、按 Ask 包装；MCP 工具在 `ToolFactory` 里按策略或服务器自动允许列表包装；第 5 阶段加入的 `show_card` 属于只读自动工具。本地待办工具支持可选到期日（`yyyy-MM-dd`）：`todos_create` 可传 `dueDate`，`todos_update` 传 `-` 可清除，`todos_list` 输出「到期=yyyy-MM-dd」并在未完成且已过期时追加「（已逾期）」。
+- 工具权限页提供按工具名称或说明筛选的 `搜索工具` 输入框，无匹配时显示提示文本，修改策略仍写入 `PolicyStore` 并在状态栏反馈；存在覆盖时工具栏「全部恢复默认」按钮可用，经确认后逐项清除覆盖并重建列表；工具默认策略在 `ToolCatalog`；`ToolFactory.Build` 按模式过滤、按 Deny 跳过、按 Ask 包装；MCP 工具在 `ToolFactory` 里按策略或服务器自动允许列表包装；第 5 阶段加入的 `show_card` 属于只读自动工具。本地待办工具支持可选到期日（`yyyy-MM-dd`）：`todos_create` 可传 `dueDate`，`todos_update` 传 `-` 可清除，`todos_list` 输出「到期=yyyy-MM-dd」并在未完成且已过期时追加「（已逾期）」。
 
 `ChatRunner.ProcessUpdate` 把更新归并成 `MessageBlock`：文本增量（节流发布）、`tool_call`、`tool_result`、`approval_request`、`error`；每次变化写入数据库并通过 `SessionEventBus` 发布 `MessageUpsertedEvent`。回合结束（无待审批）时序列化 `AgentSession`，更新 `messages`、`turns`、`sessions.CurrentSnapshotJson`，并发布会话/工具状态事件。
 

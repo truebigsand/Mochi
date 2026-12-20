@@ -32,6 +32,7 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
         RowsPanel.Children.Clear();
         var query = FilterBox.Text.Trim();
         var overrides = _services.PolicyStore.ListOverrides();
+        ResetAllButton.IsEnabled = overrides.Count > 0;
         foreach (var descriptor in ToolCatalog.All)
         {
             if (query.Length > 0 && !descriptor.Name.Contains(query, StringComparison.OrdinalIgnoreCase) && !descriptor.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
@@ -61,6 +62,41 @@ public sealed partial class ToolPoliciesSettingsView : UserControl
         }
 
         _building = false;
+    }
+
+    private async void ResetAll_Click(object sender, RoutedEventArgs e)
+    {
+        var overrides = _services.PolicyStore.ListOverrides();
+        if (overrides.Count == 0)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "恢复默认工具权限",
+            Content = "将清除所有工具的自定义权限（包括 MCP 等动态工具的始终允许），恢复内置默认策略。",
+            PrimaryButtonText = "恢复默认",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        DialogTheme.Apply(dialog);
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        foreach (var name in overrides.Keys)
+        {
+            _services.ToolPolicies.SetOverride(name, null);
+        }
+
+        BuildRows();
+        StatusBar.Severity = InfoBarSeverity.Success;
+        StatusBar.Title = "";
+        StatusBar.Message = "已恢复全部默认权限。";
+        StatusBar.IsOpen = true;
     }
 
     private void Filter_TextChanged(object sender, TextChangedEventArgs e)
