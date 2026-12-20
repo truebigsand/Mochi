@@ -82,9 +82,15 @@ public sealed partial class WorkView : UserControl
         }
 
         _initialized = true;
+        var savedPanel = _initialSessionId is null ? _services.Settings.Get("workPanel", "") : "";
         LoadProviders();
         LoadWorkspaces();
         InitializeContent();
+        if (savedPanel == "browser")
+        {
+            ShowPanel("browser");
+        }
+
         DispatcherQueue.TryEnqueue(() => InputBox.Focus(FocusState.Programmatic));
     }
 
@@ -1399,20 +1405,17 @@ public sealed partial class WorkView : UserControl
         _services.Events.Publish(new SessionDeletedEvent(id));
     }
 
-    private void FilesTab_Click(object sender, RoutedEventArgs e)
-    {
-        FilesTab.IsChecked = true;
-        BrowserTab.IsChecked = false;
-        FilesView.Visibility = Visibility.Visible;
-        BrowserView.Visibility = Visibility.Collapsed;
-    }
+    private void FilesTab_Click(object sender, RoutedEventArgs e) => ShowPanel("files");
 
-    private void BrowserTab_Click(object sender, RoutedEventArgs e)
+    private void BrowserTab_Click(object sender, RoutedEventArgs e) => ShowPanel("browser");
+
+    private void ShowPanel(string panel)
     {
-        FilesTab.IsChecked = false;
-        BrowserTab.IsChecked = true;
-        FilesView.Visibility = Visibility.Collapsed;
-        BrowserView.Visibility = Visibility.Visible;
+        FilesTab.IsChecked = panel == "files";
+        BrowserTab.IsChecked = panel == "browser";
+        FilesView.Visibility = panel == "files" ? Visibility.Visible : Visibility.Collapsed;
+        BrowserView.Visibility = panel == "browser" ? Visibility.Visible : Visibility.Collapsed;
+        _services.Settings.Set("workPanel", panel);
     }
 
     private void RebuildComposerChips()
