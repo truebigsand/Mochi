@@ -19,8 +19,8 @@
 
 构建产物校验（本机打包）：
 
-- `Mochi-win-x64.zip`：122,493,608 字节，`SHA256 1b277b973634715b98494859db6e205e687f4cf8c632dbe817b592d512a1fb51`
-- `Mochi.msix`：108,015,287 字节，`SHA256 5668c4138eceef9cc7b87cb447bbbf1b4a7856a2c33aba36ac54295d3971272e`
+- `Mochi-win-x64.zip`：122,493,624 字节，`SHA256 92d1b331861d1054d0701121d5cbb685402944dc2cf535513ed497c234430687`
+- `Mochi.msix`：108,015,299 字节，`SHA256 f9c880a4acf67bd0f138f90addda088c59a5c2ad7e340a910e6e971bd63fbb0d`
 - `Mochi-Dev.cer`：768 字节，`SHA256 1d5094f4b8b2c5a324b1658be412193b406da1dbb1b08932fe00b02f8c996eed`
 
 产物在 `scripts/out/`（未提交），当前仓库公共证书在 `scripts/certs/Mochi-Dev.cer`。
@@ -99,7 +99,7 @@
 ### 阶段 7 — 进阶交互
 
 - [x] `show_card` 工具：题目规范化、单选题/多选题/确认题；卡片在消息中展示、作答后作为工具结果回传模型、最终回答继续；卡片答案块与工具结果同时落库。Core 测试 + UIA 实测（主窗口与桌宠各做了一张卡片）。
-- [ ] 必答校验与提交失败后的重试交互：必答缺失提示与补齐后隐藏已用 UIA 实测（见下方交互卡片必答提示）；提交失败恢复按钮的异常传播路径已修复（见下方卡片提交失败恢复路径修复），但未做 UI 失败注入复验。
+- [x] 必答校验与提交失败后的重试交互：必答缺失提示与补齐后隐藏用 UIA 实测；提交失败经 SQLite 写锁注入复验（卡片显示「提交失败：SQLite Error 5: 'database is locked'.」，提交与选项恢复可用，释放锁后重试成功）。
 - [x] 撤销：删除该用户消息及之后的消息/turns，恢复之前快照，文本放回输入框；Core 测试与 UIA 实测，随后继续对话使用恢复后的快照。
 - [x] 重新生成：按用户消息重新截断并恢复快照，保留引用与附件，重新调用同一轮；Core 测试确认消息/快照一致；UIA 实测了消息操作菜单与确认对话框，模拟服务日志确认重新请求。
 - [x] 分叉：从用户消息与已完成助手消息创建新会话，复制消息、turns、快照；Core 测试与 UIA 实测（新会话标题带「· 分支」，消息数与 turns 数正确）。
@@ -239,4 +239,5 @@
 - **记录范围与待办筛选状态保持**：`RecordsView.Range_Click` 写入 `settings.recordsRange`（`all`/`today`/`week`），`TodosView.Filter_Click` 写入 `settings.todosFilter`（`all`/`open`/`done`/`overdue`），两者在 `OnLoaded` 读取并恢复按钮选中态（未知值回退 `all`）。UIA 实测：初始待办全部 On；切到「已完成」后 `todosFilter="done"`；切到笔记再回待办仍为「已完成」On；切到记录设「今天」后 `recordsRange="today"`；在待办与记录间切换各自保持；重启应用（`dailyTab=records`）后记录仍为「今天」On、空状态「今天还没有记录。」，切到待办仍为「已完成」On。
 - **设置列表空状态**：模型配置、子代理模板与 MCP 服务三个设置列表无条目时分别显示「还没有模型配置。点「新建」添加。」「还没有子代理模板。点「新建」添加。」「还没有 MCP 服务。点「新建」或「导入 JSON」添加。」，`RefreshList` 按条目数切换 `EmptyText` 可见性。UIA 实测：演示数据无 MCP 服务，打开 MCP 分区后空状态可见（`IsOffscreen=False`），切到模型配置分区（有 1 个配置）该空状态不出现；清空 `provider_profiles` 的数据打开模型配置分区后显示「还没有模型配置。点「新建」添加。」且表单标题为「新建模型配置」；模板空状态未单独用空数据实测。
 - **卡片提交失败恢复路径修复**：`DailyView`、`WorkView`、`PetWindow` 的 `HandleCardAnswerAsync` 原先捕获 `AnswerCardAsync` 异常后未重新抛出，导致 `MessageView.BuildCard` 的失败分支（显示「提交失败：<原因>」并恢复「提交」与选项可用）不可达；现改为直接 await 让异常回到卡片。用 `mock_openai.py` 回归成功路径：填齐必答项后提交，卡片显示「已回答」且提交按钮消失；失败注入未做 UI 复验。
+- **卡片提交失败与重试**：用外部 Python 连接对 `mochi.db` 执行 `BEGIN IMMEDIATE` 持有写锁（脚本持有约 40 秒），在「选择主题」卡片填齐必答项后点击「提交」，UIA 测得约 7 秒后卡片显示「提交失败：SQLite Error 5: 'database is locked'.」，`提交` 与「浅色 — 明亮」单选项均恢复 `IsEnabled=True`；释放写锁后再次点击「提交」，卡片显示「已回答」且提交按钮消失。
 - **尚未验证**：拖放、触摸/触控笔输入、真实系统窗口贴靠、高对比度主题截图、实时区域的屏幕阅读器端到端播报；这些项仍列在第三节，需要交互式桌面或对应环境。
