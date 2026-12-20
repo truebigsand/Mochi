@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Mochi.App.Services;
 using Mochi.App.Theme;
 using Mochi.Core;
 using Mochi.Core.Agent;
@@ -151,38 +152,52 @@ public sealed class MessageView : ContentControl
     private void Rebuild()
     {
         _plainTexts.Clear();
-        FrameworkElement content = _record.Role == MessageRole.User ? BuildUser(_record, _dark) : WrapAssistant(BuildAssistant(_record, _dark), _dark);
-        Content = _actions is null ? content : WrapWithActions(_record, content);
-    }
+        var menu = _actions is null ? null : BuildActionMenu(_record);
+        var actionButton = menu is null ? null : BuildActionButton(_record, menu);
 
-    private UIElement WrapWithActions(MessageRecord record, FrameworkElement content)
-    {
-        var menu = BuildActionMenu(record);
-        if (menu is null)
+        if (_record.Role == MessageRole.User)
         {
-            return content;
+            var bubble = BuildUser(_record, _dark);
+            if (actionButton is null)
+            {
+                Content = bubble;
+                return;
+            }
+
+            // 把操作按钮贴放在用户气泡左侧齐底，省去下方独占一整行的空白。
+            var row = new Grid { ColumnSpacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            actionButton.VerticalAlignment = VerticalAlignment.Bottom;
+            Grid.SetColumn(actionButton, 0);
+            Grid.SetColumn(bubble, 1);
+            row.Children.Add(actionButton);
+            row.Children.Add(bubble);
+            Content = row;
+            return;
         }
 
-        var iconStyle = Application.Current.Resources.TryGetValue("MochiIconButtonStyle", out var resource) && resource is Style s ? s : null;
+        Content = WrapAssistant(BuildAssistant(_record, _dark), _dark, actionButton);
+    }
+
+    private static Button BuildActionButton(MessageRecord record, MenuFlyout menu)
+    {
+        var iconStyle = Application.Current.Resources.TryGetValue("CompactIconButtonStyle", out var resource) && resource is Style s ? s : null;
         var button = new Button
         {
-            Content = new FontIcon { Glyph = "\uE712", FontSize = 13 },
+            Content = new FontIcon { Glyph = "\uE712", FontSize = 12 },
             Style = iconStyle,
-            Width = 28,
-            Height = 28,
-            Padding = new Thickness(4),
-            MinWidth = 0,
-            MinHeight = 0,
-            HorizontalAlignment = HorizontalAlignment.Right,
+            Width = 26,
+            Height = 26,
+            MinWidth = 26,
+            MinHeight = 26,
+            Opacity = 0.55,
             Flyout = menu,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"消息操作 {record.Seq}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, "消息操作");
         ToolTipService.SetToolTip(button, "消息操作");
-        var wrapper = new StackPanel { Spacing = 2 };
-        wrapper.Children.Add(content);
-        wrapper.Children.Add(button);
-        return wrapper;
+        return button;
     }
 
     private MenuFlyout? BuildActionMenu(MessageRecord record)
@@ -261,27 +276,24 @@ public sealed class MessageView : ContentControl
         var references = record.Blocks.Where(block => block.Kind == BlockKind.Reference).Select(block => block.Text ?? "引用").ToList();
         var attachments = record.Blocks.Where(block => block.Kind == BlockKind.Attachment).Select(block => block.FileName ?? "附件").ToList();
         var panel = new StackPanel { Spacing = 6 };
-        if (references.Count > 0)
+        if (references.Count > 0 || attachments.Count > 0)
         {
-            panel.Children.Add(new TextBlock
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+            foreach (var title in references)
             {
-                Text = "引用：" + string.Join("、", references.Select(title => $"「{title}」")),
-                FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = MochiPalette.UserText(dark),
-                Opacity = 0.7,
-            });
-        }
+                chips.Children.Add(AppHelpers.BuildBadge("引用 · " + title, dark, BadgeTone.Brand));
+            }
 
-        if (attachments.Count > 0)
-        {
-            panel.Children.Add(new TextBlock
+            foreach (var file in attachments)
             {
-                Text = "附件：" + string.Join("、", attachments),
-                FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = MochiPalette.UserText(dark),
-                Opacity = 0.7,
+                chips.Children.Add(AppHelpers.BuildBadge("附件 · " + file, dark, BadgeTone.Neutral));
+            }
+
+            panel.Children.Add(new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = chips,
             });
         }
 
@@ -291,6 +303,7 @@ public sealed class MessageView : ContentControl
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
             FontSize = 14,
+            LineHeight = 21,
             Foreground = MochiPalette.UserText(dark),
         });
         return new Border
@@ -298,41 +311,55 @@ public sealed class MessageView : ContentControl
             Background = MochiPalette.UserBubble(dark),
             BorderBrush = MochiPalette.UserBubbleStroke(dark),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16),
-            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(16, 16, 5, 16),
+            Padding = new Thickness(14, 9, 14, 9),
             HorizontalAlignment = HorizontalAlignment.Right,
-            MaxWidth = 720,
+            MaxWidth = 640,
             Child = panel,
         };
     }
 
-    private FrameworkElement WrapAssistant(StackPanel body, bool dark)
+    private FrameworkElement WrapAssistant(StackPanel body, bool dark, Button? actionButton)
     {
         if (_hideTools)
         {
-            return new Border
+            var card = new Border
             {
                 Background = MochiPalette.Card(dark),
                 BorderBrush = MochiPalette.CardStroke(dark),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(12, 10, 12, 10),
+                CornerRadius = new CornerRadius(14, 14, 14, 5),
+                Padding = new Thickness(12, 9, 12, 9),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Child = body,
             };
+            if (actionButton is null)
+            {
+                return card;
+            }
+
+            var compactRow = new Grid { ColumnSpacing = 4, HorizontalAlignment = HorizontalAlignment.Left };
+            compactRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            compactRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            actionButton.VerticalAlignment = VerticalAlignment.Bottom;
+            Grid.SetColumn(card, 0);
+            Grid.SetColumn(actionButton, 1);
+            compactRow.Children.Add(card);
+            compactRow.Children.Add(actionButton);
+            return compactRow;
         }
 
-        var row = new Grid { ColumnSpacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var row = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.Children.Add(new Border
+        var gutter = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        gutter.Children.Add(new Border
         {
-            Width = 24,
-            Height = 24,
-            CornerRadius = new CornerRadius(8),
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(13),
             Background = MochiPalette.Accent(dark),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
             Child = new TextBlock
             {
                 Text = "麻",
@@ -343,6 +370,13 @@ public sealed class MessageView : ContentControl
                 VerticalAlignment = VerticalAlignment.Center,
             },
         });
+        if (actionButton is not null)
+        {
+            actionButton.HorizontalAlignment = HorizontalAlignment.Center;
+            gutter.Children.Add(actionButton);
+        }
+
+        row.Children.Add(gutter);
         Grid.SetColumn(body, 1);
         row.Children.Add(body);
         return row;
@@ -486,21 +520,56 @@ public sealed class MessageView : ContentControl
             .GroupBy(answer => answer.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key ?? "", group => group.First().Values ?? [], StringComparer.OrdinalIgnoreCase);
         var panel = new StackPanel { Spacing = compact ? 6 : 8 };
-        panel.Children.Add(new TextBlock
+        var titleRow = new Grid { ColumnSpacing = 8 };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.Children.Add(new Border
+        {
+            Width = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(7),
+            Background = MochiPalette.AccentSoft(dark),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new FontIcon
+            {
+                Glyph = "\uE8BD",
+                FontSize = 12,
+                Foreground = MochiPalette.Accent(dark),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        });
+        var titleText = new TextBlock
         {
             Text = spec.Title,
             FontSize = compact ? 13 : 14,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(titleText, 1);
+        titleRow.Children.Add(titleText);
         if (block.Decision == "answered")
         {
-            panel.Children.Add(new TextBlock { Text = "已回答", FontSize = 11, Foreground = MochiPalette.SecondaryText(dark) });
+            var badge = AppHelpers.BuildBadge("已回答", dark, BadgeTone.Success);
+            Grid.SetColumn(badge, 2);
+            titleRow.Children.Add(badge);
         }
         else if (block.Decision == "expired" || (block.Decision == "pending" && record.Status != MessageStatus.Streaming))
         {
-            panel.Children.Add(new TextBlock { Text = "已过期", FontSize = 11, Foreground = MochiPalette.SecondaryText(dark) });
+            var badge = AppHelpers.BuildBadge("已过期", dark, BadgeTone.Neutral);
+            Grid.SetColumn(badge, 2);
+            titleRow.Children.Add(badge);
         }
+        else if (active)
+        {
+            var badge = AppHelpers.BuildBadge("待回答", dark, BadgeTone.Brand);
+            Grid.SetColumn(badge, 2);
+            titleRow.Children.Add(badge);
+        }
+
+        panel.Children.Add(titleRow);
 
         var getters = new List<Func<List<string>>>();
         var controls = new List<Control>();
@@ -662,40 +731,76 @@ public sealed class MessageView : ContentControl
         var calls = trace.Count(item => item.Block.Kind == BlockKind.ToolCall);
         var results = trace.Where(item => item.Block.Kind == BlockKind.ToolResult).ToList();
         var runningCount = trace.Count(item => item.Block.Kind == BlockKind.ToolCall && item.Block.Status == "running");
+        var hasError = results.Any(item => item.Block.IsError == true);
+        var isRunning = runningCount > 0 && record.Status == MessageStatus.Streaming;
         var headerText = calls > 0
-            ? (runningCount > 0 && record.Status == MessageStatus.Streaming ? $"工具调用 · {calls}（运行中…）" : $"工具调用 · {calls}")
+            ? (isRunning ? $"工具调用 · {calls}（运行中…）" : $"工具调用 · {calls}")
             : $"工具结果 · {results.Count}";
-        var header = new TextBlock
+
+        var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        headerRow.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 7,
+            Height = 7,
+            Fill = isRunning ? MochiPalette.Accent(dark) : hasError ? MochiPalette.Error(dark) : MochiPalette.Success(dark),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        headerRow.Children.Add(new TextBlock
         {
             Text = headerText,
             FontSize = 12,
+            FontWeight = FontWeights.Medium,
             Foreground = MochiPalette.SecondaryText(dark),
-        };
-        var content = new StackPanel { Spacing = 8 };
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        Border BuildCodeBlock(string label, string body, bool isError)
+        {
+            var inner = new StackPanel { Spacing = 4 };
+            inner.Children.Add(AppHelpers.BuildBadge(label, dark, isError ? BadgeTone.Danger : BadgeTone.Neutral));
+            inner.Children.Add(new TextBlock
+            {
+                Text = body,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Foreground = isError ? MochiPalette.Error(dark) : MochiPalette.CodeText(dark),
+            });
+            return new Border
+            {
+                Background = MochiPalette.CodeBackground(dark),
+                BorderBrush = MochiPalette.CodeStroke(dark),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 8, 10, 8),
+                Child = inner,
+            };
+        }
+
+        var content = new StackPanel { Spacing = 10 };
         var matchedResultIds = new HashSet<int>();
         foreach (var (_, block) in trace)
         {
             if (block.Kind == BlockKind.ToolCall)
             {
-                var item = new StackPanel { Spacing = 2 };
-                var titleText = block.Status == "running" && record.Status == MessageStatus.Streaming
-                    ? $"{block.ToolName ?? "工具"} · 运行中…"
-                    : (block.ToolName ?? "工具");
-                item.Children.Add(new TextBlock
+                var item = new StackPanel { Spacing = 6 };
+                var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                titleRow.Children.Add(new TextBlock
                 {
-                    Text = titleText,
+                    Text = block.ToolName ?? "工具",
+                    FontFamily = new FontFamily("Consolas"),
                     FontWeight = FontWeights.SemiBold,
                     FontSize = 12,
+                    VerticalAlignment = VerticalAlignment.Center,
                 });
-                item.Children.Add(new TextBlock
+                if (block.Status == "running" && record.Status == MessageStatus.Streaming)
                 {
-                    Text = FormatArgs(block.ArgsJson),
-                    FontFamily = new FontFamily("Consolas"),
-                    FontSize = 11.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true,
-                    Foreground = MochiPalette.SecondaryText(dark),
-                });
+                    titleRow.Children.Add(AppHelpers.BuildBadge("运行中…", dark, BadgeTone.Brand));
+                }
+
+                item.Children.Add(titleRow);
+                item.Children.Add(BuildCodeBlock("参数", FormatArgs(block.ArgsJson), isError: false));
                 if (!string.IsNullOrEmpty(block.CallId))
                 {
                     for (var rIdx = 0; rIdx < results.Count; rIdx++)
@@ -704,20 +809,23 @@ public sealed class MessageView : ContentControl
                         if (result.Block.CallId == block.CallId)
                         {
                             matchedResultIds.Add(rIdx);
-                            item.Children.Add(new TextBlock
-                            {
-                                Text = Truncate(result.Block.Result ?? "", 1500),
-                                FontFamily = new FontFamily("Consolas"),
-                                FontSize = 11.5,
-                                TextWrapping = TextWrapping.Wrap,
-                                IsTextSelectionEnabled = true,
-                                Foreground = result.Block.IsError == true ? MochiPalette.Error(dark) : MochiPalette.SecondaryText(dark),
-                            });
+                            item.Children.Add(BuildCodeBlock(
+                                result.Block.IsError == true ? "错误" : "结果",
+                                Truncate(result.Block.Result ?? "", 1500),
+                                result.Block.IsError == true));
                         }
                     }
                 }
 
-                content.Children.Add(item);
+                content.Children.Add(new Border
+                {
+                    Background = MochiPalette.SubtleCard(dark),
+                    BorderBrush = MochiPalette.CardStroke(dark),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(10),
+                    Child = item,
+                });
             }
         }
 
@@ -729,24 +837,19 @@ public sealed class MessageView : ContentControl
             }
 
             var result = results[rIdx];
-            content.Children.Add(new TextBlock
-            {
-                Text = Truncate(result.Block.Result ?? "", 1500),
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Foreground = result.Block.IsError == true ? MochiPalette.Error(dark) : MochiPalette.SecondaryText(dark),
-            });
+            content.Children.Add(BuildCodeBlock(
+                result.Block.IsError == true ? "错误" : "结果",
+                Truncate(result.Block.Result ?? "", 1500),
+                result.Block.IsError == true));
         }
 
         return new Expander
         {
-            Header = header,
+            Header = headerRow,
             IsExpanded = !_collapseTools,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            CornerRadius = new CornerRadius(14),
+            CornerRadius = new CornerRadius(12),
             Content = content,
         };
     }
@@ -754,37 +857,69 @@ public sealed class MessageView : ContentControl
     private Border BuildApproval(MessageBlock block, MessageRecord record, bool dark)
     {
         var compact = _hideTools;
-        var panel = new StackPanel { Spacing = compact ? 4 : 6 };
-        panel.Children.Add(new TextBlock
+        var panel = new StackPanel { Spacing = compact ? 6 : 8 };
+        var headerRow = new Grid { ColumnSpacing = 8 };
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerRow.Children.Add(new Border
         {
-            Text = "需要授权 · " + (block.ToolName ?? "工具"),
-            FontWeight = FontWeights.SemiBold,
-            FontSize = compact ? 12.5 : 13,
+            Width = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(7),
+            Background = block.Decision == "pending" ? MochiPalette.WarningSoft(dark) : MochiPalette.SubtleCard(dark),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new FontIcon
+            {
+                Glyph = "\uE72E",
+                FontSize = 12,
+                Foreground = block.Decision == "pending" ? MochiPalette.Warning(dark) : MochiPalette.SecondaryText(dark),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
         });
-        if (compact)
+        var title = new TextBlock
         {
-            panel.Children.Add(new TextBlock
-            {
-                Text = FormatArgsCompact(block.ArgsJson),
-                FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                MaxLines = 3,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = MochiPalette.SecondaryText(dark),
-            });
-        }
-        else
+            Text = block.ToolName ?? "工具",
+            FontFamily = new FontFamily("Consolas"),
+            FontWeight = FontWeights.SemiBold,
+            FontSize = compact ? 12 : 12.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        Grid.SetColumn(title, 1);
+        headerRow.Children.Add(title);
+        var (statusLabel, statusTone) = block.Decision switch
         {
-            panel.Children.Add(new TextBlock
+            "pending" => ("需要授权", BadgeTone.Warning),
+            "approved" => ("已允许 · " + ScopeLabel(block.Scope), BadgeTone.Success),
+            "denied" => ("已拒绝 · " + ScopeLabel(block.Scope), BadgeTone.Danger),
+            _ => ("已取消", BadgeTone.Neutral),
+        };
+        var badge = AppHelpers.BuildBadge(statusLabel, dark, statusTone);
+        Grid.SetColumn(badge, 2);
+        headerRow.Children.Add(badge);
+        panel.Children.Add(headerRow);
+
+        panel.Children.Add(new Border
+        {
+            Background = MochiPalette.CodeBackground(dark),
+            BorderBrush = MochiPalette.CodeStroke(dark),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = compact ? new Thickness(8, 6, 8, 6) : new Thickness(10, 8, 10, 8),
+            Child = new TextBlock
             {
-                Text = FormatArgs(block.ArgsJson),
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 11.5,
+                Text = compact ? FormatArgsCompact(block.ArgsJson) : FormatArgs(block.ArgsJson),
+                FontFamily = compact ? null : new FontFamily("Consolas"),
+                FontSize = compact ? 11 : 11.5,
                 TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Foreground = MochiPalette.SecondaryText(dark),
-            });
-        }
+                MaxLines = compact ? 3 : 0,
+                TextTrimming = compact ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+                IsTextSelectionEnabled = !compact,
+                Foreground = MochiPalette.CodeText(dark),
+            },
+        });
 
         if (block.Decision == "pending")
         {
@@ -856,21 +991,6 @@ public sealed class MessageView : ContentControl
                 buttons.Children.Add(deny);
                 panel.Children.Add(buttons);
             }
-        }
-        else
-        {
-            var label = block.Decision switch
-            {
-                "approved" => "已允许（" + ScopeLabel(block.Scope) + "）",
-                "denied" => "已拒绝（" + ScopeLabel(block.Scope) + "）",
-                _ => "已取消",
-            };
-            panel.Children.Add(new TextBlock
-            {
-                Text = label,
-                FontSize = 12,
-                Foreground = MochiPalette.SecondaryText(dark),
-            });
         }
 
         return new Border

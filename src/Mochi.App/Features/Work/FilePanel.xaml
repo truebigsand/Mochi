@@ -19,15 +19,18 @@
             </Grid.ColumnDefinitions>
             <FontIcon Grid.Column="0" Glyph="&#xE8B7;" FontSize="14" Opacity="0.7" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" x:Name="RootText" Text="未选择工作区" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <Button Grid.Column="2" Style="{StaticResource MochiIconButtonStyle}" Click="Refresh_Click" AutomationProperties.Name="刷新" ToolTipService.ToolTip="刷新文件列表">
-                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+            <Button Grid.Column="2" Style="{StaticResource CompactIconButtonStyle}" Click="Refresh_Click" AutomationProperties.Name="刷新" ToolTipService.ToolTip="刷新文件列表">
+                <FontIcon Glyph="&#xE72C;" FontSize="13" />
             </Button>
-            <Button Grid.Column="3" Style="{StaticResource MochiIconButtonStyle}" Click="Explorer_Click" AutomationProperties.Name="资源管理器" ToolTipService.ToolTip="在资源管理器中打开">
-                <FontIcon Glyph="&#xE838;" FontSize="15" />
+            <Button Grid.Column="3" Style="{StaticResource CompactIconButtonStyle}" Click="Explorer_Click" AutomationProperties.Name="资源管理器" ToolTipService.ToolTip="在资源管理器中打开">
+                <FontIcon Glyph="&#xE838;" FontSize="14" />
             </Button>
         </Grid>
         <StackPanel Grid.Row="1" Spacing="4">
-            <TextBox x:Name="FilterBox" PlaceholderText="筛选文件名" FontSize="12" TextChanged="FilterBox_TextChanged" AutomationProperties.Name="筛选文件" />
+            <Grid>
+                <TextBox x:Name="FilterBox" PlaceholderText="筛选文件名" FontSize="12" Padding="30,6,10,6" TextChanged="FilterBox_TextChanged" AutomationProperties.Name="筛选文件" />
+                <FontIcon Glyph="&#xE721;" FontSize="12" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.55" />
+            </Grid>
             <TextBlock AutomationProperties.LiveSetting="Polite" x:Name="FilterNote" FontSize="11" Opacity="0.65" TextWrapping="Wrap" Visibility="Collapsed" />
         </StackPanel>
         <Grid Grid.Row="2">
@@ -38,7 +41,7 @@
                 <TextBlock x:Name="EmptyText" Text="选择一个工作区后查看文件" FontSize="12" Opacity="0.6" TextAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
-        <Border Grid.Row="3" x:Name="PreviewBox" Visibility="Collapsed" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="10" MaxHeight="220">
+        <Border Grid.Row="3" x:Name="PreviewBox" Visibility="Collapsed" Background="{ThemeResource SubtleCardBrush}" BorderBrush="{ThemeResource HairlineBrush}" BorderThickness="1" CornerRadius="10" Padding="10" MaxHeight="220">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="6">
                     <TextBlock x:Name="PreviewName" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
