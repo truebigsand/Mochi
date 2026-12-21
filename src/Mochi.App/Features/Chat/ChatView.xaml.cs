@@ -895,6 +895,12 @@ public sealed partial class ChatView : UserControl
 
     private void OnAppEvent(AppEvent appEvent)
     {
+        if (appEvent is DataChangedEvent { Kind: "providers" })
+        {
+            DispatcherQueue.TryEnqueue(RefreshProviders);
+            return;
+        }
+
         if (_vm.Conversation is null)
         {
             return;

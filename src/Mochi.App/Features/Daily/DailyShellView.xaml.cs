@@ -391,6 +391,10 @@ public sealed partial class DailyShellView : UserControl
                     UpdateNewChatEnabled();
                     break;
 
+                case DataChangedEvent { Kind: "providers" }:
+                    RefreshModelStatus();
+                    break;
+
                 case DataChangedEvent:
                     RefreshCounts();
                     break;

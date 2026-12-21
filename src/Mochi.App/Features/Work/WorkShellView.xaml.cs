@@ -444,6 +444,10 @@ public sealed partial class WorkShellView : UserControl
         {
             DispatcherQueue.TryEnqueue(UpdateNewChatEnabled);
         }
+        else if (appEvent is DataChangedEvent { Kind: "providers" })
+        {
+            DispatcherQueue.TryEnqueue(RefreshModelStatus);
+        }
     }
 
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
