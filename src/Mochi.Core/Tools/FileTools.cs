@@ -481,7 +481,8 @@ public sealed class FileTools(AgentBuildContext context)
             return true;
         }
 
-        return _guard.AllowedRoots.Any(root => PathGuard.IsWithin(root, full));
+        return _guard.AllowedRoots.Any(root => PathGuard.IsWithin(root, full))
+               || _guard.ReadOnlyFiles.Any(file => PathGuard.IsWithin(file, full));
     }
 
     private static IEnumerable<string> EnumerateWorkspaceFiles(string root)

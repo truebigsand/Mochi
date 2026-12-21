@@ -32,9 +32,10 @@
                          FontSize="13"
                          TextChanged="OnInputTextChanged"
                          PreviewKeyDown="OnInputKeyDown" />
-                <Grid Grid.Row="1" ColumnSpacing="8">
+                <Grid Grid.Row="1" ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="CaptureHintText"
@@ -43,8 +44,18 @@
                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
-                    <Button x:Name="SaveCaptureButton"
+                    <Button x:Name="UndoConvertButton"
                             Grid.Column="1"
+                            Style="{StaticResource MiniActionButtonStyle}"
+                            Height="24"
+                            Padding="6,0"
+                            FontSize="11.5"
+                            Content="撤销"
+                            Visibility="Collapsed"
+                            Click="OnUndoConvertClicked"
+                            AutomationProperties.Name="撤销转为待办" />
+                    <Button x:Name="SaveCaptureButton"
+                            Grid.Column="2"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Height="28"
                             Padding="12,0"

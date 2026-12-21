@@ -45,11 +45,15 @@ public sealed partial class DataPageViewModel(
                 var captureCount = captures.Count();
                 var noteCount = notes.Count();
                 var todoCount = todos.Count();
-                var (orphanCount, orphanBytes) = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
+                var (orphanDirs, orphanDirBytes) = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
+                var referencedLib = ListReferencedLibraryPaths();
+                var (orphanLibFiles, orphanLibBytes) = attachments.CountOrphanLibraryFiles(referencedLib);
+                var totalOrphans = orphanDirs + orphanLibFiles;
+                var totalBytes = orphanDirBytes + orphanLibBytes;
                 return $"数据库大小：{AppUtilities.FormatBytes(dbBytes)}\n"
                      + $"对话：{convCount} · 消息：{msgCount}\n"
                      + $"速记：{captureCount} · 笔记：{noteCount} · 待办：{todoCount}\n"
-                     + $"孤儿附件目录：{orphanCount}（{AppUtilities.FormatBytes(orphanBytes)}）";
+                     + $"孤儿附件：{totalOrphans} 项（目录 {orphanDirs} / 共享文件 {orphanLibFiles}，{AppUtilities.FormatBytes(totalBytes)}）";
             });
             StatsText = summary;
         }
@@ -89,22 +93,24 @@ public sealed partial class DataPageViewModel(
         IsBusy = true;
         try
         {
-            var confirmed = await dialogs.ConfirmAsync("清理孤儿附件", "将永久删除不属于任何现有对话的附件目录，确定继续吗？", "清理", "取消", danger: true);
+            var confirmed = await dialogs.ConfirmAsync("清理孤儿附件", "将永久删除不属于任何现有对话、速记、笔记或待办的附件，确定继续吗？", "清理", "取消", danger: true);
             if (!confirmed)
             {
                 return;
             }
 
             SetStatus("正在清理孤儿附件…", isError: false);
-            var (removedDirs, freedBytes) = await Task.Run(() =>
+            var (removedDirs, removedFiles, freedBytes) = await Task.Run(() =>
             {
                 var validIds = conversations.List().Select(c => c.Id).ToList();
-                return attachments.CleanupOrphanDirectories(validIds);
+                var dirRes = attachments.CleanupOrphanDirectories(validIds);
+                var libRes = attachments.CleanupOrphanLibraryFiles(ListReferencedLibraryPaths());
+                return (dirRes.RemovedDirectories, libRes.RemovedFiles, dirRes.FreedBytes + libRes.FreedBytes);
             });
             SetStatus(
-                removedDirs == 0
-                    ? "没有需要清理的孤儿附件目录。"
-                    : $"已清理 {removedDirs} 个孤儿附件目录，释放 {AppUtilities.FormatBytes(freedBytes)}。",
+                removedDirs == 0 && removedFiles == 0
+                    ? "没有需要清理的孤儿附件。"
+                    : $"已清理 {removedDirs} 个目录与 {removedFiles} 个共享文件，释放 {AppUtilities.FormatBytes(freedBytes)}。",
                 isError: false);
             await RefreshStatsAsync();
         }
@@ -116,6 +122,15 @@ public sealed partial class DataPageViewModel(
         {
             IsBusy = false;
         }
+    }
+
+    private List<string> ListReferencedLibraryPaths()
+    {
+        var list = new List<string>();
+        list.AddRange(captures.ListReferencedAttachmentPaths());
+        list.AddRange(notes.ListReferencedAttachmentPaths());
+        list.AddRange(todos.ListReferencedAttachmentPaths());
+        return list;
     }
 
     private void SetStatus(string text, bool isError)

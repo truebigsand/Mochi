@@ -17,7 +17,7 @@
             <Grid Grid.Row="0">
                 <StackPanel Spacing="2">
                     <TextBlock Text="待办" Style="{StaticResource SectionHeadingStyle}" />
-                    <TextBlock Text="跟踪需要完成的事项、备注、标签与截止日期；点击或双击条目可编辑详情。"
+                    <TextBlock Text="支持原生日期选择、输入自动识别「明天/#标签」，以及交给助手拆解规划。"
                                Style="{StaticResource MutedCaptionStyle}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -41,6 +41,12 @@
                             Content="{x:Bind ViewModel.DoneCountText, Mode=OneWay}"
                             Tag="done"
                             Click="OnStatFilterClicked" />
+                    <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="30"
+                            Padding="10,0"
+                            FontSize="12"
+                            Content="AI 规划"
+                            Click="OnAiPlanClicked" />
                     <Button Style="{StaticResource OutlineButtonStyle}"
                             Height="30"
                             Padding="10,0"
@@ -98,7 +104,7 @@
                          VerticalAlignment="Center"
                          VerticalContentAlignment="Center"
                          HorizontalAlignment="Stretch"
-                         PlaceholderText="搜索待办标题、备注或标签…"
+                         PlaceholderText="搜索待办标题、备注、标签或附件…"
                          TextChanged="OnSearchChanged" />
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
@@ -126,7 +132,6 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="156" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -134,31 +139,17 @@
                              Height="34"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
-                             PlaceholderText="新增待办标题…"
+                             PlaceholderText="新增待办标题…（如：明天 交报告 #工作）"
+                             TextChanged="OnNewTitleTextChanged"
                              KeyDown="OnNewTitleKeyDown" />
-                    <TextBox x:Name="DueDateBox"
-                             Grid.Column="1"
-                             Height="34"
-                             VerticalAlignment="Center"
-                             VerticalContentAlignment="Center"
-                             PlaceholderText="截止 yyyy-MM-dd"
-                             KeyDown="OnNewTitleKeyDown" />
-                    <Button x:Name="CalendarButton"
-                            Grid.Column="2"
-                            Style="{StaticResource IconButtonStyle}"
-                            Width="34"
-                            Height="34"
-                            ToolTipService.ToolTip="选择日期"
-                            AutomationProperties.Name="选择截止日期">
-                        <FontIcon Glyph="&#xE787;" FontSize="14" />
-                        <Button.Flyout>
-                            <Flyout x:Name="DateFlyout" Placement="Bottom">
-                                <CalendarView SelectionMode="Single"
-                                              SelectedDatesChanged="OnQuickCalendarDateSelected" />
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
-                    <Button Grid.Column="3"
+                    <CalendarDatePicker x:Name="NewDueDatePicker"
+                                        Grid.Column="1"
+                                        Width="156"
+                                        Height="34"
+                                        PlaceholderText="截止日期"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="选择截止日期" />
+                    <Button Grid.Column="2"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Height="34"
                             Content="添加待办"
@@ -188,6 +179,12 @@
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="明天" Click="OnSetTomorrowClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="下周" Click="OnSetNextWeekClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="清除日期" Click="OnClearDateClicked" />
+                    <TextBlock Text="{x:Bind ViewModel.ParsePreviewText, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.HasParsePreview, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{StaticResource MochiInfoBrush}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0" />
                     <TextBlock Text="{x:Bind ViewModel.ValidationText, Mode=OneWay}"
                                FontSize="12"
                                Foreground="{StaticResource MochiDangerBrush}"
@@ -248,7 +245,7 @@
                                           MinWidth="24"
                                           VerticalAlignment="Center"
                                           Click="OnCheckClicked" />
-                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                     <TextBlock x:Name="TitleText"
                                                Text="{x:Bind Title}"
                                                FontSize="13"
@@ -259,6 +256,22 @@
                                                TextTrimming="CharacterEllipsis"
                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                Visibility="{x:Bind HasDetails}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{x:Bind HasAttachment}">
+                                        <Button Style="{StaticResource MiniActionButtonStyle}"
+                                                Padding="6,1"
+                                                ToolTipService.ToolTip="{x:Bind AttachmentPath}"
+                                                Click="OnPreviewAttachmentClicked">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <FontIcon Glyph="&#xE723;" FontSize="11" />
+                                                <TextBlock Text="{x:Bind AttachmentName}" FontSize="11.5" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource GhostButtonStyle}"
+                                                FontSize="11"
+                                                Padding="6,1"
+                                                Content="打开目录"
+                                                Click="OnOpenAttachmentFolderClicked" />
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <ItemsRepeater ItemsSource="{x:Bind TagList}"
                                                        Visibility="{x:Bind HasTags}">

@@ -5,7 +5,16 @@ namespace Mochi.Core.Storage.Repositories;
 
 public sealed class CaptureRepository(Database db)
 {
-    public CaptureItem Add(string text, CaptureSource source = CaptureSource.Manual, string? attachmentPath = null, string? tags = null)
+    private const string SelectColumns =
+        "id, source, text, attachment_path, tags, created_at, updated_at, attachment_name, media_type";
+
+    public CaptureItem Add(
+        string text,
+        CaptureSource source = CaptureSource.Manual,
+        string? attachmentPath = null,
+        string? tags = null,
+        string? attachmentName = null,
+        string? mediaType = null)
     {
         var now = SqliteUtil.NowMs();
         var item = new CaptureItem(
@@ -15,23 +24,31 @@ public sealed class CaptureRepository(Database db)
             SqliteUtil.NormalizeOptional(attachmentPath),
             SqliteUtil.NormalizeOptional(tags),
             now,
-            now);
+            now,
+            SqliteUtil.NormalizeOptional(attachmentName),
+            SqliteUtil.NormalizeOptional(mediaType));
 
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO captures (id, source, text, attachment_path, tags, created_at, updated_at)
-            VALUES ($id, $source, $text, $attachment, $tags, $created, $updated)
+            INSERT INTO captures (id, source, text, attachment_path, tags, created_at, updated_at, attachment_name, media_type)
+            VALUES ($id, $source, $text, $attachment, $tags, $created, $updated, $attachmentName, $mediaType)
             """;
-        command.Parameters.AddWithValue("$id", item.Id);
-        command.Parameters.AddWithValue("$source", item.Source.ToString());
-        command.Parameters.AddWithValue("$text", item.Text);
-        command.Parameters.AddWithValue("$attachment", (object?)item.AttachmentPath ?? DBNull.Value);
-        command.Parameters.AddWithValue("$tags", (object?)item.Tags ?? DBNull.Value);
-        command.Parameters.AddWithValue("$created", item.CreatedAt);
-        command.Parameters.AddWithValue("$updated", item.UpdatedAt);
+        BindItem(command, item);
         command.ExecuteNonQuery();
         return item;
+    }
+
+    public void Restore(CaptureItem item)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT OR REPLACE INTO captures (id, source, text, attachment_path, tags, created_at, updated_at, attachment_name, media_type)
+            VALUES ($id, $source, $text, $attachment, $tags, $created, $updated, $attachmentName, $mediaType)
+            """;
+        BindItem(command, item);
+        command.ExecuteNonQuery();
     }
 
     public void Update(CaptureItem item)
@@ -41,12 +58,19 @@ public sealed class CaptureRepository(Database db)
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE captures
-            SET text = $text, tags = $tags, attachment_path = $attachment, updated_at = $updated
+            SET text = $text,
+                tags = $tags,
+                attachment_path = $attachment,
+                attachment_name = $attachmentName,
+                media_type = $mediaType,
+                updated_at = $updated
             WHERE id = $id
             """;
         command.Parameters.AddWithValue("$text", item.Text.Trim());
         command.Parameters.AddWithValue("$tags", (object?)SqliteUtil.NormalizeOptional(item.Tags) ?? DBNull.Value);
         command.Parameters.AddWithValue("$attachment", (object?)SqliteUtil.NormalizeOptional(item.AttachmentPath) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$attachmentName", (object?)SqliteUtil.NormalizeOptional(item.AttachmentName) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$mediaType", (object?)SqliteUtil.NormalizeOptional(item.MediaType) ?? DBNull.Value);
         command.Parameters.AddWithValue("$updated", now);
         command.Parameters.AddWithValue("$id", item.Id);
         command.ExecuteNonQuery();
@@ -65,10 +89,7 @@ public sealed class CaptureRepository(Database db)
     {
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, source, text, attachment_path, tags, created_at, updated_at
-            FROM captures WHERE id = $id
-            """;
+        command.CommandText = $"SELECT {SelectColumns} FROM captures WHERE id = $id";
         command.Parameters.AddWithValue("$id", id);
         using var reader = command.ExecuteReader();
         return reader.Read() ? Map(reader) : null;
@@ -93,7 +114,7 @@ public sealed class CaptureRepository(Database db)
 
         var where = conditions.Count == 0 ? "" : "WHERE " + string.Join(" AND ", conditions);
         command.CommandText = $"""
-            SELECT id, source, text, attachment_path, tags, created_at, updated_at
+            SELECT {SelectColumns}
             FROM captures {where}
             ORDER BY created_at DESC
             LIMIT $limit
@@ -126,10 +147,12 @@ public sealed class CaptureRepository(Database db)
 
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, source, text, attachment_path, tags, created_at, updated_at
+        command.CommandText = $"""
+            SELECT {SelectColumns}
             FROM captures
-            WHERE text LIKE $q ESCAPE '\' OR tags LIKE $q ESCAPE '\'
+            WHERE text LIKE $q ESCAPE '\'
+               OR tags LIKE $q ESCAPE '\'
+               OR attachment_name LIKE $q ESCAPE '\'
             ORDER BY created_at DESC
             LIMIT $limit
             """;
@@ -145,12 +168,40 @@ public sealed class CaptureRepository(Database db)
         return list;
     }
 
+    public List<string> ListReferencedAttachmentPaths()
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT attachment_path FROM captures WHERE attachment_path IS NOT NULL AND attachment_path <> ''";
+        using var reader = command.ExecuteReader();
+        var list = new List<string>();
+        while (reader.Read())
+        {
+            list.Add(reader.GetString(0));
+        }
+
+        return list;
+    }
+
     public int Count()
     {
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM captures";
         return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    private static void BindItem(SqliteCommand command, CaptureItem item)
+    {
+        command.Parameters.AddWithValue("$id", item.Id);
+        command.Parameters.AddWithValue("$source", item.Source.ToString());
+        command.Parameters.AddWithValue("$text", item.Text);
+        command.Parameters.AddWithValue("$attachment", (object?)item.AttachmentPath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$tags", (object?)item.Tags ?? DBNull.Value);
+        command.Parameters.AddWithValue("$created", item.CreatedAt);
+        command.Parameters.AddWithValue("$updated", item.UpdatedAt);
+        command.Parameters.AddWithValue("$attachmentName", (object?)item.AttachmentName ?? DBNull.Value);
+        command.Parameters.AddWithValue("$mediaType", (object?)item.MediaType ?? DBNull.Value);
     }
 
     private static CaptureItem Map(SqliteDataReader reader) => new(
@@ -160,5 +211,7 @@ public sealed class CaptureRepository(Database db)
         reader.IsDBNull(3) ? null : reader.GetString(3),
         reader.IsDBNull(4) ? null : reader.GetString(4),
         reader.GetInt64(5),
-        reader.GetInt64(6));
+        reader.GetInt64(6),
+        reader.IsDBNull(7) ? null : reader.GetString(7),
+        reader.IsDBNull(8) ? null : reader.GetString(8));
 }

@@ -12,7 +12,7 @@ public sealed class PathGuard
         "list_dir", "glob", "grep", "read_file", "write_file", "replace_in_file", "delete_path", "move_path",
     };
 
-    public PathGuard(string workingRoot, IEnumerable<string>? whitelistRoots = null)
+    public PathGuard(string workingRoot, IEnumerable<string>? whitelistRoots = null, IEnumerable<string>? readOnlyFiles = null)
     {
         WorkingRoot = Normalize(workingRoot);
         var roots = new List<string> { WorkingRoot };
@@ -30,11 +30,30 @@ public sealed class PathGuard
             }
         }
 
+        var roFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in readOnlyFiles ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(file))
+            {
+                continue;
+            }
+
+            try
+            {
+                roFiles.Add(Normalize(file));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException or IOException)
+            {
+            }
+        }
+
         AllowedRoots = roots;
+        ReadOnlyFiles = roFiles.ToList();
     }
 
     public string WorkingRoot { get; }
     public IReadOnlyList<string> AllowedRoots { get; }
+    public IReadOnlyList<string> ReadOnlyFiles { get; }
 
     public static bool IsPathSensitiveTool(string toolName) => PathSensitiveTools.Contains(toolName);
 
@@ -53,6 +72,29 @@ public sealed class PathGuard
         {
             var resolved = Resolve(path);
             return AllowedRoots.Any(root => IsWithin(resolved, root));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
+    }
+
+    public bool IsAllowedForTool(string toolName, string? path)
+    {
+        if (IsInsideAllowedRoots(path))
+        {
+            return true;
+        }
+
+        if (!string.Equals(toolName, "read_file", StringComparison.Ordinal) || ReadOnlyFiles.Count == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var resolved = Resolve(path);
+            return ReadOnlyFiles.Any(file => string.Equals(resolved, file, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException or IOException)
         {

@@ -7,6 +7,18 @@ public sealed class AttachmentStore(string dataRoot)
     public const long MaxAttachmentBytes = 50 * 1024 * 1024;
 
     public async Task<AttachmentInput> SaveFileAsync(string conversationId, string sourcePath, CancellationToken cancellationToken = default)
+        => await SaveFileToDirectoryAsync(AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId), sourcePath, cancellationToken).ConfigureAwait(false);
+
+    public async Task<AttachmentInput> SaveLibraryFileAsync(string sourcePath, CancellationToken cancellationToken = default)
+        => await SaveFileToDirectoryAsync(AppPaths.LibraryAttachmentsRoot(dataRoot), sourcePath, cancellationToken).ConfigureAwait(false);
+
+    public async Task<AttachmentInput> SaveBytesAsync(string conversationId, string fileName, byte[] bytes, string mediaType, CancellationToken cancellationToken = default)
+        => await SaveBytesToDirectoryAsync(AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId), fileName, bytes, mediaType, cancellationToken).ConfigureAwait(false);
+
+    public async Task<AttachmentInput> SaveLibraryBytesAsync(string fileName, byte[] bytes, string mediaType, CancellationToken cancellationToken = default)
+        => await SaveBytesToDirectoryAsync(AppPaths.LibraryAttachmentsRoot(dataRoot), fileName, bytes, mediaType, cancellationToken).ConfigureAwait(false);
+
+    private static async Task<AttachmentInput> SaveFileToDirectoryAsync(string dir, string sourcePath, CancellationToken cancellationToken)
     {
         var info = new FileInfo(sourcePath);
         if (!info.Exists)
@@ -28,7 +40,6 @@ public sealed class AttachmentStore(string dataRoot)
             ext = ExtensionFor(mediaType);
         }
 
-        var dir = AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId);
         Directory.CreateDirectory(dir);
         var storedPath = Path.Combine(dir, id + ext);
         try
@@ -56,7 +67,7 @@ public sealed class AttachmentStore(string dataRoot)
         return new AttachmentInput(id, fileName, mediaType, storedPath);
     }
 
-    public async Task<AttachmentInput> SaveBytesAsync(string conversationId, string fileName, byte[] bytes, string mediaType, CancellationToken cancellationToken = default)
+    private static async Task<AttachmentInput> SaveBytesToDirectoryAsync(string dir, string fileName, byte[] bytes, string mediaType, CancellationToken cancellationToken)
     {
         if (bytes.LongLength > MaxAttachmentBytes)
         {
@@ -70,7 +81,6 @@ public sealed class AttachmentStore(string dataRoot)
             ext = ExtensionFor(mediaType);
         }
 
-        var dir = AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId);
         Directory.CreateDirectory(dir);
         var storedPath = Path.Combine(dir, id + ext);
         await File.WriteAllBytesAsync(storedPath, bytes, cancellationToken).ConfigureAwait(false);
@@ -140,7 +150,8 @@ public sealed class AttachmentStore(string dataRoot)
         long bytes = 0;
         foreach (var dir in Directory.EnumerateDirectories(root))
         {
-            if (valid.Contains(Path.GetFileName(dir)))
+            var name = Path.GetFileName(dir);
+            if (string.Equals(name, "library", StringComparison.OrdinalIgnoreCase) || valid.Contains(name))
             {
                 continue;
             }
@@ -165,7 +176,8 @@ public sealed class AttachmentStore(string dataRoot)
         long freed = 0;
         foreach (var dir in Directory.EnumerateDirectories(root))
         {
-            if (valid.Contains(Path.GetFileName(dir)))
+            var name = Path.GetFileName(dir);
+            if (string.Equals(name, "library", StringComparison.OrdinalIgnoreCase) || valid.Contains(name))
             {
                 continue;
             }
@@ -183,6 +195,150 @@ public sealed class AttachmentStore(string dataRoot)
         }
 
         return (removed, freed);
+    }
+
+    public (int OrphanFiles, long OrphanBytes) CountOrphanLibraryFiles(IEnumerable<string> referencedPaths)
+    {
+        var root = AppPaths.LibraryAttachmentsRoot(dataRoot);
+        if (!Directory.Exists(root))
+        {
+            return (0, 0);
+        }
+
+        var valid = BuildNormalizedPathSet(referencedPaths);
+        var count = 0;
+        long bytes = 0;
+        foreach (var file in Directory.EnumerateFiles(root))
+        {
+            if (valid.Contains(Path.GetFullPath(file)))
+            {
+                continue;
+            }
+
+            count++;
+            try
+            {
+                bytes += new FileInfo(file).Length;
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        return (count, bytes);
+    }
+
+    public (int RemovedFiles, long FreedBytes) CleanupOrphanLibraryFiles(IEnumerable<string> referencedPaths)
+    {
+        var root = AppPaths.LibraryAttachmentsRoot(dataRoot);
+        if (!Directory.Exists(root))
+        {
+            return (0, 0);
+        }
+
+        var valid = BuildNormalizedPathSet(referencedPaths);
+        var removed = 0;
+        long freed = 0;
+        foreach (var file in Directory.EnumerateFiles(root))
+        {
+            if (valid.Contains(Path.GetFullPath(file)))
+            {
+                continue;
+            }
+
+            try
+            {
+                var size = new FileInfo(file).Length;
+                File.Delete(file);
+                removed++;
+                freed += size;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return (removed, freed);
+    }
+
+    public static bool IsTextPreviewable(string? fileName, string? mediaType)
+    {
+        var media = mediaType ?? (string.IsNullOrWhiteSpace(fileName) ? "" : MediaTypeFor(fileName));
+        var ext = string.IsNullOrWhiteSpace(fileName) ? "" : Path.GetExtension(fileName).ToLowerInvariant();
+        return media.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+               || media.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+               || ext is ".ini" or ".cfg" or ".conf" or ".env" or ".props" or ".targets" or ".csproj" or ".sln" or ".xaml" or ".svg" or ".bat" or ".cmd";
+    }
+
+    public static bool IsImageMedia(string? fileName, string? mediaType)
+    {
+        var media = mediaType ?? (string.IsNullOrWhiteSpace(fileName) ? "" : MediaTypeFor(fileName));
+        return media.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public string? TryReadTextPreview(string? path, string? displayName = null, string? mediaType = null, int maxBytes = 4096)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !IsTextPreviewable(displayName ?? path, mediaType))
+        {
+            return null;
+        }
+
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var libRoot = Path.GetFullPath(AppPaths.LibraryAttachmentsRoot(dataRoot));
+            if (!Security.PathGuard.IsWithin(full, libRoot) || !File.Exists(full))
+            {
+                return null;
+            }
+
+            using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var limit = Math.Clamp(maxBytes, 64, 65536);
+            var buffer = new byte[(int)Math.Min(stream.Length, limit)];
+            var read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+            {
+                return "";
+            }
+
+            for (var i = 0; i < read; i++)
+            {
+                if (buffer[i] == 0)
+                {
+                    return null;
+                }
+            }
+
+            var start = read >= 3 && buffer[0] == 0xEF && buffer[1] == 0xBB && buffer[2] == 0xBF ? 3 : 0;
+            var text = System.Text.Encoding.UTF8.GetString(buffer, start, read - start);
+            return stream.Length > read ? text + "\n…" : text;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static HashSet<string> BuildNormalizedPathSet(IEnumerable<string> paths)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in paths)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            try
+            {
+                set.Add(Path.GetFullPath(raw));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+            }
+        }
+
+        return set;
     }
 
     private static long MeasureDirectory(string dir)

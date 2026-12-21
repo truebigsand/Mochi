@@ -126,7 +126,10 @@ public sealed class InternalDataTools(AgentBuildContext context)
             var builder = new StringBuilder();
             foreach (var item in items)
             {
-                builder.AppendLine($"id={item.Id} 时间={FormatTime(item.CreatedAt)} 来源={item.Source} 标签={item.Tags}\n{ToolText.Truncate(item.Text, 240, "…")}");
+                var attach = string.IsNullOrWhiteSpace(item.AttachmentPath)
+                    ? ""
+                    : $" 附件={item.AttachmentName ?? Path.GetFileName(item.AttachmentPath)}";
+                builder.AppendLine($"id={item.Id} 时间={FormatTime(item.CreatedAt)} 来源={item.Source} 标签={item.Tags}{attach}\n{ToolText.Truncate(item.Text, 240, "…")}");
             }
 
             return builder.ToString().TrimEnd();
@@ -136,9 +139,29 @@ public sealed class InternalDataTools(AgentBuildContext context)
         => Guard(() =>
         {
             var item = context.Captures.Get(id);
-            return item is null
-                ? "错误：速记不存在。"
-                : $"id={item.Id}\n时间={FormatTime(item.CreatedAt)}\n来源={item.Source}\n标签={item.Tags}\n\n{item.Text}";
+            if (item is null)
+            {
+                return "错误：速记不存在。";
+            }
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"id={item.Id}");
+            sb.AppendLine($"时间={FormatTime(item.CreatedAt)}");
+            sb.AppendLine($"来源={item.Source}");
+            sb.AppendLine($"标签={item.Tags}");
+            if (!string.IsNullOrWhiteSpace(item.AttachmentPath))
+            {
+                sb.AppendLine($"附件={item.AttachmentName ?? Path.GetFileName(item.AttachmentPath)}（{item.MediaType ?? "未知类型"}）");
+                sb.AppendLine($"附件路径={item.AttachmentPath}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Text))
+            {
+                sb.AppendLine();
+                sb.AppendLine(item.Text);
+            }
+
+            return sb.ToString().TrimEnd();
         });
 
     public string CapturesCreate([Description("速记内容")] string text, [Description("可选标签")] string tags = "")
@@ -208,9 +231,15 @@ public sealed class InternalDataTools(AgentBuildContext context)
         => Guard(() =>
         {
             var note = context.Notes.Get(id);
-            return note is null
-                ? "错误：笔记不存在。"
-                : $"标题：{note.Title}\n标签：{note.Tags}\n更新时间：{FormatTime(note.UpdatedAt)}\n\n{note.BodyMd}";
+            if (note is null)
+            {
+                return "错误：笔记不存在。";
+            }
+
+            var attach = string.IsNullOrWhiteSpace(note.AttachmentPath)
+                ? ""
+                : $"\n附件：{note.AttachmentName ?? Path.GetFileName(note.AttachmentPath)}（{note.MediaType ?? "未知类型"}）\n附件路径：{note.AttachmentPath}";
+            return $"标题：{note.Title}\n标签：{note.Tags}\n更新时间：{FormatTime(note.UpdatedAt)}{attach}\n\n{note.BodyMd}";
         });
 
     public string NotesCreate([Description("标题")] string title, [Description("正文（Markdown）")] string content, [Description("可选标签")] string tags = "")
@@ -275,7 +304,10 @@ public sealed class InternalDataTools(AgentBuildContext context)
             var builder = new StringBuilder();
             foreach (var item in items)
             {
-                builder.AppendLine($"id={item.Id} 状态={item.Status} 标题={item.Title} 截止={FormatDay(item.DueAt)} 备注={ToolText.Truncate(item.Details, 100, "…")}");
+                var attach = string.IsNullOrWhiteSpace(item.AttachmentPath)
+                    ? ""
+                    : $" 附件={item.AttachmentName ?? Path.GetFileName(item.AttachmentPath)} 附件路径={item.AttachmentPath}";
+                builder.AppendLine($"id={item.Id} 状态={item.Status} 标题={item.Title} 截止={FormatDay(item.DueAt)} 标签={item.Tags}{attach} 备注={ToolText.Truncate(item.Details, 100, "…")}");
             }
 
             return builder.ToString().TrimEnd();
@@ -300,7 +332,7 @@ public sealed class InternalDataTools(AgentBuildContext context)
             return $"已创建待办 id={item.Id} 标题={item.Title}";
         });
 
-    public string TodosUpdate([Description("待办 id")] string id, [Description("新标题，留空保留")] string title = "", [Description("新状态：open/done，留空保留")] string status = "", [Description("新详情，留空保留")] string details = "", [Description("新截止日期 yyyy-MM-dd，传 clear 清除")] string dueDate = "")
+    public string TodosUpdate([Description("待办 id")] string id, [Description("新标题，留空保留")] string title = "", [Description("新状态：open/done，留空保留")] string status = "", [Description("新详情，留空保留")] string details = "", [Description("新截止日期 yyyy-MM-dd，传 clear 清除")] string dueDate = "", [Description("新标签，留空保留，传 clear 清空")] string tags = "")
         => Guard(() =>
         {
             var current = context.Todos.Get(id);
@@ -332,6 +364,7 @@ public sealed class InternalDataTools(AgentBuildContext context)
                 Status = string.IsNullOrWhiteSpace(status) ? current.Status : status,
                 Details = ApplyOptionalUpdate(details, current.Details),
                 DueAt = dueAt,
+                Tags = ApplyOptionalUpdate(tags, current.Tags),
             });
             context.NotifyDataChanged?.Invoke("todos");
             return $"已更新待办 id={id}";

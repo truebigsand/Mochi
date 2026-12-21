@@ -7,7 +7,7 @@ public interface INavigationService
     event Action<AppMode>? ModeRequested;
     event Action<string?>? SettingsRequested;
     event Action<string, string?>? DailySectionRequested;
-    event Action<string>? SummarizeRequested;
+    event Action<string, IReadOnlyList<MessageReference>?>? SummarizeRequested;
     event Action<string>? OpenConversationRequested;
     event Action? NewConversationRequested;
     event Action? OverlayToggleRequested;
@@ -19,7 +19,7 @@ public interface INavigationService
     void OpenSettings(string? section = null);
     void CloseSettings();
     void OpenDailySection(string section, string? itemId = null);
-    void OpenDailyChatWithDraft(string text);
+    void OpenDailyChatWithDraft(string text, IReadOnlyList<MessageReference>? references = null);
     void OpenConversation(string conversationId);
     void RequestNewConversation();
     void RequestOverlayToggle();

@@ -25,7 +25,8 @@ public sealed partial class OverlayCapturePane : UserControl
             host.Clipboard,
             host.Dispatcher,
             host.Services.GetService<ILogger<OverlayCaptureViewModel>>(),
-            host.Todos);
+            host.Todos,
+            host.Attachments);
         InitializeComponent();
 
         _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -39,11 +40,13 @@ public sealed partial class OverlayCapturePane : UserControl
 
     public void FocusInput() => DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
 
-    public void ShowHint(string text, bool isError = false)
+    public void ShowHint(string text, bool isError = false, bool canUndo = false)
     {
         CaptureHintText.Text = text;
         CaptureHintText.Foreground = _host.Theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
+        UndoConvertButton.Visibility = canUndo ? Visibility.Visible : Visibility.Collapsed;
         _hintTimer.Stop();
+        _hintTimer.Interval = TimeSpan.FromSeconds(canUndo ? 5.0 : 2.5);
         _hintTimer.Start();
     }
 
@@ -65,6 +68,7 @@ public sealed partial class OverlayCapturePane : UserControl
     private void ResetHint()
     {
         _hintTimer.Stop();
+        UndoConvertButton.Visibility = Visibility.Collapsed;
         CaptureHintText.Text = "支持拖入文本或文件";
         CaptureHintText.Foreground = _host.Theme.Brush("MochiTextMutedBrush");
     }
@@ -96,6 +100,7 @@ public sealed partial class OverlayCapturePane : UserControl
     }
 
     private void OnSaveClicked(object sender, RoutedEventArgs e) => SaveCurrent();
+    private void OnUndoConvertClicked(object sender, RoutedEventArgs e) => ViewModel.UndoLastConvert();
     private void OnOpenCapturesClicked(object sender, RoutedEventArgs e) => OpenAllCapturesRequested?.Invoke();
 
     private void OnToTodoClicked(object sender, RoutedEventArgs e)

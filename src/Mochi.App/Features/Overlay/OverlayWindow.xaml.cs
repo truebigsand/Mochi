@@ -813,6 +813,14 @@ public sealed partial class OverlayWindow : Window
     {
         try
         {
+            if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                var items = await e.DataView.GetStorageItemsAsync();
+                var list = items.Select(i => (i.Name, i.Path)).ToList();
+                await _capturePane.ViewModel.SaveDroppedFilesAsync(list);
+                return;
+            }
+
             if (e.DataView.Contains(StandardDataFormats.Text))
             {
                 var text = await e.DataView.GetTextAsync();
@@ -821,12 +829,6 @@ public sealed partial class OverlayWindow : Window
                     _capturePane.ViewModel.SaveCapture(text, CaptureSource.Drop);
                     _capturePane.ShowHint("已保存拖入文本");
                 }
-            }
-            else if (e.DataView.Contains(StandardDataFormats.StorageItems))
-            {
-                var items = await e.DataView.GetStorageItemsAsync();
-                var list = items.Select(i => (i.Name, i.Path)).ToList();
-                _capturePane.ViewModel.SaveDroppedFiles(list);
             }
         }
         catch (Exception ex)

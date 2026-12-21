@@ -56,6 +56,6 @@ public sealed class ToolPolicyEngine(ToolRuleRepository rules)
         }
 
         var paths = PathGuard.ExtractPaths(call.Name, call.Arguments);
-        return paths.Count > 0 && paths.All(pathGuard.IsInsideAllowedRoots);
+        return paths.Count > 0 && paths.All(path => pathGuard.IsAllowedForTool(call.Name, path));
     }
 }

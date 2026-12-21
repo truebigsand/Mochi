@@ -18,6 +18,7 @@ public sealed class NoteRowViewModel(NoteItem note)
         ? string.Join(" · ", tags.Take(3))
         : "";
     public bool HasTags => TagSummary.Length > 0;
+    public bool HasAttachment => !string.IsNullOrWhiteSpace(Note.AttachmentPath);
 
     public string Preview
     {
@@ -81,6 +82,15 @@ public sealed partial class NotesViewModel : ViewModelBase
     [ObservableProperty]
     private string _statsText = "";
 
+    [ObservableProperty]
+    private bool _hasAttachment;
+
+    [ObservableProperty]
+    private string _attachmentName = "";
+
+    [ObservableProperty]
+    private string _attachmentMeta = "";
+
     public NotesViewModel(
         NoteRepository notes,
         TodoRepository todos,
@@ -108,8 +118,29 @@ public sealed partial class NotesViewModel : ViewModelBase
         }));
     }
 
+    public event Action? TagsRefreshed;
+
     public ObservableCollection<NoteRowViewModel> Notes { get; } = [];
     public ObservableCollection<string> AvailableTags { get; } = [AllTagsOption];
+
+    partial void OnCurrentChanged(NoteItem? value)
+    {
+        var has = !string.IsNullOrWhiteSpace(value?.AttachmentPath);
+        HasAttachment = has;
+        if (has && value is not null)
+        {
+            var name = !string.IsNullOrWhiteSpace(value.AttachmentName)
+                ? value.AttachmentName!
+                : Path.GetFileName(value.AttachmentPath!);
+            AttachmentName = name;
+            AttachmentMeta = AttachmentUiHelper.FormatFileMeta(value.AttachmentPath, name, value.MediaType);
+        }
+        else
+        {
+            AttachmentName = "";
+            AttachmentMeta = "";
+        }
+    }
 
     public void Refresh()
     {
@@ -185,7 +216,14 @@ public sealed partial class NotesViewModel : ViewModelBase
         var title = source.Title.EndsWith("（副本）", StringComparison.Ordinal)
             ? source.Title
             : $"{source.Title}（副本）";
-        var copy = _notes.Add(title, source.BodyMd, source.Tags);
+        var copy = _notes.Add(
+            title,
+            source.BodyMd,
+            source.Tags,
+            source.SourceConversationId,
+            source.AttachmentPath,
+            source.AttachmentName,
+            source.MediaType);
         _events.Publish(new DataChangedEvent("notes"));
         Refresh();
         EditorMetaText = $"已创建副本：{copy.Title}";
@@ -257,6 +295,28 @@ public sealed partial class NotesViewModel : ViewModelBase
         }
     }
 
+    public async Task ClearAttachmentAsync()
+    {
+        if (Current is null || !HasAttachment) return;
+        if (!await _dialogs.ConfirmAsync("移除附件关联", $"确定解除与「{AttachmentName}」的关联吗？（原文件可在「数据与备份」清理）", "移除", "取消", danger: true))
+        {
+            return;
+        }
+
+        var updated = Current with
+        {
+            AttachmentPath = null,
+            AttachmentName = null,
+            MediaType = null,
+        };
+        _notes.Update(updated);
+        Current = _notes.Get(updated.Id) ?? updated;
+        IsError = false;
+        EditorMetaText = "已移除附件关联";
+        _events.Publish(new DataChangedEvent("notes"));
+        Refresh();
+    }
+
     public async Task<bool> DeleteCurrentAsync()
     {
         if (Current is null) return false;
@@ -310,15 +370,43 @@ public sealed partial class NotesViewModel : ViewModelBase
     public void ConvertToTodo(NoteItem note)
     {
         var title = note.Title.Length > 48 ? note.Title[..48] : note.Title;
-        _todos.Add(title, note.BodyMd, null, note.Tags);
+        _todos.Add(
+            title,
+            note.BodyMd,
+            null,
+            note.Tags,
+            note.SourceConversationId,
+            note.AttachmentPath,
+            note.AttachmentName,
+            note.MediaType);
         _events.Publish(new DataChangedEvent("todos"));
         IsError = false;
         EditorMetaText = $"已转为待办：{title}";
     }
 
-    public void SendToChat(string title, string body)
+    public void AskAssistant(string action, NoteItem? target = null)
     {
-        _navigation.OpenDailyChatWithDraft(BuildMarkdownDocument(title, body));
+        var note = target ?? Current;
+        if (note is null) return;
+        var reference = new MessageReference("note", note.Id, note.Title);
+        var prompt = action switch
+        {
+            "summarize" => "请总结这篇笔记的核心要点、关键结论和待确认问题。",
+            "polish" => "请润色改写这篇笔记，保持原意并让结构更清晰、表达更自然；改动较大前先给出对比。",
+            "expand" => "请基于这篇笔记的现有脉络续写并扩充细节，补充具体例子或步骤。",
+            "tags" => "请根据这篇笔记的内容推荐 3 到 5 个简洁准确的标签；确认后再调用工具写入。",
+            "todos" => "请从这篇笔记中提取可执行的待办事项（含建议截止日期与标签），先列给我确认后再创建。",
+            _ => "请结合这篇笔记的内容（如有附件可一并读取）和我继续讨论。",
+        };
+        _navigation.OpenDailyChatWithDraft(prompt, [reference]);
+    }
+
+    public void SendToChat(NoteItem note) => AskAssistant("chat", note);
+
+    public void ReportError(string message)
+    {
+        IsError = true;
+        EditorMetaText = message;
     }
 
     public async Task ExportAsync(string title, string body)
@@ -365,6 +453,8 @@ public sealed partial class NotesViewModel : ViewModelBase
         {
             SelectedTag = AllTagsOption;
         }
+
+        TagsRefreshed?.Invoke();
     }
 
     private static string BuildMarkdownDocument(string title, string body)

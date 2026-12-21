@@ -46,7 +46,7 @@
 
             <TextBox x:Name="SearchBox"
                      Grid.Row="1"
-                     PlaceholderText="搜索标题、正文或标签 (Ctrl+F)…"
+                     PlaceholderText="搜索标题、正文、标签或附件 (Ctrl+F)…"
                      FontSize="12"
                      TextChanged="OnSearchChanged" />
 
@@ -103,10 +103,17 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind Title}"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE723;"
+                                                  FontSize="11"
+                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                  Visibility="{x:Bind HasAttachment}"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Text="{x:Bind Title}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                     <TextBlock Grid.Column="1"
                                                Text="{x:Bind TimeText}"
                                                FontSize="11"
@@ -134,6 +141,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -154,6 +162,41 @@
                 </SelectorBar>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <DropDownButton Height="32"
+                                    Padding="10,0"
+                                    FontSize="12.5"
+                                    IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
+                                    AutomationProperties.Name="AI 助手">
+                        <DropDownButton.Content>
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE8BD;" FontSize="12" />
+                                <TextBlock Text="AI 助手" />
+                            </StackPanel>
+                        </DropDownButton.Content>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="总结要点" Tag="summarize" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="润色改写" Tag="polish" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="续写 / 扩写" Tag="expand" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="推荐标签" Tag="tags" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8EC;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="提取待办" Tag="todos" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE73E;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="自由对话" Tag="chat" Click="OnAiActionClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8BD;" /></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                     <Button Style="{StaticResource OutlineButtonStyle}"
                             Height="32"
                             Padding="10,0"
@@ -218,8 +261,41 @@
                 </Grid>
             </Border>
 
+            <Border Grid.Row="2"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,6"
+                    Visibility="{x:Bind ViewModel.HasAttachment, Mode=OneWay}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE723;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.AttachmentName, Mode=OneWay}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   MaxWidth="320"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{x:Bind ViewModel.AttachmentMeta, Mode=OneWay}"
+                                   FontSize="11.5"
+                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,2" Content="预览" Click="OnPreviewAttachmentClicked" />
+                        <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="6,2" Content="打开目录" Click="OnOpenAttachmentFolderClicked" />
+                        <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="6,2" Content="移除关联" Click="OnClearAttachmentClicked" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <Border x:Name="FormatToolbar"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     Background="{StaticResource MochiSurfaceAltBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
@@ -241,7 +317,7 @@
                 </ScrollViewer>
             </Border>
 
-            <Grid Grid.Row="3" ColumnSpacing="12" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
+            <Grid Grid.Row="4" ColumnSpacing="12" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="EditorCol" Width="*" />
                     <ColumnDefinition x:Name="PreviewCol" Width="*" />
@@ -290,7 +366,7 @@
                 </Border>
             </Grid>
 
-            <Grid Grid.Row="4" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
+            <Grid Grid.Row="5" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Border Visibility="{x:Bind ViewModel.IsDirty, Mode=OneWay}"
                             Width="6"
@@ -310,7 +386,7 @@
             </Grid>
 
             <StackPanel Grid.Row="1"
-                        Grid.RowSpan="4"
+                        Grid.RowSpan="5"
                         Spacing="10"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"

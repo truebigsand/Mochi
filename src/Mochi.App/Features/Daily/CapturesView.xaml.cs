@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Input;
@@ -7,7 +6,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Mochi.App.Common;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -28,6 +29,7 @@ public sealed partial class CapturesView : UserControl
             host.Captures,
             host.Notes,
             host.Todos,
+            host.Attachments,
             host.Events,
             host.Clipboard,
             host.Dialogs,
@@ -35,6 +37,7 @@ public sealed partial class CapturesView : UserControl
             host.Dispatcher,
             host.Services.GetService<ILogger<CapturesViewModel>>());
         InitializeComponent();
+        ViewModel.TagsRefreshed += SyncTagCombo;
         _ready = true;
         Refresh();
     }
@@ -58,6 +61,7 @@ public sealed partial class CapturesView : UserControl
 
     public void DisposeSubscriptions()
     {
+        ViewModel.TagsRefreshed -= SyncTagCombo;
         _searchDebouncer.Dispose();
         ViewModel.Dispose();
     }
@@ -73,13 +77,39 @@ public sealed partial class CapturesView : UserControl
 
     private void SyncTagCombo()
     {
-        var target = ViewModel.SelectedTag;
-        if (TagFilterCombo.SelectedItem as string != target)
+        var previous = _suppressTagFilter;
+        _suppressTagFilter = true;
+        try
         {
-            TagFilterCombo.SelectedItem = ViewModel.AvailableTags.Contains(target)
+            var target = ViewModel.SelectedTag;
+            var resolved = ViewModel.AvailableTags.Contains(target)
                 ? target
                 : CapturesViewModel.AllTagsOption;
+            if (TagFilterCombo.SelectedItem as string != resolved)
+            {
+                TagFilterCombo.SelectedItem = resolved;
+            }
         }
+        finally
+        {
+            _suppressTagFilter = previous;
+        }
+    }
+
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.ItemContainer.ContentTemplateRoot is not Border border || border.FindName("ThumbImage") is not Image thumb)
+        {
+            return;
+        }
+
+        if (args.InRecycleQueue || args.Item is not CaptureRowViewModel row || !row.IsImage)
+        {
+            thumb.Source = null;
+            return;
+        }
+
+        thumb.Source = AttachmentUiHelper.TryLoadThumbnail(row.AttachmentPath, row.AttachmentName, row.MediaType, decodePixelWidth: 320);
     }
 
     private void AddCurrent()
@@ -93,6 +123,10 @@ public sealed partial class CapturesView : UserControl
     }
 
     private void OnAddCaptureClicked(object sender, RoutedEventArgs e) => AddCurrent();
+    private void OnAiOrganizeClicked(object sender, RoutedEventArgs e) => ViewModel.AiOrganizeInbox();
+    private void OnViewConvertedClicked(object sender, RoutedEventArgs e) => ViewModel.ViewLastConverted();
+    private void OnUndoConvertClicked(object sender, RoutedEventArgs e) => ViewModel.UndoLastConvert();
+    private void OnClearStatusClicked(object sender, RoutedEventArgs e) => ViewModel.ClearStatus();
 
     private void OnNewCaptureKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -102,6 +136,53 @@ public sealed partial class CapturesView : UserControl
         {
             e.Handled = true;
             AddCurrent();
+        }
+    }
+
+    private async void OnNewCapturePaste(object sender, TextControlPasteEventArgs e)
+    {
+        try
+        {
+            var data = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
+            if (!data.Contains(StandardDataFormats.Bitmap))
+            {
+                return;
+            }
+
+            e.Handled = true;
+            var reference = await data.GetBitmapAsync();
+            using var stream = await reference.OpenReadAsync();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            using var pngStream = new InMemoryRandomAccessStream();
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, pngStream);
+            var pixels = await decoder.GetPixelDataAsync();
+            encoder.SetPixelData(
+                decoder.BitmapPixelFormat,
+                decoder.BitmapAlphaMode,
+                decoder.PixelWidth,
+                decoder.PixelHeight,
+                decoder.DpiX,
+                decoder.DpiY,
+                pixels.DetachPixelData());
+            await encoder.FlushAsync();
+
+            var bytes = new byte[pngStream.Size];
+            using var reader = new DataReader(pngStream.GetInputStreamAt(0));
+            await reader.LoadAsync((uint)pngStream.Size);
+            reader.ReadBytes(bytes);
+
+            var caption = NewCaptureBox.Text;
+            var tags = TagsBox.Text;
+            if (await ViewModel.SavePastedImageAsync($"paste-{DateTime.Now:yyyyMMdd-HHmmss}.png", bytes, "image/png", caption, tags))
+            {
+                NewCaptureBox.Text = "";
+                TagsBox.Text = "";
+                SyncTagCombo();
+            }
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ReportError($"粘贴图片失败：{ex.Message}");
         }
     }
 
@@ -160,7 +241,7 @@ public sealed partial class CapturesView : UserControl
             MinWidth = 420,
             MinHeight = 120,
             MaxHeight = 280,
-            PlaceholderText = "速记内容",
+            PlaceholderText = row.HasAttachment ? "附言（可选）" : "速记内容",
         };
         ScrollViewer.SetVerticalScrollBarVisibility(textBox, ScrollBarVisibility.Auto);
         var tagsBox = new TextBox
@@ -175,6 +256,17 @@ public sealed partial class CapturesView : UserControl
             Visibility = Visibility.Collapsed,
         };
         var panel = new StackPanel { Spacing = 10 };
+        if (row.HasAttachment)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"关联附件：{row.AttachmentName}（{row.AttachmentMeta}）",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+            });
+        }
+
         panel.Children.Add(textBox);
         panel.Children.Add(tagsBox);
         panel.Children.Add(errorText);
@@ -189,7 +281,7 @@ public sealed partial class CapturesView : UserControl
         };
         dialog.PrimaryButtonClick += (_, args) =>
         {
-            if (string.IsNullOrWhiteSpace(textBox.Text))
+            if (string.IsNullOrWhiteSpace(textBox.Text) && !row.HasAttachment)
             {
                 args.Cancel = true;
                 errorText.Text = "速记内容不能为空。";
@@ -228,6 +320,28 @@ public sealed partial class CapturesView : UserControl
         }
     }
 
+    private void OnAskAnalyzeClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: CaptureRowViewModel row })
+        {
+            ViewModel.AskAssistantAnalyze(row);
+        }
+    }
+
+    private async void OnPreviewAttachmentClicked(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is not null && sender is FrameworkElement { DataContext: CaptureRowViewModel row })
+        {
+            await AttachmentUiHelper.ShowPreviewDialogAsync(
+                _host,
+                XamlRoot,
+                row.AttachmentPath,
+                row.AttachmentName,
+                row.MediaType,
+                () => ViewModel.AskAssistantAnalyze(row));
+        }
+    }
+
     private void OnMoreClicked(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: CaptureRowViewModel row } fe)
@@ -250,14 +364,29 @@ public sealed partial class CapturesView : UserControl
         var menu = new MenuFlyout();
         menu.Items.Add(MakeItem("编辑", "\uE70F", async () => await ShowEditDialogAsync(row)));
         menu.Items.Add(MakeItem("复制", "\uE8C8", () => ViewModel.CopyItem(row)));
-        menu.Items.Add(MakeItem("发送到对话", "\uE8BD", () => ViewModel.SendToChat(row)));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(MakeItem("交给助手分析", "\uE8BD", () => ViewModel.AskAssistantAnalyze(row)));
+        menu.Items.Add(MakeItem("交给助手拆解", "\uE8BD", () => ViewModel.AskAssistantBreakdown(row)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MakeItem("转为待办", "\uE73E", () => ViewModel.ConvertToTodo(row)));
         menu.Items.Add(MakeItem("转为笔记", "\uE70B", () => ViewModel.ConvertToNote(row)));
         if (row.HasAttachment && row.AttachmentPath is { } attach)
         {
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(MakeItem("打开附件", "\uE723", () => OpenAttachment(attach, revealFolder: false)));
+            menu.Items.Add(MakeItem("预览附件", "\uE723", async () =>
+            {
+                if (XamlRoot is not null)
+                {
+                    await AttachmentUiHelper.ShowPreviewDialogAsync(
+                        _host,
+                        XamlRoot,
+                        attach,
+                        row.AttachmentName,
+                        row.MediaType,
+                        () => ViewModel.AskAssistantAnalyze(row));
+                }
+            }));
+            menu.Items.Add(MakeItem("打开附件", "\uE8E5", () => OpenAttachment(attach, revealFolder: false)));
             menu.Items.Add(MakeItem("打开所在文件夹", "\uE838", () => OpenAttachment(attach, revealFolder: true)));
             menu.Items.Add(MakeItem("复制附件路径", "\uE8C8", () => ViewModel.CopyText(attach, "已复制附件路径")));
         }
@@ -301,38 +430,9 @@ public sealed partial class CapturesView : UserControl
 
     private void OpenAttachment(string path, bool revealFolder)
     {
-        try
+        if (!AttachmentUiHelper.TryOpen(path, revealFolder, out var error) && error is not null)
         {
-            if (revealFolder)
-            {
-                if (File.Exists(path))
-                {
-                    Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"/select,\"{path}\"", UseShellExecute = true });
-                    return;
-                }
-
-                var dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
-                {
-                    Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
-                    return;
-                }
-
-                ViewModel.ReportError($"附件路径不存在：{path}");
-                return;
-            }
-
-            if (!File.Exists(path) && !Directory.Exists(path))
-            {
-                ViewModel.ReportError($"附件不存在：{path}");
-                return;
-            }
-
-            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            ViewModel.ReportError($"打开失败：{ex.Message}");
+            ViewModel.ReportError(error);
         }
     }
 
@@ -394,7 +494,7 @@ public sealed partial class CapturesView : UserControl
             {
                 var items = await e.DataView.GetStorageItemsAsync();
                 var files = items.OfType<IStorageItem>().Select(i => (i.Name, i.Path)).ToList();
-                ViewModel.SaveDroppedFiles(files);
+                await ViewModel.SaveDroppedFilesAsync(files);
                 return;
             }
 

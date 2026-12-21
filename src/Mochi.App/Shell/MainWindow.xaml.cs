@@ -351,10 +351,10 @@ public sealed partial class MainWindow : Window
         _dailyView?.SelectSection(section, itemId);
     }
 
-    private void OnSummarizeRequested(string text)
+    private void OnSummarizeRequested(string text, IReadOnlyList<MessageReference>? references)
     {
         ShowMode(AppMode.Daily);
-        _dailyView?.OpenChatWithDraft(text);
+        _dailyView?.OpenChatWithDraft(text, references);
     }
 
     private void OnOpenConversationRequested(string conversationId)

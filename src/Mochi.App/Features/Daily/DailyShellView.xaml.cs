@@ -153,12 +153,17 @@ public sealed partial class DailyShellView : UserControl
         _vm.UpdateCanCreateNewChat();
     }
 
-    public void OpenChatWithDraft(string text)
+    public void OpenChatWithDraft(string text, IReadOnlyList<MessageReference>? references = null)
     {
         var conv = _vm.EnsureActiveConversation();
         _vm.ActiveConversationId = conv.Id;
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
+        if (references is { Count: > 0 })
+        {
+            _chatView.AddPendingReferences(references);
+        }
+
         _chatView.AppendDraftText(text);
         SectionHost.Content = _chatView;
         UpdateNavSelection();

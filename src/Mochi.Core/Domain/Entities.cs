@@ -113,7 +113,9 @@ public sealed record CaptureItem(
     string? AttachmentPath,
     string? Tags,
     long CreatedAt,
-    long UpdatedAt);
+    long UpdatedAt,
+    string? AttachmentName = null,
+    string? MediaType = null);
 
 public sealed record NoteItem(
     string Id,
@@ -122,7 +124,10 @@ public sealed record NoteItem(
     string? Tags,
     string? SourceConversationId,
     long CreatedAt,
-    long UpdatedAt);
+    long UpdatedAt,
+    string? AttachmentPath = null,
+    string? AttachmentName = null,
+    string? MediaType = null);
 
 public sealed record TodoItemRecord(
     string Id,
@@ -133,7 +138,10 @@ public sealed record TodoItemRecord(
     string? Tags,
     string? SourceConversationId,
     long CreatedAt,
-    long? CompletedAt);
+    long? CompletedAt,
+    string? AttachmentPath = null,
+    string? AttachmentName = null,
+    string? MediaType = null);
 
 public sealed record SlashCommand(
     string Id,

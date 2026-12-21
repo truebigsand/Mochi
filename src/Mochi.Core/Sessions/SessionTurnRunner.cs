@@ -24,7 +24,7 @@ internal sealed class SessionTurnRunner(
         IReadOnlyList<AttachmentInput> attachments,
         CancellationToken cancellationToken)
     {
-        var pathGuard = ctx.CreatePathGuard(conv);
+        var pathGuard = ctx.CreatePathGuard(conv, references);
         var userChatMessage = ctx.Composer.BuildUserChatMessage(text, references, attachments, pathGuard);
 
         var userBlocks = PromptComposer.BuildUserBlocks(text, references, attachments);

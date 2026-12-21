@@ -10,6 +10,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -29,10 +30,14 @@
                                    VerticalAlignment="Bottom"
                                    Margin="0,0,0,2" />
                     </StackPanel>
-                    <TextBlock Text="收集碎片想法、链接、剪贴板与文件；支持编辑、标签筛选、转笔记/待办及多选汇总。"
+                    <TextBlock Text="收集碎片想法、剪贴板截图与文件；转换待办/笔记后自动移出收件箱并支持撤销。"
                                Style="{StaticResource MutedCaptionStyle}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="34"
+                            Content="AI 整理收件箱"
+                            Click="OnAiOrganizeClicked" />
                     <Button Style="{StaticResource OutlineButtonStyle}"
                             Height="34"
                             Content="从剪贴板导入"
@@ -83,26 +88,20 @@
                 <TextBox x:Name="SearchBox"
                          Grid.Column="3"
                          Height="34"
-                         MinWidth="180"
+                         MinWidth="160"
                          VerticalAlignment="Center"
                          VerticalContentAlignment="Center"
-                         PlaceholderText="搜索速记正文或标签…"
+                         PlaceholderText="搜索速记正文、标签或附件…"
                          HorizontalAlignment="Stretch"
                          TextChanged="OnSearchChanged" />
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Style="{StaticResource GhostButtonStyle}"
-                            Height="30"
-                            Padding="8,0"
-                            FontSize="12"
-                            Content="重置筛选"
-                            Click="OnClearFiltersClicked" />
-                    <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
-                               FontSize="12"
-                               Foreground="{StaticResource MochiSuccessBrush}"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"
-                               MaxWidth="260" />
-                </StackPanel>
+                <Button Grid.Column="4"
+                        Style="{StaticResource GhostButtonStyle}"
+                        Height="34"
+                        Padding="8,0"
+                        FontSize="12"
+                        Content="重置筛选"
+                        VerticalAlignment="Center"
+                        Click="OnClearFiltersClicked" />
             </Grid>
         </Grid>
 
@@ -114,13 +113,14 @@
                 </Grid.RowDefinitions>
                 <TextBox x:Name="NewCaptureBox"
                          Grid.Row="0"
-                         PlaceholderText="记一条新速记（Ctrl+Enter 保存，也支持拖入文本或文件）…"
+                         PlaceholderText="记一条新速记（Ctrl+Enter 保存，支持拖入文件或 Ctrl+V 粘贴截图）…"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
                          MinHeight="58"
                          MaxHeight="160"
                          BorderBrush="{StaticResource MochiBorderBrush}"
                          CornerRadius="8"
+                         Paste="OnNewCapturePaste"
                          PreviewKeyDown="OnNewCaptureKeyDown" />
                 <Grid Grid.Row="1" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -147,6 +147,44 @@
         </Border>
 
         <Border Grid.Row="2"
+                Background="{StaticResource MochiSurfaceAltBrush}"
+                BorderBrush="{StaticResource MochiBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,6"
+                Visibility="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                           FontSize="12.5"
+                           Foreground="{StaticResource MochiSuccessBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="查看"
+                            Visibility="{x:Bind ViewModel.CanViewConverted, Mode=OneWay}"
+                            Click="OnViewConvertedClicked" />
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="撤销"
+                            Visibility="{x:Bind ViewModel.HasUndo, Mode=OneWay}"
+                            Click="OnUndoConvertClicked" />
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="24"
+                            Height="24"
+                            ToolTipService.ToolTip="关闭提示"
+                            AutomationProperties.Name="关闭提示"
+                            Click="OnClearStatusClicked">
+                        <FontIcon Glyph="&#xE711;" FontSize="10" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3"
                 Style="{StaticResource CardBorderStyle}"
                 Padding="12,8"
                 Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
@@ -197,7 +235,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="4">
             <StackPanel Spacing="6"
                         Margin="4,28,0,0"
                         HorizontalAlignment="Center"
@@ -211,7 +249,7 @@
                            FontWeight="SemiBold"
                            HorizontalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock Text="输入内容按 Ctrl+Enter 保存，或从剪贴板导入、拖入文件。"
+                <TextBlock Text="输入内容按 Ctrl+Enter 保存，粘贴截图或拖入文件。"
                            FontSize="12"
                            HorizontalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -219,7 +257,8 @@
             <ListView x:Name="CaptureListView"
                       SelectionMode="None"
                       HorizontalAlignment="Stretch"
-                      ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}">
+                      ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
+                      ContainerContentChanging="OnContainerContentChanging">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -247,29 +286,100 @@
                                           Click="OnItemCheckClicked" />
                                 <StackPanel Grid.Column="1" Spacing="6">
                                     <TextBlock Text="{x:Bind Text}"
+                                               Visibility="{x:Bind HasText}"
                                                FontSize="13"
                                                TextWrapping="Wrap"
                                                IsTextSelectionEnabled="True"
                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                LineHeight="21" />
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="6"
-                                                Visibility="{x:Bind HasAttachment}">
-                                        <Button Style="{StaticResource MiniActionButtonStyle}"
-                                                Padding="8,2"
-                                                ToolTipService.ToolTip="{x:Bind AttachmentPath}"
-                                                Click="OnOpenAttachmentClicked">
-                                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                                <FontIcon Glyph="&#xE723;" FontSize="11" />
-                                                <TextBlock Text="{x:Bind AttachmentName}" FontSize="11.5" MaxWidth="280" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
+
+                                    <StackPanel Spacing="6" Visibility="{x:Bind IsImage}">
+                                        <Button Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                HorizontalAlignment="Left"
+                                                ToolTipService.ToolTip="点击预览原图"
+                                                Click="OnPreviewAttachmentClicked">
+                                            <Border CornerRadius="8"
+                                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                    MaxWidth="280"
+                                                    MaxHeight="140">
+                                                <Image x:Name="ThumbImage"
+                                                       MaxWidth="280"
+                                                       MaxHeight="140"
+                                                       Stretch="Uniform" />
+                                            </Border>
                                         </Button>
-                                        <Button Style="{StaticResource GhostButtonStyle}"
-                                                FontSize="11.5"
-                                                Padding="6,2"
-                                                Content="打开目录"
-                                                Click="OnOpenAttachmentFolderClicked" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE91B;" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{x:Bind AttachmentName}" FontSize="11.5" MaxWidth="280" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{x:Bind AttachmentMeta}" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                            <Button Style="{StaticResource GhostButtonStyle}" FontSize="11" Padding="6,1" Content="打开目录" Click="OnOpenAttachmentFolderClicked" />
+                                            <Button Style="{StaticResource MiniActionButtonStyle}" FontSize="11" Padding="6,1" Content="交给助手分析" Click="OnAskAnalyzeClicked" />
+                                        </StackPanel>
                                     </StackPanel>
+
+                                    <Border Visibility="{x:Bind IsTextPreviewable}"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,8">
+                                        <StackPanel Spacing="6">
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE8A5;" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    <TextBlock Text="{x:Bind AttachmentName}" FontSize="12" FontWeight="SemiBold" MaxWidth="280" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{x:Bind AttachmentMeta}" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                                    <Button Style="{StaticResource MiniActionButtonStyle}" FontSize="11" Padding="6,1" Content="预览" Click="OnPreviewAttachmentClicked" />
+                                                    <Button Style="{StaticResource GhostButtonStyle}" FontSize="11" Padding="6,1" Content="打开目录" Click="OnOpenAttachmentFolderClicked" />
+                                                    <Button Style="{StaticResource MiniActionButtonStyle}" FontSize="11" Padding="6,1" Content="交给助手分析" Click="OnAskAnalyzeClicked" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="{x:Bind TextSnippet}"
+                                                       Visibility="{x:Bind HasTextSnippet}"
+                                                       FontFamily="{StaticResource MochiMonoFontFamily}"
+                                                       FontSize="11.5"
+                                                       MaxLines="3"
+                                                       TextWrapping="Wrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Visibility="{x:Bind IsOtherFile}"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,8">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon Glyph="&#xE7C3;" FontSize="18" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{x:Bind AttachmentName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind AttachmentMeta}" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource OutlineButtonStyle}" Height="28" Padding="8,0" FontSize="11.5" Content="交给助手分析" Click="OnAskAnalyzeClicked" />
+                                                <Button Style="{StaticResource MiniActionButtonStyle}" FontSize="11.5" Padding="6,2" Content="打开" Click="OnOpenAttachmentClicked" />
+                                                <Button Style="{StaticResource GhostButtonStyle}" FontSize="11.5" Padding="6,2" Content="打开目录" Click="OnOpenAttachmentFolderClicked" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />

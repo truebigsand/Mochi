@@ -12,5 +12,6 @@ public static class AppPaths
     public static string LogFilePath(string dataRoot) => Path.Combine(dataRoot, "mochi.log");
     public static string AttachmentsRoot(string dataRoot) => Path.Combine(dataRoot, "attachments");
     public static string ConversationAttachmentsDirectory(string dataRoot, string conversationId) => Path.Combine(AttachmentsRoot(dataRoot), conversationId);
+    public static string LibraryAttachmentsRoot(string dataRoot) => Path.Combine(AttachmentsRoot(dataRoot), "library");
     public static string SkillsDirectory(string dataRoot) => Path.Combine(dataRoot, "skills");
 }

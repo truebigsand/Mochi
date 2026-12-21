@@ -37,6 +37,7 @@ public sealed partial class NotesView : UserControl
             host.Dispatcher,
             host.Services.GetService<ILogger<NotesViewModel>>());
         InitializeComponent();
+        ViewModel.TagsRefreshed += SyncTagCombo;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         _host.Theme.ThemeChanged += OnThemeChanged;
         _ready = true;
@@ -74,6 +75,7 @@ public sealed partial class NotesView : UserControl
     public void DisposeSubscriptions()
     {
         FlushPendingSave();
+        ViewModel.TagsRefreshed -= SyncTagCombo;
         _searchDebouncer.Dispose();
         _autoSaveDebouncer.Dispose();
         _previewDebouncer.Dispose();
@@ -142,12 +144,22 @@ public sealed partial class NotesView : UserControl
 
     private void SyncTagCombo()
     {
-        var target = ViewModel.SelectedTag;
-        if (TagFilterCombo.SelectedItem as string != target)
+        var previous = _suppressTagFilter;
+        _suppressTagFilter = true;
+        try
         {
-            TagFilterCombo.SelectedItem = ViewModel.AvailableTags.Contains(target)
+            var target = ViewModel.SelectedTag;
+            var resolved = ViewModel.AvailableTags.Contains(target)
                 ? target
                 : NotesViewModel.AllTagsOption;
+            if (TagFilterCombo.SelectedItem as string != resolved)
+            {
+                TagFilterCombo.SelectedItem = resolved;
+            }
+        }
+        finally
+        {
+            _suppressTagFilter = previous;
         }
     }
 
@@ -303,6 +315,44 @@ public sealed partial class NotesView : UserControl
     private void OnNewNoteClicked(object sender, RoutedEventArgs e) => CreateAndFocusNote();
     private void OnSaveClicked(object sender, RoutedEventArgs e) => SaveNow(isAutoSave: false);
 
+    private void OnAiActionClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string action }) return;
+        FlushPendingSave();
+        ViewModel.AskAssistant(action);
+    }
+
+    private async void OnPreviewAttachmentClicked(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null || ViewModel.Current is not { } current) return;
+        await AttachmentUiHelper.ShowPreviewDialogAsync(
+            _host,
+            XamlRoot,
+            current.AttachmentPath,
+            ViewModel.AttachmentName,
+            current.MediaType,
+            () =>
+            {
+                FlushPendingSave();
+                ViewModel.AskAssistant("chat", current);
+            });
+    }
+
+    private void OnOpenAttachmentFolderClicked(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Current?.AttachmentPath is { } path && !AttachmentUiHelper.TryOpen(path, revealFolder: true, out var error) && error is not null)
+        {
+            ViewModel.ReportError(error);
+            ApplyStatusTone();
+        }
+    }
+
+    private async void OnClearAttachmentClicked(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.ClearAttachmentAsync();
+        ApplyStatusTone();
+    }
+
     private void OnSaveAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
@@ -380,7 +430,16 @@ public sealed partial class NotesView : UserControl
             if (useEditorText && ViewModel.IsDirty) SaveNow(isAutoSave: true);
             ViewModel.ConvertToTodo(_host.Notes.Get(note.Id) ?? note);
         }));
-        menu.Items.Add(MakeItem("发送到对话", "\uE8BD", () => ViewModel.SendToChat(title, body)));
+        menu.Items.Add(MakeItem("交给助手总结", "\uE8BD", () =>
+        {
+            if (useEditorText) FlushPendingSave();
+            ViewModel.AskAssistant("summarize", _host.Notes.Get(note.Id) ?? note);
+        }));
+        menu.Items.Add(MakeItem("交给助手讨论", "\uE8BD", () =>
+        {
+            if (useEditorText) FlushPendingSave();
+            ViewModel.SendToChat(_host.Notes.Get(note.Id) ?? note);
+        }));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MakeItem("删除", "\uE74D", async () =>
         {

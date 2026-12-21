@@ -194,11 +194,79 @@ internal sealed class SessionRuntimeContext(SessionEngineDependencies deps)
         return (profile, apiKey);
     }
 
-    public PathGuard CreatePathGuard(Conversation conv)
+    public PathGuard CreatePathGuard(Conversation conv, IReadOnlyList<MessageReference>? extraReferences = null)
     {
         var workspace = conv.WorkspaceId is null ? null : Workspaces.Get(conv.WorkspaceId);
         var root = workspace?.RootPath ?? Settings.GetDefaultWorkingDirectory();
-        return new PathGuard(root, Settings.GetWhitelistDirectories());
+        var readOnlyFiles = CollectReferencedLibraryFiles(conv.Id, extraReferences);
+        return new PathGuard(root, Settings.GetWhitelistDirectories(), readOnlyFiles);
+    }
+
+    private HashSet<string> CollectReferencedLibraryFiles(string conversationId, IReadOnlyList<MessageReference>? extraReferences)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string libRoot;
+        try
+        {
+            libRoot = PathGuard.Normalize(AppPaths.LibraryAttachmentsRoot(DataRoot));
+        }
+        catch (Exception)
+        {
+            return result;
+        }
+
+        void TryAddFromRef(string? kind, string? id)
+        {
+            if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(id))
+            {
+                return;
+            }
+
+            var path = kind.ToLowerInvariant() switch
+            {
+                "capture" => Captures.Get(id)?.AttachmentPath,
+                "note" => Notes.Get(id)?.AttachmentPath,
+                "todo" => Todos.Get(id)?.AttachmentPath,
+                _ => null,
+            };
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+
+            try
+            {
+                var normalized = PathGuard.Normalize(path);
+                if (PathGuard.IsWithin(normalized, libRoot) && File.Exists(normalized))
+                {
+                    result.Add(normalized);
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        foreach (var message in Conversations.GetMessages(conversationId))
+        {
+            foreach (var block in message.Blocks)
+            {
+                if (block.Kind == BlockKind.Reference)
+                {
+                    TryAddFromRef(block.RefKind, block.RefId);
+                }
+            }
+        }
+
+        if (extraReferences is not null)
+        {
+            foreach (var reference in extraReferences)
+            {
+                TryAddFromRef(reference.Kind, reference.Id);
+            }
+        }
+
+        return result;
     }
 
     public HashSet<string>? GetSessionAllowSnapshot(string conversationId)

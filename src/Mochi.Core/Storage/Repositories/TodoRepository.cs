@@ -5,12 +5,18 @@ namespace Mochi.Core.Storage.Repositories;
 
 public sealed class TodoRepository(Database db)
 {
+    private const string SelectColumns =
+        "id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at, attachment_path, attachment_name, media_type";
+
     public TodoItemRecord Add(
         string title,
         string? details = null,
         long? dueAt = null,
         string? tags = null,
-        string? sourceConversationId = null)
+        string? sourceConversationId = null,
+        string? attachmentPath = null,
+        string? attachmentName = null,
+        string? mediaType = null)
     {
         var trimmedTitle = title.Trim();
         if (trimmedTitle.Length == 0)
@@ -28,13 +34,16 @@ public sealed class TodoRepository(Database db)
             SqliteUtil.NormalizeOptional(tags),
             SqliteUtil.NormalizeOptional(sourceConversationId),
             now,
-            null);
+            null,
+            SqliteUtil.NormalizeOptional(attachmentPath),
+            SqliteUtil.NormalizeOptional(attachmentName),
+            SqliteUtil.NormalizeOptional(mediaType));
 
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO todos (id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at)
-            VALUES ($id, $title, $details, $status, $due, $tags, $src, $created, NULL)
+            INSERT INTO todos (id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at, attachment_path, attachment_name, media_type)
+            VALUES ($id, $title, $details, $status, $due, $tags, $src, $created, NULL, $attachment, $attachmentName, $mediaType)
             """;
         command.Parameters.AddWithValue("$id", item.Id);
         command.Parameters.AddWithValue("$title", item.Title);
@@ -44,6 +53,9 @@ public sealed class TodoRepository(Database db)
         command.Parameters.AddWithValue("$tags", (object?)item.Tags ?? DBNull.Value);
         command.Parameters.AddWithValue("$src", (object?)item.SourceConversationId ?? DBNull.Value);
         command.Parameters.AddWithValue("$created", item.CreatedAt);
+        command.Parameters.AddWithValue("$attachment", (object?)item.AttachmentPath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$attachmentName", (object?)item.AttachmentName ?? DBNull.Value);
+        command.Parameters.AddWithValue("$mediaType", (object?)item.MediaType ?? DBNull.Value);
         command.ExecuteNonQuery();
         return item;
     }
@@ -65,8 +77,15 @@ public sealed class TodoRepository(Database db)
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE todos
-            SET title = $title, details = $details, status = $status, due_at = $due,
-                tags = $tags, completed_at = $completed
+            SET title = $title,
+                details = $details,
+                status = $status,
+                due_at = $due,
+                tags = $tags,
+                completed_at = $completed,
+                attachment_path = $attachment,
+                attachment_name = $attachmentName,
+                media_type = $mediaType
             WHERE id = $id
             """;
         command.Parameters.AddWithValue("$title", trimmedTitle);
@@ -75,6 +94,9 @@ public sealed class TodoRepository(Database db)
         command.Parameters.AddWithValue("$due", (object?)item.DueAt ?? DBNull.Value);
         command.Parameters.AddWithValue("$tags", (object?)SqliteUtil.NormalizeOptional(item.Tags) ?? DBNull.Value);
         command.Parameters.AddWithValue("$completed", (object?)completedAt ?? DBNull.Value);
+        command.Parameters.AddWithValue("$attachment", (object?)SqliteUtil.NormalizeOptional(item.AttachmentPath) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$attachmentName", (object?)SqliteUtil.NormalizeOptional(item.AttachmentName) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$mediaType", (object?)SqliteUtil.NormalizeOptional(item.MediaType) ?? DBNull.Value);
         command.Parameters.AddWithValue("$id", item.Id);
         command.ExecuteNonQuery();
     }
@@ -105,10 +127,7 @@ public sealed class TodoRepository(Database db)
     {
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at
-            FROM todos WHERE id = $id
-            """;
+        command.CommandText = $"SELECT {SelectColumns} FROM todos WHERE id = $id";
         command.Parameters.AddWithValue("$id", id);
         using var reader = command.ExecuteReader();
         return reader.Read() ? Map(reader) : null;
@@ -126,7 +145,7 @@ public sealed class TodoRepository(Database db)
         }
 
         command.CommandText = $"""
-            SELECT id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at
+            SELECT {SelectColumns}
             FROM todos {where}
             ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END,
                      CASE WHEN due_at IS NULL THEN 1 ELSE 0 END,
@@ -155,10 +174,13 @@ public sealed class TodoRepository(Database db)
 
         using var connection = db.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, title, details, status, due_at, tags, source_conversation_id, created_at, completed_at
+        command.CommandText = $"""
+            SELECT {SelectColumns}
             FROM todos
-            WHERE title LIKE $q ESCAPE '\' OR details LIKE $q ESCAPE '\' OR tags LIKE $q ESCAPE '\'
+            WHERE title LIKE $q ESCAPE '\'
+               OR details LIKE $q ESCAPE '\'
+               OR tags LIKE $q ESCAPE '\'
+               OR attachment_name LIKE $q ESCAPE '\'
             ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC
             LIMIT $limit
             """;
@@ -169,6 +191,21 @@ public sealed class TodoRepository(Database db)
         while (reader.Read())
         {
             list.Add(Map(reader));
+        }
+
+        return list;
+    }
+
+    public List<string> ListReferencedAttachmentPaths()
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT attachment_path FROM todos WHERE attachment_path IS NOT NULL AND attachment_path <> ''";
+        using var reader = command.ExecuteReader();
+        var list = new List<string>();
+        while (reader.Read())
+        {
+            list.Add(reader.GetString(0));
         }
 
         return list;
@@ -211,5 +248,8 @@ public sealed class TodoRepository(Database db)
         reader.IsDBNull(5) ? null : reader.GetString(5),
         reader.IsDBNull(6) ? null : reader.GetString(6),
         reader.GetInt64(7),
-        reader.IsDBNull(8) ? null : reader.GetInt64(8));
+        reader.IsDBNull(8) ? null : reader.GetInt64(8),
+        reader.IsDBNull(9) ? null : reader.GetString(9),
+        reader.IsDBNull(10) ? null : reader.GetString(10),
+        reader.IsDBNull(11) ? null : reader.GetString(11));
 }

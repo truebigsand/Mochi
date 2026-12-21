@@ -30,6 +30,7 @@ public sealed partial class TodosView : UserControl
             host.Dispatcher,
             host.Services.GetService<ILogger<TodosViewModel>>());
         InitializeComponent();
+        ViewModel.TagsRefreshed += SyncTagCombo;
         _ready = true;
         Refresh();
     }
@@ -53,6 +54,7 @@ public sealed partial class TodosView : UserControl
 
     public void DisposeSubscriptions()
     {
+        ViewModel.TagsRefreshed -= SyncTagCombo;
         _searchDebouncer.Dispose();
         ViewModel.Dispose();
     }
@@ -68,12 +70,22 @@ public sealed partial class TodosView : UserControl
 
     private void SyncTagCombo()
     {
-        var target = ViewModel.SelectedTag;
-        if (TagFilterCombo.SelectedItem as string != target)
+        var previous = _suppressFilters;
+        _suppressFilters = true;
+        try
         {
-            TagFilterCombo.SelectedItem = ViewModel.AvailableTags.Contains(target)
+            var target = ViewModel.SelectedTag;
+            var resolved = ViewModel.AvailableTags.Contains(target)
                 ? target
                 : TodosViewModel.AllTagsOption;
+            if (TagFilterCombo.SelectedItem as string != resolved)
+            {
+                TagFilterCombo.SelectedItem = resolved;
+            }
+        }
+        finally
+        {
+            _suppressFilters = previous;
         }
     }
 
@@ -126,10 +138,10 @@ public sealed partial class TodosView : UserControl
 
     private void AddCurrent()
     {
-        if (ViewModel.TryAdd(NewTitleBox.Text, DueDateBox.Text, NewTagsBox.Text, NewDetailsBox.Text))
+        if (ViewModel.TryAdd(NewTitleBox.Text, NewDueDatePicker.Date, NewTagsBox.Text, NewDetailsBox.Text))
         {
             NewTitleBox.Text = "";
-            DueDateBox.Text = "";
+            NewDueDatePicker.Date = null;
             NewTagsBox.Text = "";
             NewDetailsBox.Text = "";
             SyncTagCombo();
@@ -247,9 +259,30 @@ public sealed partial class TodosView : UserControl
         }
 
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(MakeItem("交给助手拆解", "\uE8BD", () => ViewModel.AskAssistantBreakdown(row)));
+        menu.Items.Add(MakeItem("交给助手执行", "\uE8BD", () => ViewModel.AskAssistantExecute(row)));
+        if (row.HasAttachment && row.AttachmentPath is { } attach)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(MakeItem("预览附件", "\uE723", async () =>
+            {
+                if (XamlRoot is not null)
+                {
+                    await AttachmentUiHelper.ShowPreviewDialogAsync(_host, XamlRoot, attach, row.AttachmentName, row.MediaType, () => ViewModel.AskAssistantExecute(row));
+                }
+            }));
+            menu.Items.Add(MakeItem("打开所在文件夹", "\uE838", () =>
+            {
+                if (!AttachmentUiHelper.TryOpen(attach, revealFolder: true, out var err) && err is not null)
+                {
+                    ViewModel.ReportError(err);
+                }
+            }));
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MakeItem("复制", "\uE8C8", () => ViewModel.CopyItem(row)));
         menu.Items.Add(MakeItem("转为笔记", "\uE70B", () => ViewModel.ConvertToNote(row)));
-        menu.Items.Add(MakeItem("发送到对话", "\uE8BD", () => ViewModel.SendToChat(row)));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(MakeItem("删除", "\uE74D", async () => await ViewModel.DeleteAsync(row)));
         return menu;
@@ -286,6 +319,25 @@ public sealed partial class TodosView : UserControl
         }
     }
 
+    private async void OnPreviewAttachmentClicked(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is not null && sender is FrameworkElement { DataContext: TodoRowViewModel row })
+        {
+            await AttachmentUiHelper.ShowPreviewDialogAsync(_host, XamlRoot, row.AttachmentPath, row.AttachmentName, row.MediaType, () => ViewModel.AskAssistantExecute(row));
+        }
+    }
+
+    private void OnOpenAttachmentFolderClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TodoRowViewModel { AttachmentPath: { } path } })
+        {
+            if (!AttachmentUiHelper.TryOpen(path, revealFolder: true, out var err) && err is not null)
+            {
+                ViewModel.ReportError(err);
+            }
+        }
+    }
+
     private void OnMoreClicked(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: TodoRowViewModel row } fe)
@@ -314,8 +366,12 @@ public sealed partial class TodosView : UserControl
     private async void OnClearCompletedClicked(object sender, RoutedEventArgs e)
         => await ViewModel.ClearCompletedAsync();
 
+    private void OnAiPlanClicked(object sender, RoutedEventArgs e) => ViewModel.AskAssistantPlan();
     private void OnUndoToggleClicked(object sender, RoutedEventArgs e) => ViewModel.UndoLastToggle();
     private void OnAddClicked(object sender, RoutedEventArgs e) => AddCurrent();
+
+    private void OnNewTitleTextChanged(object sender, TextChangedEventArgs e)
+        => ViewModel.UpdateParsePreview(NewTitleBox.Text);
 
     private void OnNewTitleKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -326,19 +382,10 @@ public sealed partial class TodosView : UserControl
         }
     }
 
-    private void OnQuickCalendarDateSelected(CalendarView sender, CalendarViewSelectedDatesChangedEventArgs args)
-    {
-        if (sender.SelectedDates.Count > 0)
-        {
-            DueDateBox.Text = sender.SelectedDates[0].LocalDateTime.ToString("yyyy-MM-dd");
-            DateFlyout.Hide();
-        }
-    }
-
-    private void OnSetTodayClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = DateTime.Today.ToString("yyyy-MM-dd");
-    private void OnSetTomorrowClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
-    private void OnSetNextWeekClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = DateTime.Today.AddDays(7).ToString("yyyy-MM-dd");
-    private void OnClearDateClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = "";
+    private void OnSetTodayClicked(object sender, RoutedEventArgs e) => NewDueDatePicker.Date = DateTime.Today;
+    private void OnSetTomorrowClicked(object sender, RoutedEventArgs e) => NewDueDatePicker.Date = DateTime.Today.AddDays(1);
+    private void OnSetNextWeekClicked(object sender, RoutedEventArgs e) => NewDueDatePicker.Date = DateTime.Today.AddDays(7);
+    private void OnClearDateClicked(object sender, RoutedEventArgs e) => NewDueDatePicker.Date = null;
 
     private void OnStatFilterClicked(object sender, RoutedEventArgs e)
     {

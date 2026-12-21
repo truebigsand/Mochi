@@ -113,6 +113,25 @@ public sealed partial class ChatView : UserControl
 
     public void FocusInput() => ComposerBox.Focus(FocusState.Programmatic);
 
+    public void AddPendingReferences(IReadOnlyList<MessageReference> references)
+    {
+        var added = false;
+        foreach (var reference in references)
+        {
+            if (!_pendingRefs.Any(r => string.Equals(r.Kind, reference.Kind, StringComparison.OrdinalIgnoreCase) && r.Id == reference.Id))
+            {
+                _pendingRefs.Add(reference);
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            RefreshChips();
+            SaveCurrentDraft();
+        }
+    }
+
     public void AppendDraftText(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -541,7 +560,12 @@ public sealed partial class ChatView : UserControl
 
         foreach (var c in _host.Captures.Search(query, 4))
         {
-            var title = c.Text.ReplaceLineEndings(" ").Trim();
+            var rawTitle = !string.IsNullOrWhiteSpace(c.Text)
+                ? c.Text
+                : (!string.IsNullOrWhiteSpace(c.AttachmentName)
+                    ? c.AttachmentName!
+                    : (string.IsNullOrWhiteSpace(c.AttachmentPath) ? "未命名速记" : Path.GetFileName(c.AttachmentPath)));
+            var title = rawTitle.ReplaceLineEndings(" ").Trim();
             if (title.Length > 28) title = title[..28] + "…";
             refs.Add(($"速记 · {title}", new MessageReference("capture", c.Id, title)));
         }

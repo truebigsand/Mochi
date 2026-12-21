@@ -8,7 +8,7 @@ public sealed class NavigationService : INavigationService
     public event Action<AppMode>? ModeRequested;
     public event Action<string?>? SettingsRequested;
     public event Action<string, string?>? DailySectionRequested;
-    public event Action<string>? SummarizeRequested;
+    public event Action<string, IReadOnlyList<MessageReference>?>? SummarizeRequested;
     public event Action<string>? OpenConversationRequested;
     public event Action? NewConversationRequested;
     public event Action? OverlayToggleRequested;
@@ -38,11 +38,11 @@ public sealed class NavigationService : INavigationService
         DailySectionRequested?.Invoke(section, itemId);
     }
 
-    public void OpenDailyChatWithDraft(string text)
+    public void OpenDailyChatWithDraft(string text, IReadOnlyList<MessageReference>? references = null)
     {
         InSettings = false;
         CurrentMode = AppMode.Daily;
-        SummarizeRequested?.Invoke(text);
+        SummarizeRequested?.Invoke(text, references);
     }
 
     public void OpenConversation(string conversationId)

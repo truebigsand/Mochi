@@ -19,6 +19,12 @@ public sealed class TodoRowViewModel(TodoItemRecord item)
     public bool HasDetails => !string.IsNullOrWhiteSpace(Item.Details);
     public bool IsDone => Item.Status == TodoStatuses.Done;
     public bool HasDue => Item.DueAt is not null;
+    public bool HasAttachment => !string.IsNullOrWhiteSpace(Item.AttachmentPath);
+    public string? AttachmentPath => Item.AttachmentPath;
+    public string AttachmentName => !string.IsNullOrWhiteSpace(Item.AttachmentName)
+        ? Item.AttachmentName!
+        : (HasAttachment ? Path.GetFileName(Item.AttachmentPath!) : "");
+    public string? MediaType => Item.MediaType;
     public IReadOnlyList<string> TagList { get; } = AppUtilities.SplitTags(item.Tags);
     public bool HasTags => TagList.Count > 0;
     public bool HasCompletedAt => IsDone && Item.CompletedAt is not null;
@@ -90,6 +96,12 @@ public sealed partial class TodosViewModel : ViewModelBase
     private string _statusMessage = "";
 
     [ObservableProperty]
+    private string _parsePreviewText = "";
+
+    [ObservableProperty]
+    private bool _hasParsePreview;
+
+    [ObservableProperty]
     private bool _canUndoToggle;
 
     [ObservableProperty]
@@ -143,6 +155,8 @@ public sealed partial class TodosViewModel : ViewModelBase
         }));
     }
 
+    public event Action? TagsRefreshed;
+
     public ObservableCollection<TodoRowViewModel> Items { get; } = [];
     public ObservableCollection<string> AvailableTags { get; } = [AllTagsOption];
 
@@ -183,25 +197,45 @@ public sealed partial class TodosViewModel : ViewModelBase
         IsEmpty = Items.Count == 0;
     }
 
-    public bool TryAdd(string rawTitle, string rawDue, string rawTags = "", string rawDetails = "")
+    public void UpdateParsePreview(string rawTitle)
+    {
+        var parsed = TodoQuickParser.Parse(rawTitle);
+        if (!parsed.HasHints)
+        {
+            ParsePreviewText = "";
+            HasParsePreview = false;
+            return;
+        }
+
+        var parts = new List<string>();
+        if (parsed.DueDate is { } d) parts.Add($"截止 {d:yyyy-MM-dd}");
+        if (parsed.Tags.Count > 0) parts.Add("标签 " + string.Join(" ", parsed.Tags.Select(t => $"#{t}")));
+        ParsePreviewText = "已识别：" + string.Join(" · ", parts);
+        HasParsePreview = true;
+    }
+
+    public bool TryAdd(string rawTitle, DateTimeOffset? pickedDue, string rawTags = "", string rawDetails = "")
     {
         ValidationText = "";
-        var title = rawTitle.Trim();
-        if (title.Length == 0)
+        var trimmed = rawTitle.Trim();
+        if (trimmed.Length == 0)
         {
             ValidationText = "请输入待办标题。";
             return false;
         }
 
-        if (!TryParseDue(rawDue, out var dueAt, out var error))
-        {
-            ValidationText = error;
-            return false;
-        }
+        var parsed = TodoQuickParser.Parse(trimmed);
+        var title = parsed.Title;
+        var mergedTags = AppUtilities.NormalizeTags(string.Join(", ", AppUtilities.SplitTags(rawTags).Concat(parsed.Tags)));
+        var effectiveDue = pickedDue is { } p
+            ? SqliteUtil.EndOfLocalDayMs(p.LocalDateTime.Date)
+            : (parsed.DueDate is { } d ? SqliteUtil.EndOfLocalDayMs(d) : (long?)null);
 
-        _todos.Add(title, rawDetails, dueAt, AppUtilities.NormalizeTags(rawTags));
+        _todos.Add(title, rawDetails, effectiveDue, mergedTags);
         CanUndoToggle = false;
         _lastToggle = null;
+        ParsePreviewText = "";
+        HasParsePreview = false;
         StatusMessage = $"已添加：{title}";
         _events.Publish(new DataChangedEvent("todos"));
         Refresh();
@@ -302,16 +336,35 @@ public sealed partial class TodosViewModel : ViewModelBase
         if (row.HasDue) parts.Add($"- 截止日期：{row.DueLabel}");
         parts.Add($"- 状态：{(row.IsDone ? "已完成" : "未完成")}");
         if (row.HasDetails) parts.Add("\n" + row.Details);
-        var note = _notes.Add(row.Title, string.Join("\n", parts), row.Item.Tags);
+        var note = _notes.Add(
+            row.Title,
+            string.Join("\n", parts),
+            row.Item.Tags,
+            null,
+            row.Item.AttachmentPath,
+            row.Item.AttachmentName,
+            row.Item.MediaType);
         _events.Publish(new DataChangedEvent("notes"));
         StatusMessage = $"已转为笔记：{note.Title}";
     }
 
-    public void SendToChat(TodoRowViewModel row)
+    public void AskAssistantPlan()
     {
-        var text = row.HasDetails ? $"{row.Title}\n\n{row.Details}" : row.Title;
-        if (row.HasDue) text += $"\n\n截止时间：{row.DueLabel}";
-        _navigation.OpenDailyChatWithDraft(text);
+        var prompt = "请使用应用内工具查看当前未完成与逾期待办（可结合近期速记），帮我梳理今天的优先级、逾期项处置建议和可以合并的事项；如需批量调整请先用卡片向我确认。";
+        _navigation.OpenDailyChatWithDraft(prompt);
+    }
+
+    public void AskAssistantBreakdown(TodoRowViewModel row)
+    {
+        var reference = new MessageReference("todo", row.Id, row.Title);
+        _navigation.OpenDailyChatWithDraft("请把这条待办拆解为可执行的具体步骤，并结合内容帮我判断要不要写入备注或拆成多条子待办。", [reference]);
+    }
+
+    public void AskAssistantExecute(TodoRowViewModel row)
+    {
+        var reference = new MessageReference("todo", row.Id, row.Title);
+        var text = row.HasAttachment ? "请读取这条待办关联的附件与备注，并帮我推进完成。" : "请帮我推进完成这条待办。";
+        _navigation.OpenDailyChatWithDraft(text, [reference]);
     }
 
     public async Task DeleteAsync(TodoRowViewModel row)
@@ -352,6 +405,12 @@ public sealed partial class TodosViewModel : ViewModelBase
         StatusMessage = $"已清理 {doneItems.Count} 条已完成待办";
         _events.Publish(new DataChangedEvent("todos"));
         Refresh();
+    }
+
+    public void ReportError(string message)
+    {
+        StatusMessage = "";
+        ValidationText = message;
     }
 
     public void ClearFilters()
@@ -422,24 +481,10 @@ public sealed partial class TodosViewModel : ViewModelBase
         {
             SelectedTag = AllTagsOption;
         }
+
+        TagsRefreshed?.Invoke();
     }
 
     private static DateTime? GetLocalDate(long? unixMs)
         => unixMs is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().Date : null;
-
-    private static bool TryParseDue(string rawDue, out long? dueAt, out string error)
-    {
-        dueAt = null;
-        error = "";
-        var dueRaw = rawDue.Trim();
-        if (dueRaw.Length == 0) return true;
-        if (!SqliteUtil.TryParseLocalDay(dueRaw, out var parsed))
-        {
-            error = "日期格式需为 yyyy-MM-dd。";
-            return false;
-        }
-
-        dueAt = SqliteUtil.EndOfLocalDayMs(parsed);
-        return true;
-    }
 }

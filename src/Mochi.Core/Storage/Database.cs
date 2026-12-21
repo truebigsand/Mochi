@@ -51,9 +51,37 @@ public sealed class Database
             ddl.ExecuteNonQuery();
         }
 
+        EnsureColumn(connection, "captures", "attachment_name", "TEXT NULL");
+        EnsureColumn(connection, "captures", "media_type", "TEXT NULL");
+        EnsureColumn(connection, "notes", "attachment_path", "TEXT NULL");
+        EnsureColumn(connection, "notes", "attachment_name", "TEXT NULL");
+        EnsureColumn(connection, "notes", "media_type", "TEXT NULL");
+        EnsureColumn(connection, "todos", "attachment_path", "TEXT NULL");
+        EnsureColumn(connection, "todos", "attachment_name", "TEXT NULL");
+        EnsureColumn(connection, "todos", "media_type", "TEXT NULL");
+
         using var setVersion = connection.CreateCommand();
         setVersion.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         setVersion.ExecuteNonQuery();
+    }
+
+    private static void EnsureColumn(SqliteConnection connection, string table, string column, string definition)
+    {
+        using var info = connection.CreateCommand();
+        info.CommandText = $"PRAGMA table_info({table})";
+        using var reader = info.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        reader.Close();
+        using var alter = connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
+        alter.ExecuteNonQuery();
     }
 
     public void BackupTo(string targetPath)
@@ -162,7 +190,9 @@ public sealed class Database
             attachment_path TEXT NULL,
             tags TEXT NULL,
             created_at INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL);
+            updated_at INTEGER NOT NULL,
+            attachment_name TEXT NULL,
+            media_type TEXT NULL);
         CREATE INDEX IF NOT EXISTS ix_captures_created ON captures (created_at DESC);
 
         CREATE TABLE IF NOT EXISTS notes (
@@ -172,7 +202,10 @@ public sealed class Database
             tags TEXT NULL,
             source_conversation_id TEXT NULL,
             created_at INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL);
+            updated_at INTEGER NOT NULL,
+            attachment_path TEXT NULL,
+            attachment_name TEXT NULL,
+            media_type TEXT NULL);
         CREATE INDEX IF NOT EXISTS ix_notes_updated ON notes (updated_at DESC);
 
         CREATE TABLE IF NOT EXISTS todos (
@@ -184,7 +217,10 @@ public sealed class Database
             tags TEXT NULL,
             source_conversation_id TEXT NULL,
             created_at INTEGER NOT NULL,
-            completed_at INTEGER NULL);
+            completed_at INTEGER NULL,
+            attachment_path TEXT NULL,
+            attachment_name TEXT NULL,
+            media_type TEXT NULL);
 
         CREATE TABLE IF NOT EXISTS slash_commands (
             id TEXT PRIMARY KEY,
