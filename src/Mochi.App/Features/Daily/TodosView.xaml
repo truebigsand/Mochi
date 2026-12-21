@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Mochi.App.Features.Daily">
-    <Grid Background="Transparent" Padding="28,24,28,24" RowSpacing="14">
+    <Grid Background="Transparent" Padding="28,24,28,24" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -14,29 +14,111 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Spacing="2">
-                <TextBlock Text="待办" Style="{StaticResource SectionHeadingStyle}" />
-                <TextBlock Text="跟踪需要完成的事项与截止日期。" Style="{StaticResource MutedCaptionStyle}" />
-            </StackPanel>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+            <Grid Grid.Row="0">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="待办" Style="{StaticResource SectionHeadingStyle}" />
+                    <TextBlock Text="跟踪需要完成的事项、备注、标签与截止日期；点击或双击条目可编辑详情。"
+                               Style="{StaticResource MutedCaptionStyle}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="{x:Bind ViewModel.OpenCountText, Mode=OneWay}"
+                            Tag="open"
+                            Click="OnStatFilterClicked" />
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="{x:Bind ViewModel.OverdueCountText, Mode=OneWay}"
+                            Foreground="{StaticResource MochiDangerBrush}"
+                            Visibility="{x:Bind ViewModel.HasOverdue, Mode=OneWay}"
+                            Tag="overdue"
+                            Click="OnStatFilterClicked" />
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="{x:Bind ViewModel.TodayCountText, Mode=OneWay}"
+                            Foreground="{StaticResource MochiWarningBrush}"
+                            Visibility="{x:Bind ViewModel.HasToday, Mode=OneWay}"
+                            Tag="today"
+                            Click="OnStatFilterClicked" />
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="{x:Bind ViewModel.DoneCountText, Mode=OneWay}"
+                            Tag="done"
+                            Click="OnStatFilterClicked" />
+                    <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="30"
+                            Padding="10,0"
+                            FontSize="12"
+                            Content="清理已完成"
+                            Visibility="{x:Bind ViewModel.HasCompleted, Mode=OneWay}"
+                            Click="OnClearCompletedClicked" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <ComboBox x:Name="StatusFilterCombo"
-                          Width="128"
+                          Width="120"
                           Height="34"
                           VerticalAlignment="Center"
                           SelectedIndex="0"
                           SelectionChanged="OnFilterChanged">
                     <ComboBoxItem Content="未完成" Tag="open" />
+                    <ComboBoxItem Content="今天" Tag="today" />
+                    <ComboBoxItem Content="已逾期" Tag="overdue" />
+                    <ComboBoxItem Content="未来 7 天" Tag="week" />
                     <ComboBoxItem Content="已完成" Tag="done" />
                     <ComboBoxItem Content="全部" Tag="all" />
                 </ComboBox>
+                <ComboBox x:Name="TagFilterCombo"
+                          Grid.Column="1"
+                          Width="136"
+                          Height="34"
+                          VerticalAlignment="Center"
+                          ItemsSource="{x:Bind ViewModel.AvailableTags, Mode=OneWay}"
+                          SelectedIndex="0"
+                          SelectionChanged="OnTagFilterChanged" />
+                <ComboBox x:Name="SortCombo"
+                          Grid.Column="2"
+                          Width="112"
+                          Height="34"
+                          VerticalAlignment="Center"
+                          SelectedIndex="0"
+                          SelectionChanged="OnSortChanged">
+                    <ComboBoxItem Content="截止日期" Tag="due" />
+                    <ComboBoxItem Content="创建时间" Tag="created" />
+                    <ComboBoxItem Content="标题排序" Tag="title" />
+                </ComboBox>
                 <TextBox x:Name="SearchBox"
-                         Width="280"
+                         Grid.Column="3"
+                         MinWidth="180"
                          Height="34"
                          VerticalAlignment="Center"
                          VerticalContentAlignment="Center"
-                         PlaceholderText="搜索待办标题或备注…"
+                         HorizontalAlignment="Stretch"
+                         PlaceholderText="搜索待办标题、备注或标签…"
                          TextChanged="OnSearchChanged" />
-            </StackPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{StaticResource MochiSuccessBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="220" />
+                    <Button Style="{StaticResource MiniActionButtonStyle}"
+                            Content="撤销"
+                            Visibility="{x:Bind ViewModel.CanUndoToggle, Mode=OneWay}"
+                            Click="OnUndoToggleClicked" />
+                    <Button Style="{StaticResource GhostButtonStyle}"
+                            Height="30"
+                            Padding="8,0"
+                            FontSize="12"
+                            Content="重置筛选"
+                            Click="OnClearFiltersClicked" />
+                </StackPanel>
+            </Grid>
         </Grid>
 
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12">
@@ -44,7 +126,8 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="156" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="NewTitleBox"
@@ -60,15 +143,50 @@
                              VerticalContentAlignment="Center"
                              PlaceholderText="截止 yyyy-MM-dd"
                              KeyDown="OnNewTitleKeyDown" />
-                    <Button Grid.Column="2"
+                    <Button x:Name="CalendarButton"
+                            Grid.Column="2"
+                            Style="{StaticResource IconButtonStyle}"
+                            Width="34"
+                            Height="34"
+                            ToolTipService.ToolTip="选择日期"
+                            AutomationProperties.Name="选择截止日期">
+                        <FontIcon Glyph="&#xE787;" FontSize="14" />
+                        <Button.Flyout>
+                            <Flyout x:Name="DateFlyout" Placement="Bottom">
+                                <CalendarView SelectionMode="Single"
+                                              SelectedDatesChanged="OnQuickCalendarDateSelected" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Grid.Column="3"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Height="34"
                             Content="添加待办"
                             Click="OnAddClicked" />
                 </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="NewDetailsBox"
+                             Height="32"
+                             FontSize="12"
+                             VerticalContentAlignment="Center"
+                             PlaceholderText="备注（可选）"
+                             KeyDown="OnNewTitleKeyDown" />
+                    <TextBox x:Name="NewTagsBox"
+                             Grid.Column="1"
+                             Height="32"
+                             FontSize="12"
+                             VerticalContentAlignment="Center"
+                             PlaceholderText="标签（逗号分隔，可选）"
+                             KeyDown="OnNewTitleKeyDown" />
+                </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="今天" Click="OnSetTodayClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="明天" Click="OnSetTomorrowClicked" />
+                    <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="下周" Click="OnSetNextWeekClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="清除日期" Click="OnClearDateClicked" />
                     <TextBlock Text="{x:Bind ViewModel.ValidationText, Mode=OneWay}"
                                FontSize="12"
@@ -80,11 +198,24 @@
         </Border>
 
         <Grid Grid.Row="2">
-            <TextBlock Text="当前筛选条件下没有待办。"
-                       FontSize="13"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                       Margin="4,24,0,0"
-                       Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+            <StackPanel Spacing="6"
+                        Margin="4,28,0,0"
+                        HorizontalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                <FontIcon Glyph="&#xE73E;"
+                          FontSize="24"
+                          HorizontalAlignment="Center"
+                          Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <TextBlock Text="当前筛选条件下没有待办"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="在上方输入标题并按 Enter 添加。"
+                           FontSize="12"
+                           HorizontalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
             <ListView x:Name="TodoListView"
                       SelectionMode="None"
                       HorizontalAlignment="Stretch"
@@ -103,7 +234,9 @@
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"
                                 CornerRadius="10"
-                                Padding="14,10,14,10">
+                                Padding="14,10,12,10"
+                                RightTapped="OnRowRightTapped"
+                                DoubleTapped="OnRowDoubleTapped">
                             <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -115,7 +248,7 @@
                                           MinWidth="24"
                                           VerticalAlignment="Center"
                                           Click="OnCheckClicked" />
-                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                     <TextBlock x:Name="TitleText"
                                                Text="{x:Bind Title}"
                                                FontSize="13"
@@ -126,6 +259,36 @@
                                                TextTrimming="CharacterEllipsis"
                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                Visibility="{x:Bind HasDetails}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ItemsRepeater ItemsSource="{x:Bind TagList}"
+                                                       Visibility="{x:Bind HasTags}">
+                                            <ItemsRepeater.Layout>
+                                                <StackLayout Orientation="Horizontal" Spacing="4" />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <Button Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="4"
+                                                            Padding="6,1"
+                                                            MinHeight="20"
+                                                            FontSize="11"
+                                                            Click="OnTagChipClicked">
+                                                        <StackPanel Orientation="Horizontal" Spacing="1">
+                                                            <TextBlock Text="#" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                            <TextBlock Text="{x:Bind}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+                                        <TextBlock Text="{x:Bind CompletedLabel}"
+                                                   FontSize="11"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{x:Bind HasCompletedAt}" />
+                                    </StackPanel>
                                 </StackPanel>
                                 <Border x:Name="DueBadge"
                                         Grid.Column="2"
@@ -137,13 +300,29 @@
                                                Text="{x:Bind DueLabel}"
                                                FontSize="11" />
                                 </Border>
-                                <Button Grid.Column="3"
-                                        Content="删除"
-                                        Style="{StaticResource DangerButtonStyle}"
-                                        FontSize="12"
-                                        Padding="8,2,8,2"
-                                        VerticalAlignment="Center"
-                                        Click="OnDeleteClicked" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource IconButtonStyle}"
+                                            Width="28" Height="28"
+                                            ToolTipService.ToolTip="编辑"
+                                            AutomationProperties.Name="编辑待办"
+                                            Click="OnEditClicked">
+                                        <FontIcon Glyph="&#xE70F;" FontSize="12" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButtonStyle}"
+                                            Width="28" Height="28"
+                                            ToolTipService.ToolTip="更多操作"
+                                            AutomationProperties.Name="更多待办操作"
+                                            Click="OnMoreClicked">
+                                        <FontIcon Glyph="&#xE712;" FontSize="12" />
+                                    </Button>
+                                    <Button Style="{StaticResource IconButtonStyle}"
+                                            Width="28" Height="28"
+                                            ToolTipService.ToolTip="删除"
+                                            AutomationProperties.Name="删除待办"
+                                            Click="OnDeleteClicked">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                    </Button>
+                                </StackPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>

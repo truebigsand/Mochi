@@ -144,6 +144,27 @@ public static class AppUtilities
         return cleaned.Length == 0 ? fallback : cleaned;
     }
 
+    public static IReadOnlyList<string> SplitTags(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        return raw
+            .Split([',', '，', ';', '；', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.TrimStart('#').Trim())
+            .Where(t => t.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public static string? NormalizeTags(string? raw)
+    {
+        var tags = SplitTags(raw);
+        return tags.Count == 0 ? null : string.Join(", ", tags);
+    }
+
     public static string ProviderKindLabel(ProviderKind kind) => kind switch
     {
         ProviderKind.OpenAICompatible => "OpenAI 兼容",

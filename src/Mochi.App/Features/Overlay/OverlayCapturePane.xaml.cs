@@ -24,7 +24,8 @@ public sealed partial class OverlayCapturePane : UserControl
             host.Events,
             host.Clipboard,
             host.Dispatcher,
-            host.Services.GetService<ILogger<OverlayCaptureViewModel>>());
+            host.Services.GetService<ILogger<OverlayCaptureViewModel>>(),
+            host.Todos);
         InitializeComponent();
 
         _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
@@ -96,6 +97,14 @@ public sealed partial class OverlayCapturePane : UserControl
 
     private void OnSaveClicked(object sender, RoutedEventArgs e) => SaveCurrent();
     private void OnOpenCapturesClicked(object sender, RoutedEventArgs e) => OpenAllCapturesRequested?.Invoke();
+
+    private void OnToTodoClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: OverlayCaptureRowVm row })
+        {
+            ViewModel.ConvertToTodo(row);
+        }
+    }
 
     private void OnCopyClicked(object sender, RoutedEventArgs e)
     {

@@ -14,12 +14,20 @@ public sealed class OverlayCaptureRowVm(CaptureItem item)
     public CaptureItem Item { get; } = item;
     public string Id => Item.Id;
     public string Text => Item.Text;
-    public string MetaText => $"{AppUtilities.CaptureSourceLabel(Item.Source)} · {AppUtilities.FormatRelativeTime(Item.CreatedAt)}";
+    public string MetaText
+    {
+        get
+        {
+            var attach = string.IsNullOrWhiteSpace(Item.AttachmentPath) ? "" : " · 含附件";
+            return $"{AppUtilities.CaptureSourceLabel(Item.Source)} · {AppUtilities.FormatRelativeTime(Item.CreatedAt)}{attach}";
+        }
+    }
 }
 
 public sealed partial class OverlayCaptureViewModel : ViewModelBase
 {
     private readonly CaptureRepository _captures;
+    private readonly TodoRepository? _todos;
     private readonly AppEventBus _events;
     private readonly IClipboardService _clipboard;
     private readonly IUiDispatcher _dispatcher;
@@ -36,9 +44,11 @@ public sealed partial class OverlayCaptureViewModel : ViewModelBase
         AppEventBus events,
         IClipboardService clipboard,
         IUiDispatcher dispatcher,
-        ILogger<OverlayCaptureViewModel>? logger = null)
+        ILogger<OverlayCaptureViewModel>? logger = null,
+        TodoRepository? todos = null)
     {
         _captures = captures;
+        _todos = todos;
         _events = events;
         _clipboard = clipboard;
         _dispatcher = dispatcher;
@@ -109,6 +119,16 @@ public sealed partial class OverlayCaptureViewModel : ViewModelBase
             _logger?.LogWarning(ex, "复制速记内容失败。");
             HintRequested?.Invoke("复制失败", true);
         }
+    }
+
+    public void ConvertToTodo(OverlayCaptureRowVm row)
+    {
+        if (_todos is null) return;
+        var firstLine = row.Text.Split('\n', 2)[0].Trim();
+        var title = firstLine.Length > 48 ? firstLine[..48] : firstLine;
+        _todos.Add(title, row.Text, null, row.Item.Tags);
+        _events.Publish(new DataChangedEvent("todos"));
+        HintRequested?.Invoke("已转为待办", false);
     }
 
     public void Delete(OverlayCaptureRowVm row)

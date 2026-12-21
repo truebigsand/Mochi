@@ -131,6 +131,14 @@
                                             <Button Style="{StaticResource IconButtonStyle}"
                                                     Width="24"
                                                     Height="24"
+                                                    ToolTipService.ToolTip="转为待办"
+                                                    AutomationProperties.Name="转为待办"
+                                                    Click="OnToTodoClicked">
+                                                <FontIcon Glyph="&#xE73E;" FontSize="11" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButtonStyle}"
+                                                    Width="24"
+                                                    Height="24"
                                                     ToolTipService.ToolTip="复制内容"
                                                     AutomationProperties.Name="复制速记"
                                                     Click="OnCopyClicked">

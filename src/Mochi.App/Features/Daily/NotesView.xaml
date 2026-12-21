@@ -1,30 +1,41 @@
 <UserControl x:Class="Mochi.App.Features.Daily.NotesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="using:Mochi.App.Features.Daily">
+             xmlns:local="using:Mochi.App.Features.Daily"
+             Unloaded="OnUnloaded">
     <Grid Background="Transparent">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="268" />
+            <ColumnDefinition Width="272" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnSaveAccelerator" />
+            <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnNewNoteAccelerator" />
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearchAccelerator" />
         </Grid.KeyboardAccelerators>
 
         <Grid Grid.Column="0"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
               Padding="14,16,14,12"
-              RowSpacing="10">
+              RowSpacing="8">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0">
-                <TextBlock Text="笔记" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="笔记" Style="{StaticResource SectionHeadingStyle}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.CountText, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               VerticalAlignment="Bottom"
+                               Margin="0,0,0,2" />
+                </StackPanel>
                 <Button HorizontalAlignment="Right"
                         Style="{StaticResource PrimaryButtonStyle}"
                         Padding="10,4"
@@ -35,12 +46,37 @@
 
             <TextBox x:Name="SearchBox"
                      Grid.Row="1"
-                     PlaceholderText="搜索标题或正文…"
+                     PlaceholderText="搜索标题、正文或标签 (Ctrl+F)…"
                      FontSize="12"
                      TextChanged="OnSearchChanged" />
 
-            <Grid Grid.Row="2">
-                <TextBlock Text="还没有笔记。"
+            <Grid Grid.Row="2" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="TagFilterCombo"
+                          HorizontalAlignment="Stretch"
+                          FontSize="12"
+                          Height="32"
+                          ItemsSource="{x:Bind ViewModel.AvailableTags, Mode=OneWay}"
+                          SelectedIndex="0"
+                          SelectionChanged="OnTagFilterChanged" />
+                <ComboBox x:Name="SortCombo"
+                          Grid.Column="1"
+                          HorizontalAlignment="Stretch"
+                          FontSize="12"
+                          Height="32"
+                          SelectedIndex="0"
+                          SelectionChanged="OnSortChanged">
+                    <ComboBoxItem Content="最近更新" Tag="updated" />
+                    <ComboBoxItem Content="最近创建" Tag="created" />
+                    <ComboBoxItem Content="标题排序" Tag="title" />
+                </ComboBox>
+            </Grid>
+
+            <Grid Grid.Row="3">
+                <TextBlock Text="还没有匹配的笔记。"
                            FontSize="12"
                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                            Margin="6,14,0,0"
@@ -59,15 +95,33 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:NoteRowViewModel">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="{x:Bind Title}"
-                                           FontSize="13"
-                                           FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis" />
+                            <StackPanel Spacing="2"
+                                        Background="Transparent"
+                                        RightTapped="OnListRowRightTapped">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Title}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{x:Bind TimeText}"
+                                               FontSize="11"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
                                 <TextBlock Text="{x:Bind Preview}"
                                            FontSize="12"
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind TagSummary}"
+                                           FontSize="11"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource MochiInfoBrush}"
+                                           Visibility="{x:Bind HasTags}" />
                             </StackPanel>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -75,94 +129,210 @@
             </Grid>
         </Grid>
 
-        <Grid Grid.Column="1" Padding="28,24,28,24" RowSpacing="12">
+        <Grid Grid.Column="1" Padding="24,18,24,16" RowSpacing="10">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Border Visibility="{x:Bind ViewModel.IsDirty, Mode=OneWay}"
-                            Width="6"
-                            Height="6"
-                            CornerRadius="3"
-                            Background="{StaticResource MochiWarningBrush}" />
-                    <TextBlock Text="{x:Bind ViewModel.EditorMetaText, Mode=OneWay}"
-                               FontSize="12"
-                               Foreground="{StaticResource MochiTextMutedBrush}" />
-                </StackPanel>
+                <SelectorBar x:Name="ModeBar"
+                             SelectionChanged="OnModeSelectionChanged"
+                             VerticalAlignment="Center">
+                    <SelectorBarItem x:Name="EditModeItem" Text="编辑" Tag="edit" />
+                    <SelectorBarItem x:Name="SplitModeItem" Text="分栏" Tag="split" IsSelected="True" />
+                    <SelectorBarItem x:Name="PreviewModeItem" Text="预览" Tag="preview" />
+                </SelectorBar>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="32"
+                            Padding="10,0"
                             Content="导出 .md"
                             IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
                             Click="OnExportClicked" />
+                    <Button Style="{StaticResource OutlineButtonStyle}"
+                            Height="32"
+                            Padding="8,0"
+                            IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
+                            ToolTipService.ToolTip="更多操作"
+                            AutomationProperties.Name="更多笔记操作"
+                            Click="OnMoreClicked">
+                        <FontIcon Glyph="&#xE712;" FontSize="13" />
+                    </Button>
                     <Button Style="{StaticResource DangerButtonStyle}"
+                            Height="32"
+                            Padding="10,0"
                             Content="删除"
                             IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
                             Click="OnDeleteClicked" />
                     <Button Style="{StaticResource PrimaryButtonStyle}"
+                            Height="32"
+                            Padding="12,0"
                             Content="保存 (Ctrl+S)"
                             IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
                             Click="OnSaveClicked" />
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="1"
+            <Border x:Name="TitleCardBorder"
+                    Grid.Row="1"
                     Background="{StaticResource MochiSurfaceBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="12,6">
+                    Padding="12,6"
+                    Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
                 <Grid ColumnSpacing="10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="200" />
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="TitleBox"
                              Style="{StaticResource BorderlessTextBoxStyle}"
                              PlaceholderText="笔记标题"
                              FontSize="18"
                              FontWeight="SemiBold"
-                             IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
                              TextChanged="OnEditorChanged" />
+                    <Rectangle Grid.Column="1" Width="1" Height="20" Fill="{StaticResource MochiBorderBrush}" />
                     <TextBox x:Name="TagsBox"
-                             Grid.Column="1"
+                             Grid.Column="2"
                              Style="{StaticResource BorderlessTextBoxStyle}"
-                             PlaceholderText="标签（可选）"
+                             PlaceholderText="标签（逗号分隔，可选）"
                              FontSize="12"
-                             IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
                              TextChanged="OnEditorChanged" />
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2"
-                    Background="{StaticResource MochiSurfaceBrush}"
+            <Border x:Name="FormatToolbar"
+                    Grid.Row="2"
+                    Background="{StaticResource MochiSurfaceAltBrush}"
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="10"
-                    Padding="18,16">
-                <TextBox x:Name="BodyBox"
-                         Style="{StaticResource BorderlessTextBoxStyle}"
-                         PlaceholderText="在这里书写正文（支持纯文本或 Markdown 语法）…"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         FontSize="14"
-                         IsEnabled="{x:Bind ViewModel.HasNote, Mode=OneWay}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         TextChanged="OnEditorChanged" />
+                    CornerRadius="8"
+                    Padding="6,4"
+                    Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="H2" Tag="h2" ToolTipService.ToolTip="二级标题" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="B" FontWeight="Bold" Tag="bold" ToolTipService.ToolTip="粗体" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="I" FontStyle="Italic" Tag="italic" ToolTipService.ToolTip="斜体" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="行内代码" Tag="code" ToolTipService.ToolTip="行内代码" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="代码块" Tag="codeblock" ToolTipService.ToolTip="代码块" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="列表" Tag="list" ToolTipService.ToolTip="无序列表" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="任务" Tag="task" ToolTipService.ToolTip="任务复选框" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="引用" Tag="quote" ToolTipService.ToolTip="引用块" Click="OnFormatClicked" />
+                        <Button Style="{StaticResource MiniActionButtonStyle}" Content="链接" Tag="link" ToolTipService.ToolTip="插入链接" Click="OnFormatClicked" />
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
+
+            <Grid Grid.Row="3" ColumnSpacing="12" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="EditorCol" Width="*" />
+                    <ColumnDefinition x:Name="PreviewCol" Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="EditorBorder"
+                        Grid.Column="0"
+                        Background="{StaticResource MochiSurfaceBrush}"
+                        BorderBrush="{StaticResource MochiBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="16,14">
+                    <TextBox x:Name="BodyBox"
+                             Style="{StaticResource BorderlessTextBoxStyle}"
+                             PlaceholderText="在这里书写正文（支持 Markdown 语法，停顿后自动保存，Tab 缩进）…"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             FontSize="14"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             TextChanged="OnEditorChanged"
+                             KeyDown="OnBodyKeyDown" />
+                </Border>
+
+                <Border x:Name="PreviewBorder"
+                        Grid.Column="1"
+                        Background="{StaticResource MochiSurfaceBrush}"
+                        BorderBrush="{StaticResource MochiBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="18,14">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="10">
+                            <TextBlock x:Name="PreviewTitleText"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                            <TextBlock x:Name="PreviewTagsText"
+                                       FontSize="12"
+                                       Foreground="{StaticResource MochiInfoBrush}"
+                                       Visibility="Collapsed" />
+                            <Rectangle Height="1" Fill="{StaticResource MochiBorderBrush}" />
+                            <ContentPresenter x:Name="PreviewHost" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="4" Visibility="{x:Bind ViewModel.HasNote, Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border Visibility="{x:Bind ViewModel.IsDirty, Mode=OneWay}"
+                            Width="6"
+                            Height="6"
+                            CornerRadius="3"
+                            Background="{StaticResource MochiWarningBrush}" />
+                    <TextBlock x:Name="StatusMetaText"
+                               Text="{x:Bind ViewModel.EditorMetaText, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{StaticResource MochiTextMutedBrush}" />
+                </StackPanel>
+                <TextBlock Text="{x:Bind ViewModel.StatsText, Mode=OneWay}"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+            </Grid>
+
+            <StackPanel Grid.Row="1"
+                        Grid.RowSpan="4"
+                        Spacing="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind InvertBool(ViewModel.HasNote), Mode=OneWay}">
+                <FontIcon Glyph="&#xE70B;"
+                          FontSize="32"
+                          HorizontalAlignment="Center"
+                          Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <TextBlock Text="选择左侧笔记，或新建一篇"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           HorizontalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="支持 Markdown 编辑、分栏预览、自动保存与导出 .md。"
+                           FontSize="12"
+                           HorizontalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        HorizontalAlignment="Center"
+                        Content="新建第一篇笔记"
+                        Click="OnNewNoteClicked" />
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>
