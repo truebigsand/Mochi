@@ -76,16 +76,42 @@ public sealed partial class DailyShellView : UserControl
 
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     public void CreateNewConversation()
     {
+        if (IsActiveConversationEmpty())
+        {
+            _vm.ActiveSection = "chat";
+            _chatView.LoadConversation(_host.Conversations.Get(_vm.ActiveConversationId!));
+            SectionHost.Content = _chatView;
+            RefreshConversationList();
+            UpdateNavSelection();
+            UpdateNewChatEnabled();
+            _chatView.FocusInput();
+            return;
+        }
+
         var conv = _vm.CreateConversation();
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
         SectionHost.Content = _chatView;
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
+    }
+
+    private bool IsActiveConversationEmpty()
+        => _vm.ActiveConversationId is { } activeId
+           && _host.Conversations.Get(activeId) is not null
+           && _host.Conversations.GetMessages(activeId).Count == 0;
+
+    private void UpdateNewChatEnabled()
+    {
+        var disable = _vm.ActiveSection == "chat" && IsActiveConversationEmpty();
+        NewChatButton.IsEnabled = !disable;
+        ToolTipService.SetToolTip(NewChatButton, disable ? "当前已是新对话" : "新建日常对话");
     }
 
     public void OpenConversation(string conversationId)
@@ -102,6 +128,7 @@ public sealed partial class DailyShellView : UserControl
         SectionHost.Content = _chatView;
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     public void OpenChatWithDraft(string text)
@@ -114,6 +141,7 @@ public sealed partial class DailyShellView : UserControl
         SectionHost.Content = _chatView;
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     private void RefreshCounts()
@@ -356,6 +384,11 @@ public sealed partial class DailyShellView : UserControl
                 case ConversationChangedEvent or ConversationDeletedEvent:
                     RefreshConversationList();
                     UpdateNavSelection();
+                    UpdateNewChatEnabled();
+                    break;
+
+                case MessageUpsertedEvent msg when msg.Message.ConversationId == _vm.ActiveConversationId:
+                    UpdateNewChatEnabled();
                     break;
 
                 case DataChangedEvent:

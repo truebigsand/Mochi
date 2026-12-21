@@ -19,7 +19,8 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Button Grid.Row="0"
+            <Button x:Name="NewChatButton"
+                    Grid.Row="0"
                     Style="{StaticResource PrimaryButtonStyle}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
