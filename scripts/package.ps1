@@ -190,8 +190,10 @@ try {
                     [System.IO.File]::WriteAllBytes($cerPath, $publicCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
                 }
 
-                & $signtool.FullName verify /pa /all $msixPath | Out-Null
-                if ($LASTEXITCODE -eq 0) {
+                $null = & $signtool.FullName verify /pa /all $msixPath 2>&1
+                $verifyExit = $LASTEXITCODE
+                $global:LASTEXITCODE = 0
+                if ($verifyExit -eq 0) {
                     Write-Host "签名校验：通过（系统信任链有效）"
                 }
                 else {
