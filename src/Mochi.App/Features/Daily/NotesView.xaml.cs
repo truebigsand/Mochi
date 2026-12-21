@@ -1,209 +1,130 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Mochi.Core.Domain;
 using Mochi.App.Common;
+using Mochi.Core.Domain;
 
 namespace Mochi.App.Features.Daily;
 
 public sealed partial class NotesView : UserControl
 {
-    private readonly AppHost _host;
-    private readonly Window _ownerWindow;
-    private NoteItem? _current;
-    private bool _dirty;
+    private readonly Debouncer _searchDebouncer;
     private bool _suppressChange;
 
-    public NotesView(AppHost host, Window ownerWindow)
+    public NotesView(AppHost host, Window _)
     {
-        _host = host;
-        _ownerWindow = ownerWindow;
+        _searchDebouncer = new Debouncer(150, host.Dispatcher);
+        ViewModel = new NotesViewModel(host.Notes, host.Events, host.Dialogs);
         InitializeComponent();
         Refresh();
     }
 
+    public NotesViewModel ViewModel { get; }
+
     public void Refresh()
     {
-        var items = QueryNotes();
-        NotesListPanel.Children.Clear();
-
-        if (items.Count == 0)
+        var previousId = ViewModel.Current?.Id;
+        ViewModel.Refresh();
+        if (ViewModel.Current?.Id != previousId)
         {
-            NotesListPanel.Children.Add(new TextBlock
-            {
-                Text = "还没有笔记。",
-                FontSize = 12,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(6, 14, 0, 0),
-            });
-            UpdateEditorEnabled();
-            return;
+            LoadIntoEditor(ViewModel.Current);
         }
 
-        if (_current is null || items.All(n => n.Id != _current.Id))
-        {
-            LoadIntoEditor(items[0]);
-        }
-
-        foreach (var note in items)
-        {
-            var captured = note;
-            var isSelected = _current?.Id == captured.Id;
-            var preview = captured.BodyMd.ReplaceLineEndings(" ").Trim();
-            if (preview.Length > 42) preview = preview[..42] + "…";
-
-            var btn = new Button
-            {
-                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(10, 8, 10, 8),
-                Content = new StackPanel
-                {
-                    Spacing = 2,
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = captured.Title,
-                            FontSize = 13,
-                            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                        },
-                        new TextBlock
-                        {
-                            Text = string.IsNullOrWhiteSpace(preview) ? AppUtilities.FormatRelativeTime(captured.UpdatedAt) : preview,
-                            FontSize = 12,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                        },
-                    },
-                },
-            };
-            btn.Click += async (_, _) =>
-            {
-                if (!await ConfirmDiscardIfDirtyAsync()) return;
-                LoadIntoEditor(captured);
-                Refresh();
-            };
-            NotesListPanel.Children.Add(btn);
-        }
-
-        UpdateEditorEnabled();
+        SyncSelectedListItem();
     }
 
-    private List<NoteItem> QueryNotes()
+    public void DisposeSubscriptions()
     {
-        var query = SearchBox.Text.Trim();
-        return query.Length == 0 ? _host.Notes.List() : _host.Notes.Search(query);
+        _searchDebouncer.Dispose();
+        ViewModel.Dispose();
     }
 
     private void LoadIntoEditor(NoteItem? note)
     {
-        _current = note;
+        ViewModel.SelectNote(note);
         _suppressChange = true;
         TitleBox.Text = note?.Title ?? "";
         TagsBox.Text = note?.Tags ?? "";
         BodyBox.Text = note?.BodyMd ?? "";
         _suppressChange = false;
-        SetDirty(false);
-        EditorMetaText.Text = note is null
-            ? "选择或新建一篇笔记"
-            : $"更新于 {AppUtilities.FormatRelativeTime(note.UpdatedAt)}";
-        UpdateEditorEnabled();
     }
 
-    private void UpdateEditorEnabled()
+    private void SyncSelectedListItem()
     {
-        var hasNote = _current is not null;
-        TitleBox.IsEnabled = hasNote;
-        TagsBox.IsEnabled = hasNote;
-        BodyBox.IsEnabled = hasNote;
-        SaveButton.IsEnabled = hasNote;
-        ExportButton.IsEnabled = hasNote;
-        DeleteButton.IsEnabled = hasNote;
-    }
-
-    private void SetDirty(bool dirty)
-    {
-        _dirty = dirty;
-        DirtyDot.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private async Task<bool> ConfirmDiscardIfDirtyAsync()
-    {
-        if (!_dirty || XamlRoot is null) return true;
-        return await _host.Dialogs.ConfirmAsync(XamlRoot, "放弃未保存改动？", "当前笔记有未保存的编辑内容，切换将丢失改动。", "放弃改动", "继续编辑", danger: true);
-    }
-
-    private void SaveCurrent()
-    {
-        if (_current is null) return;
-        var updated = _current with
+        var target = ViewModel.Current is { } current
+            ? ViewModel.Notes.FirstOrDefault(n => n.Id == current.Id)
+            : null;
+        if (!ReferenceEquals(NotesListView.SelectedItem, target))
         {
-            Title = string.IsNullOrWhiteSpace(TitleBox.Text) ? "无标题笔记" : TitleBox.Text.Trim(),
-            Tags = TagsBox.Text.Trim(),
-            BodyMd = BodyBox.Text,
-        };
-        _host.Notes.Update(updated);
-        _current = _host.Notes.Get(updated.Id);
-        SetDirty(false);
-        EditorMetaText.Text = "已保存 · 刚刚";
-        _host.Events.Publish(new DataChangedEvent("notes"));
-        Refresh();
+            NotesListView.SelectedItem = target;
+        }
     }
 
-    private async void OnNewNoteClicked(object sender, RoutedEventArgs e)
+    private async void OnNoteItemClicked(object sender, ItemClickEventArgs e)
     {
-        if (!await ConfirmDiscardIfDirtyAsync()) return;
-        var created = _host.Notes.Add("新笔记", "");
-        _host.Events.Publish(new DataChangedEvent("notes"));
-        LoadIntoEditor(created);
-        Refresh();
-        TitleBox.SelectAll();
-        TitleBox.Focus(FocusState.Programmatic);
-    }
-
-    private void OnSaveClicked(object sender, RoutedEventArgs e) => SaveCurrent();
-
-    private void OnSaveAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        SaveCurrent();
-    }
-
-    private async void OnExportClicked(object sender, RoutedEventArgs e)
-    {
-        if (_current is null) return;
-        var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, TitleBox.Text.Trim() + ".md", "Markdown 文件", ".md");
-        if (path is null) return;
-        var md = $"# {TitleBox.Text.Trim()}\n\n{BodyBox.Text}\n";
-        await File.WriteAllTextAsync(path, md);
-        EditorMetaText.Text = "已导出到 " + Path.GetFileName(path);
-    }
-
-    private async void OnDeleteClicked(object sender, RoutedEventArgs e)
-    {
-        if (_current is null || XamlRoot is null) return;
-        if (!await _host.Dialogs.ConfirmAsync(XamlRoot, "删除笔记", $"确定删除「{_current.Title}」吗？", "删除", "取消", danger: true))
+        if (e.ClickedItem is not NoteRowViewModel row || row.Id == ViewModel.Current?.Id)
         {
             return;
         }
 
-        _host.Notes.Delete(_current.Id);
-        _current = null;
-        SetDirty(false);
-        _host.Events.Publish(new DataChangedEvent("notes"));
-        LoadIntoEditor(null);
-        Refresh();
+        if (!await ViewModel.ConfirmDiscardIfDirtyAsync())
+        {
+            SyncSelectedListItem();
+            return;
+        }
+
+        LoadIntoEditor(row.Note);
+        SyncSelectedListItem();
+    }
+
+    private async void OnNewNoteClicked(object sender, RoutedEventArgs e)
+    {
+        if (!await ViewModel.ConfirmDiscardIfDirtyAsync()) return;
+        var created = ViewModel.CreateNote();
+        LoadIntoEditor(created);
+        SyncSelectedListItem();
+        TitleBox.SelectAll();
+        TitleBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnSaveClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SaveCurrent(TitleBox.Text, TagsBox.Text, BodyBox.Text);
+        SyncSelectedListItem();
+    }
+
+    private void OnSaveAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        ViewModel.SaveCurrent(TitleBox.Text, TagsBox.Text, BodyBox.Text);
+        SyncSelectedListItem();
+    }
+
+    private async void OnExportClicked(object sender, RoutedEventArgs e)
+        => await ViewModel.ExportAsync(TitleBox.Text, BodyBox.Text);
+
+    private async void OnDeleteClicked(object sender, RoutedEventArgs e)
+    {
+        if (await ViewModel.DeleteCurrentAsync())
+        {
+            LoadIntoEditor(ViewModel.Current);
+            SyncSelectedListItem();
+        }
     }
 
     private void OnEditorChanged(object sender, TextChangedEventArgs e)
     {
-        if (_suppressChange || _current is null) return;
-        SetDirty(true);
-        EditorMetaText.Text = "有未保存更改";
+        if (_suppressChange || ViewModel.Current is null) return;
+        ViewModel.MarkDirty();
     }
 
-    private void OnSearchChanged(object sender, TextChangedEventArgs e) => Refresh();
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        var query = SearchBox.Text;
+        _searchDebouncer.Schedule(() =>
+        {
+            ViewModel.SearchQuery = query;
+            Refresh();
+        });
+    }
 }

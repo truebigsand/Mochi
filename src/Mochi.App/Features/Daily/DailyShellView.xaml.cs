@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Mochi.App.Common;
 using Mochi.App.Features.Chat;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
-using Mochi.Core.Sessions;
 
 namespace Mochi.App.Features.Daily;
 
@@ -13,10 +15,10 @@ public sealed partial class DailyShellView : UserControl
     private readonly Window _ownerWindow;
     private readonly DailyShellViewModel _vm;
     private readonly ChatView _chatView;
-    private readonly Dictionary<string, ListViewItem> _convItems = new(StringComparer.Ordinal);
-    private string _renderedListKey = "";
+    private readonly Debouncer _searchDebouncer;
     private bool _suppressPrimaryNav;
     private bool _suppressConvNav;
+    private bool _disposed;
     private CapturesView? _capturesView;
     private NotesView? _notesView;
     private TodosView? _todosView;
@@ -25,30 +27,46 @@ public sealed partial class DailyShellView : UserControl
     {
         _host = host;
         _ownerWindow = ownerWindow;
-        _vm = new DailyShellViewModel(host);
+        _searchDebouncer = new Debouncer(150, host.Dispatcher);
+        _vm = new DailyShellViewModel(
+            host.Conversations,
+            host.Settings,
+            host.Captures,
+            host.Notes,
+            host.Todos,
+            host.Providers,
+            host.Sessions,
+            host.Events,
+            host.Dispatcher);
         _chatView = new ChatView(host, ownerWindow, AppMode.Daily);
 
         InitializeComponent();
 
-        _host.Events.Published += OnAppEvent;
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+        _vm.ConversationsReloaded += OnConversationsReloaded;
+        _vm.ModelStatusChanged += ApplyModelStatus;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
         ApplyChrome();
-        RefreshCounts();
-        RefreshModelStatus();
-        RefreshConversationList();
+        _vm.RefreshCounts();
+        ApplyCounts();
+        _vm.RefreshModelStatus();
+        _vm.ReloadConversations();
 
         var initialSection = _host.Settings.Get(SettingKeys.DailySection, "chat");
         SelectSection(initialSection);
     }
 
+    public DailyShellViewModel ViewModel => _vm;
+
     public void SelectSection(string section)
     {
+        var previous = _vm.ActiveSection;
         _vm.ActiveSection = section;
         switch (section)
         {
             case "captures":
-                _capturesView ??= new CapturesView(_host, _ownerWindow);
+                _capturesView ??= new CapturesView(_host);
                 _capturesView.Refresh();
                 SectionHost.Content = _capturesView;
                 break;
@@ -70,24 +88,27 @@ public sealed partial class DailyShellView : UserControl
                 var conv = _vm.EnsureActiveConversation();
                 _chatView.LoadConversation(conv);
                 SectionHost.Content = _chatView;
+                if (previous != "chat" || _vm.ConversationsList.Count == 0)
+                {
+                    _vm.ReloadConversations();
+                }
+
                 break;
         }
 
-        RefreshConversationList();
         UpdateNavSelection();
-        UpdateNewChatEnabled();
+        _vm.UpdateCanCreateNewChat();
     }
 
     public void CreateNewConversation()
     {
-        if (IsActiveConversationEmpty())
+        if (_vm.IsActiveConversationEmpty())
         {
             _vm.ActiveSection = "chat";
             _chatView.LoadConversation(_host.Conversations.Get(_vm.ActiveConversationId!));
             SectionHost.Content = _chatView;
-            RefreshConversationList();
             UpdateNavSelection();
-            UpdateNewChatEnabled();
+            _vm.UpdateCanCreateNewChat();
             _chatView.FocusInput();
             return;
         }
@@ -96,21 +117,9 @@ public sealed partial class DailyShellView : UserControl
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
         SectionHost.Content = _chatView;
-        RefreshConversationList();
+        _vm.ReloadConversations();
         UpdateNavSelection();
-        UpdateNewChatEnabled();
-    }
-
-    private bool IsActiveConversationEmpty()
-        => _vm.ActiveConversationId is { } activeId
-           && _host.Conversations.Get(activeId) is not null
-           && _host.Conversations.GetMessages(activeId).Count == 0;
-
-    private void UpdateNewChatEnabled()
-    {
-        var disable = _vm.ActiveSection == "chat" && IsActiveConversationEmpty();
-        NewChatButton.IsEnabled = !disable;
-        ToolTipService.SetToolTip(NewChatButton, disable ? "当前已是新对话" : "新建日常对话");
+        _vm.UpdateCanCreateNewChat();
     }
 
     public void OpenConversation(string conversationId)
@@ -125,9 +134,8 @@ public sealed partial class DailyShellView : UserControl
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
         SectionHost.Content = _chatView;
-        RefreshConversationList();
         UpdateNavSelection();
-        UpdateNewChatEnabled();
+        _vm.UpdateCanCreateNewChat();
     }
 
     public void OpenChatWithDraft(string text)
@@ -138,105 +146,53 @@ public sealed partial class DailyShellView : UserControl
         _chatView.LoadConversation(conv);
         _chatView.AppendDraftText(text);
         SectionHost.Content = _chatView;
-        RefreshConversationList();
         UpdateNavSelection();
-        UpdateNewChatEnabled();
+        _vm.UpdateCanCreateNewChat();
     }
 
-    private void RefreshCounts()
+    public void DisposeSubscriptions()
     {
-        _vm.RefreshCounts();
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _searchDebouncer.Dispose();
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.ConversationsReloaded -= OnConversationsReloaded;
+        _vm.ModelStatusChanged -= ApplyModelStatus;
+        _host.Theme.ThemeChanged -= OnThemeChanged;
+        _chatView.DisposeSubscriptions();
+        _capturesView?.DisposeSubscriptions();
+        _notesView?.DisposeSubscriptions();
+        _todosView?.DisposeSubscriptions();
+        _vm.Dispose();
+    }
+
+    private void ApplyCounts()
+    {
         CapturesCountText.Text = _vm.CapturesCount > 0 ? _vm.CapturesCount.ToString() : "";
         NotesCountText.Text = _vm.NotesCount > 0 ? _vm.NotesCount.ToString() : "";
         TodosCountText.Text = _vm.OpenTodosCount > 0 ? _vm.OpenTodosCount.ToString() : "";
     }
 
-    private void RefreshModelStatus()
+    private void ApplyModelStatus()
     {
-        var label = _host.GetDefaultProviderLabel();
-        ModelStatusLabel.Text = label ?? "未配置模型（点击设置）";
-        ModelStatusDot.Background = _host.Theme.Brush(label is null ? "MochiWarningBrush" : "MochiSuccessBrush");
-        _chatView.RefreshProviders();
+        ModelStatusLabel.Text = _vm.ModelStatusLabel;
+        ModelStatusDot.Background = _host.Theme.Brush(_vm.HasProvider ? "MochiSuccessBrush" : "MochiWarningBrush");
     }
 
-    private void RefreshConversationList(bool force = false)
+    private void ApplyNewChatEnabled()
     {
-        var conversations = _vm.ListConversations();
-        var listKey = string.Join("\n", conversations.Select(c => $"{c.Id}|{c.Pinned}|{c.Title}"));
-        if (!force && listKey == _renderedListKey)
-        {
-            return;
-        }
+        NewChatButton.IsEnabled = _vm.CanCreateNewChat;
+        ToolTipService.SetToolTip(NewChatButton, _vm.CanCreateNewChat ? "新建日常对话" : "当前已是新对话");
+    }
 
-        _suppressConvNav = true;
-        try
-        {
-            _renderedListKey = listKey;
-            ConversationListView.Items.Clear();
-            _convItems.Clear();
-
-            if (conversations.Count == 0)
-            {
-                ConversationListView.Items.Add(new ListViewItem
-                {
-                    Content = new TextBlock
-                    {
-                        Text = "暂无对话",
-                        FontSize = 12,
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    },
-                    IsEnabled = false,
-                });
-                return;
-            }
-
-            foreach (var conv in conversations)
-            {
-                var captured = conv;
-                var row = new Grid();
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                if (captured.Pinned)
-                {
-                    row.Children.Add(new FontIcon
-                    {
-                        Glyph = "\uE718",
-                        FontSize = 11,
-                        Margin = new Thickness(0, 0, 6, 0),
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                }
-
-                var titleText = new TextBlock
-                {
-                    Text = captured.Title,
-                    FontSize = 13,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                Grid.SetColumn(titleText, 1);
-                row.Children.Add(titleText);
-
-                var item = new ListViewItem
-                {
-                    Tag = captured.Id,
-                    Content = row,
-                    MinHeight = 36,
-                    Padding = new Thickness(12, 6, 12, 6),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    ContextFlyout = BuildConversationMenu(captured),
-                };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, captured.Title);
-                _convItems[captured.Id] = item;
-                ConversationListView.Items.Add(item);
-            }
-        }
-        finally
-        {
-            _suppressConvNav = false;
-        }
+    private void OnConversationsReloaded()
+    {
+        EmptyConversationsText.Visibility = _vm.ConversationsList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNavSelection();
     }
 
     private void UpdateNavSelection()
@@ -262,10 +218,8 @@ public sealed partial class DailyShellView : UserControl
             }
         }
 
-        ListViewItem? convTarget = _vm.ActiveSection == "chat"
-                                   && _vm.ActiveConversationId is { } id
-                                   && _convItems.TryGetValue(id, out var found)
-            ? found
+        Conversation? convTarget = _vm.ActiveSection == "chat" && _vm.ActiveConversationId is { } id
+            ? _vm.ConversationsList.FirstOrDefault(c => c.Id == id)
             : null;
 
         if (!ReferenceEquals(ConversationListView.SelectedItem, convTarget))
@@ -282,17 +236,24 @@ public sealed partial class DailyShellView : UserControl
         }
     }
 
+    private void OnConversationRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: Conversation conv } fe)
+        {
+            return;
+        }
+
+        var menu = BuildConversationMenu(conv);
+        menu.ShowAt(fe, e.GetPosition(fe));
+        e.Handled = true;
+    }
+
     private MenuFlyout BuildConversationMenu(Conversation conv)
     {
         var menu = new MenuFlyout();
 
         var pinItem = new MenuFlyoutItem { Text = conv.Pinned ? "取消置顶" : "置顶对话" };
-        pinItem.Click += (_, _) =>
-        {
-            var updated = conv with { Pinned = !conv.Pinned };
-            _host.Conversations.Update(updated);
-            _host.Events.Publish(new ConversationChangedEvent(updated));
-        };
+        pinItem.Click += (_, _) => _vm.TogglePinAndPublish(conv);
         menu.Items.Add(pinItem);
 
         var renameItem = new MenuFlyoutItem { Text = "重命名" };
@@ -302,9 +263,7 @@ public sealed partial class DailyShellView : UserControl
             var next = await _host.Dialogs.ShowRenameAsync(XamlRoot, "重命名对话", conv.Title);
             if (next is not null)
             {
-                var updated = conv with { Title = next };
-                _host.Conversations.Update(updated);
-                _host.Events.Publish(new ConversationChangedEvent(updated));
+                _vm.RenameAndPublish(conv, next);
             }
         };
         menu.Items.Add(renameItem);
@@ -312,10 +271,19 @@ public sealed partial class DailyShellView : UserControl
         var exportItem = new MenuFlyoutItem { Text = "导出 Markdown" };
         exportItem.Click += async (_, _) =>
         {
-            var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
-            if (path is null) return;
-            var md = SessionExporter.ToMarkdown(conv, _host.Conversations.GetMessages(conv.Id));
-            await File.WriteAllTextAsync(path, md);
+            try
+            {
+                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
+                if (path is null) return;
+                await File.WriteAllTextAsync(path, _vm.ExportMarkdown(conv));
+            }
+            catch (Exception ex)
+            {
+                if (XamlRoot is not null)
+                {
+                    await _host.Dialogs.AlertAsync(XamlRoot, "导出失败", ex.Message);
+                }
+            }
         };
         menu.Items.Add(exportItem);
 
@@ -330,12 +298,10 @@ public sealed partial class DailyShellView : UserControl
                 return;
             }
 
-            _host.Sessions.ForgetConversation(conv.Id);
-            _host.Conversations.Delete(conv.Id);
-            _host.Events.Publish(new ConversationDeletedEvent(conv.Id));
-            if (_vm.ActiveConversationId == conv.Id)
+            var wasActive = _vm.ActiveConversationId == conv.Id;
+            _vm.DeleteConversation(conv.Id);
+            if (wasActive)
             {
-                _vm.ActiveConversationId = null;
                 SelectSection("chat");
             }
         };
@@ -355,50 +321,41 @@ public sealed partial class DailyShellView : UserControl
 
     private void OnConversationSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressConvNav || ConversationListView.SelectedItem is not ListViewItem item || item.Tag is not string convId)
+        if (_suppressConvNav || ConversationListView.SelectedItem is not Conversation conv)
         {
             return;
         }
 
-        OpenConversation(convId);
+        OpenConversation(conv.Id);
     }
 
     private void OnNewChatClicked(object sender, RoutedEventArgs e) => CreateNewConversation();
 
     private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        _vm.SearchQuery = sender.Text;
-        RefreshConversationList();
-        UpdateNavSelection();
+        var query = sender.Text;
+        _searchDebouncer.Schedule(() =>
+        {
+            _vm.SearchQuery = query;
+            _vm.ReloadConversations();
+        });
     }
 
     private void OnModelStatusClicked(object sender, RoutedEventArgs e) => _host.Navigation.OpenSettings("models");
 
-    private void OnAppEvent(AppEvent appEvent)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        DispatcherQueue.TryEnqueue(() =>
+        switch (e.PropertyName)
         {
-            switch (appEvent)
-            {
-                case ConversationChangedEvent or ConversationDeletedEvent:
-                    RefreshConversationList();
-                    UpdateNavSelection();
-                    UpdateNewChatEnabled();
-                    break;
-
-                case MessageUpsertedEvent msg when msg.Message.ConversationId == _vm.ActiveConversationId:
-                    UpdateNewChatEnabled();
-                    break;
-
-                case DataChangedEvent { Kind: "providers" }:
-                    RefreshModelStatus();
-                    break;
-
-                case DataChangedEvent:
-                    RefreshCounts();
-                    break;
-            }
-        });
+            case nameof(DailyShellViewModel.CapturesCount)
+                or nameof(DailyShellViewModel.NotesCount)
+                or nameof(DailyShellViewModel.OpenTodosCount):
+                ApplyCounts();
+                break;
+            case nameof(DailyShellViewModel.CanCreateNewChat):
+                ApplyNewChatEnabled();
+                break;
+        }
     }
 
     private void ApplyChrome()
@@ -408,11 +365,9 @@ public sealed partial class DailyShellView : UserControl
         ContentFrame.CornerRadius = isFluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
     }
 
-    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
+    private void OnThemeChanged() => _host.Dispatcher.TryEnqueue(() =>
     {
         ApplyChrome();
-        RefreshConversationList(force: true);
-        UpdateNavSelection();
-        RefreshModelStatus();
+        ApplyModelStatus();
     });
 }

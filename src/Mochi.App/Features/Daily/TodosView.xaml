@@ -1,6 +1,7 @@
 <UserControl x:Class="Mochi.App.Features.Daily.TodosView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Mochi.App.Features.Daily">
     <Grid Background="Transparent" Padding="28,24,28,24" RowSpacing="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -8,7 +9,6 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 双行页头 -->
         <Grid Grid.Row="0" RowSpacing="10">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -39,7 +39,6 @@
             </StackPanel>
         </Grid>
 
-        <!-- 快速添加 -->
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12">
             <StackPanel Spacing="8">
                 <Grid ColumnSpacing="8">
@@ -70,14 +69,85 @@
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="今天" Click="OnSetTodayClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="明天" Click="OnSetTomorrowClicked" />
                     <Button Style="{StaticResource GhostButtonStyle}" FontSize="12" Padding="8,2" Content="清除日期" Click="OnClearDateClicked" />
-                    <TextBlock x:Name="ValidationText" FontSize="12" Foreground="{StaticResource MochiDangerBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    <TextBlock Text="{x:Bind ViewModel.ValidationText, Mode=OneWay}"
+                               FontSize="12"
+                               Foreground="{StaticResource MochiDangerBrush}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0" />
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- 待办列表 -->
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="TodoListPanel" Spacing="6" MaxWidth="960" HorizontalAlignment="Stretch" />
-        </ScrollViewer>
+        <Grid Grid.Row="2">
+            <TextBlock Text="当前筛选条件下没有待办。"
+                       FontSize="13"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                       Margin="4,24,0,0"
+                       Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+            <ListView x:Name="TodoListView"
+                      SelectionMode="None"
+                      MaxWidth="960"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
+                      ContainerContentChanging="OnContainerContentChanging">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0,3,0,3" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:TodoRowViewModel">
+                        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="14,10,14,10">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{x:Bind IsDone, Mode=OneTime}"
+                                          MinWidth="24"
+                                          VerticalAlignment="Center"
+                                          Click="OnCheckClicked" />
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TitleText"
+                                               Text="{x:Bind Title}"
+                                               FontSize="13"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="{x:Bind Details}"
+                                               FontSize="12"
+                                               MaxLines="2"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                               Visibility="{x:Bind HasDetails}" />
+                                </StackPanel>
+                                <Border x:Name="DueBadge"
+                                        Grid.Column="2"
+                                        CornerRadius="4"
+                                        Padding="6,2,6,2"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind HasDue}">
+                                    <TextBlock x:Name="DueText"
+                                               Text="{x:Bind DueLabel}"
+                                               FontSize="11" />
+                                </Border>
+                                <Button Grid.Column="3"
+                                        Content="删除"
+                                        Style="{StaticResource DangerButtonStyle}"
+                                        FontSize="12"
+                                        Padding="8,2,8,2"
+                                        VerticalAlignment="Center"
+                                        Click="OnDeleteClicked" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
     </Grid>
 </UserControl>

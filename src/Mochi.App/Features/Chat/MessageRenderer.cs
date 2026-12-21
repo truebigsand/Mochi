@@ -551,8 +551,9 @@ public sealed class MessageRenderer(
             pkg.SetText(text);
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"Copy message failed: {ex.Message}");
         }
     }
 }

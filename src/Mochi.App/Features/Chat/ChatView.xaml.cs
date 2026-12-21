@@ -1,8 +1,10 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
+using Mochi.App.Common;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 using Windows.ApplicationModel.DataTransfer;
@@ -18,19 +20,29 @@ public sealed partial class ChatView : UserControl
     private readonly Window _ownerWindow;
     private readonly ChatViewModel _vm;
     private readonly MessageRenderer _renderer;
+    private readonly ILogger<ChatView>? _logger;
+    private readonly Debouncer _popupDebouncer;
+    private readonly List<MessageReference> _pendingRefs = [];
+    private readonly List<AttachmentInput> _pendingAttachments = [];
     private bool _stickyBottom = true;
     private bool _suppressProviderChange;
     private bool _suppressComposerChange;
-    private readonly List<MessageReference> _pendingRefs = [];
-    private readonly List<AttachmentInput> _pendingAttachments = [];
-    private readonly List<string> _renderedMessageIds = [];
     private string? _popupMode;
+    private bool _disposed;
 
     public ChatView(AppHost host, Window ownerWindow, AppMode mode)
     {
         _host = host;
         _ownerWindow = ownerWindow;
-        _vm = new ChatViewModel(host, mode);
+        _logger = host.Services.GetService<ILogger<ChatView>>();
+        _popupDebouncer = new Debouncer(150, host.Dispatcher);
+        _vm = new ChatViewModel(
+            mode,
+            host.Conversations,
+            host.Providers,
+            host.Sessions,
+            host.Events,
+            host.Dispatcher);
         _renderer = new MessageRenderer(
             host,
             onApproval: HandleApprovalAsync,
@@ -43,20 +55,21 @@ public sealed partial class ChatView : UserControl
         InitializeComponent();
 
         var maxWidth = mode == AppMode.Work ? 1040.0 : 820.0;
-        MessagesContainer.MaxWidth = maxWidth;
+        MessagesRepeater.MaxWidth = maxWidth;
         ComposerOuter.MaxWidth = maxWidth;
+        MessagesRepeater.ItemsSource = _vm.Messages;
+        MessagesRepeater.ElementPrepared += OnMessageElementPrepared;
+        MessagesRepeater.ElementClearing += OnMessageElementClearing;
 
         _vm.PropertyChanged += OnViewModelPropertyChanged;
-        _host.Events.Published += OnAppEvent;
-        _host.Theme.ThemeChanged += OnThemeChanged;
-        Unloaded += (_, _) =>
-        {
-            SaveCurrentDraft();
-        };
+        _vm.ProvidersChanged += RefreshProviders;
+        _vm.MessageUpdatedInPlace += OnMessageUpdatedInPlace;
+        Unloaded += (_, _) => SaveCurrentDraft();
 
+        BuildEmptyState();
         RefreshProviders();
         RefreshBannerAndButtons();
-        RenderEmptyState();
+        UpdateEmptyStateVisibility();
     }
 
     public ChatViewModel ViewModel => _vm;
@@ -84,12 +97,17 @@ public sealed partial class ChatView : UserControl
             _suppressComposerChange = false;
         }
 
+        _stickyBottom = true;
         RefreshChips();
         RefreshProviders();
         RefreshToolGroupsLabel();
         RefreshHarnessBar();
         RefreshBannerAndButtons();
-        RenderAllMessages(forceFull: true);
+        UpdateEmptyStateVisibility();
+        if (!_vm.IsEmpty)
+        {
+            ScrollToBottom();
+        }
     }
 
     public void FocusInput() => ComposerBox.Focus(FocusState.Programmatic);
@@ -114,7 +132,7 @@ public sealed partial class ChatView : UserControl
         {
             var providers = _vm.ListProviders();
             ProviderCombo.ItemsSource = providers;
-            var targetId = _vm.SelectedProviderId ?? _host.Providers.GetDefault()?.Id;
+            var targetId = _vm.SelectedProviderId ?? _vm.GetDefaultProviderId();
             var selected = providers.FirstOrDefault(p => p.Id == targetId) ?? providers.FirstOrDefault();
             ProviderCombo.SelectedItem = selected;
             NoProviderBanner.Visibility = providers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -127,9 +145,46 @@ public sealed partial class ChatView : UserControl
 
     public void DisposeSubscriptions()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        MessagesRepeater.ElementPrepared -= OnMessageElementPrepared;
+        MessagesRepeater.ElementClearing -= OnMessageElementClearing;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
-        _host.Events.Published -= OnAppEvent;
-        _host.Theme.ThemeChanged -= OnThemeChanged;
+        _vm.ProvidersChanged -= RefreshProviders;
+        _vm.MessageUpdatedInPlace -= OnMessageUpdatedInPlace;
+        _popupDebouncer.Dispose();
+        _vm.Dispose();
+    }
+
+    private void OnMessageElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+    {
+        if (args.Element is not Border host || args.Index < 0 || args.Index >= _vm.Messages.Count)
+        {
+            return;
+        }
+
+        var maxWidth = _vm.Mode == AppMode.Work ? 1040.0 : 820.0;
+        host.Child = _renderer.Render(_vm.Messages[args.Index], maxWidth);
+    }
+
+    private void OnMessageElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
+    {
+        if (args.Element is Border host)
+        {
+            host.Child = null;
+        }
+    }
+
+    private void OnMessageUpdatedInPlace()
+    {
+        if (_stickyBottom)
+        {
+            ScrollToBottom();
+        }
     }
 
     private void SaveCurrentDraft()
@@ -147,92 +202,12 @@ public sealed partial class ChatView : UserControl
         draft.Attachments.AddRange(_pendingAttachments);
     }
 
-    private void RenderAllMessages(bool forceFull = false)
+    private void BuildEmptyState()
     {
-        var messages = _vm.LoadMessages();
-        if (messages.Count == 0)
-        {
-            _renderedMessageIds.Clear();
-            MessagesContainer.Children.Clear();
-            RenderEmptyState();
-            return;
-        }
-
-        var maxWidth = _vm.Mode == AppMode.Work ? 1040.0 : 820.0;
-
-        // 流式生成或末尾状态更新时，仅原地替换最后一条消息，保留历史消息的滚动与选区状态。
-        if (!forceFull
-            && _renderedMessageIds.Count > 0
-            && messages.Count == _renderedMessageIds.Count
-            && MessagesContainer.Children.Count == _renderedMessageIds.Count
-            && PrefixMatches(_renderedMessageIds, messages, messages.Count))
-        {
-            MessagesContainer.Children[^1] = _renderer.Render(messages[^1], maxWidth);
-            if (_stickyBottom)
-            {
-                ScrollToBottom();
-            }
-
-            return;
-        }
-
-        if (!forceFull
-            && _renderedMessageIds.Count > 0
-            && messages.Count == _renderedMessageIds.Count + 1
-            && MessagesContainer.Children.Count == _renderedMessageIds.Count
-            && PrefixMatches(_renderedMessageIds, messages, _renderedMessageIds.Count))
-        {
-            _renderedMessageIds.Add(messages[^1].Id);
-            MessagesContainer.Children.Add(_renderer.Render(messages[^1], maxWidth));
-            if (_stickyBottom)
-            {
-                ScrollToBottom();
-            }
-
-            return;
-        }
-
-        _renderedMessageIds.Clear();
-        MessagesContainer.Children.Clear();
-        foreach (var msg in messages)
-        {
-            _renderedMessageIds.Add(msg.Id);
-            MessagesContainer.Children.Add(_renderer.Render(msg, maxWidth));
-        }
-
-        if (_stickyBottom)
-        {
-            ScrollToBottom();
-        }
-    }
-
-    private static bool PrefixMatches(List<string> renderedIds, List<MessageEntry> messages, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            if (!string.Equals(renderedIds[i], messages[i].Id, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private void RenderEmptyState()
-    {
-        MessagesContainer.Children.Clear();
+        EmptyStatePanel.Children.Clear();
         var isWork = _vm.Mode == AppMode.Work;
 
-        var panel = new StackPanel
-        {
-            Spacing = 14,
-            Margin = new Thickness(0, 64, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MaxWidth = 560,
-        };
-
-        panel.Children.Add(new TextBlock
+        EmptyStatePanel.Children.Add(new TextBlock
         {
             Text = isWork ? "工作区已就绪" : "今天想处理什么？",
             FontSize = 22,
@@ -241,7 +216,7 @@ public sealed partial class ChatView : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
         });
 
-        panel.Children.Add(new TextBlock
+        EmptyStatePanel.Children.Add(new TextBlock
         {
             Text = isWork
                 ? "可直接读写代码、执行审批命令、操作 Git、调用 MCP 工具与子代理。"
@@ -278,8 +253,13 @@ public sealed partial class ChatView : UserControl
             grid.Children.Add(btn);
         }
 
-        panel.Children.Add(grid);
-        MessagesContainer.Children.Add(panel);
+        EmptyStatePanel.Children.Add(grid);
+    }
+
+    private void UpdateEmptyStateVisibility()
+    {
+        EmptyStatePanel.Visibility = _vm.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        MessagesRepeater.Visibility = _vm.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void RefreshBannerAndButtons()
@@ -292,8 +272,7 @@ public sealed partial class ChatView : UserControl
 
     private void RefreshToolGroupsLabel()
     {
-        var count = _vm.EnabledToolGroups.Count;
-        ToolGroupsLabel.Text = $"工具 ({count})";
+        ToolGroupsLabel.Text = $"工具 ({_vm.EnabledToolGroups.Count})";
     }
 
     private void RefreshHarnessBar()
@@ -416,7 +395,6 @@ public sealed partial class ChatView : UserControl
             return;
         }
 
-        // 若匹配 /斜杠指令，则自动展开指令提示词。
         if (text.StartsWith('/'))
         {
             var commandName = text[1..].Trim();
@@ -435,6 +413,7 @@ public sealed partial class ChatView : UserControl
         _suppressComposerChange = true;
         ComposerBox.Text = "";
         _suppressComposerChange = false;
+        _popupDebouncer.Cancel();
         PopupHost.Visibility = Visibility.Collapsed;
         _popupMode = null;
         _vm.Drafts.Clear(_vm.Conversation.Id);
@@ -442,7 +421,6 @@ public sealed partial class ChatView : UserControl
 
         _stickyBottom = true;
         await _vm.SendAsync(text, refs, atts);
-        RenderAllMessages();
     }
 
     private void OnComposerTextChanged(object sender, TextChangedEventArgs e)
@@ -456,21 +434,24 @@ public sealed partial class ChatView : UserControl
         var text = ComposerBox.Text;
         if (text.StartsWith('/') && !text.Contains('\n'))
         {
-            ShowSlashPopup(text[1..].Trim());
+            var q = text[1..].Trim();
+            _popupDebouncer.Schedule(() => ShowSlashPopup(q));
         }
         else if (text.EndsWith('@'))
         {
-            ShowReferencePopup("");
+            _popupDebouncer.Schedule(() => ShowReferencePopup(""));
         }
         else
         {
             var atIndex = text.LastIndexOf('@');
             if (atIndex >= 0 && _popupMode == "ref" && !text[atIndex..].Contains(' '))
             {
-                ShowReferencePopup(text[(atIndex + 1)..]);
+                var q = text[(atIndex + 1)..];
+                _popupDebouncer.Schedule(() => ShowReferencePopup(q));
             }
             else
             {
+                _popupDebouncer.Cancel();
                 PopupHost.Visibility = Visibility.Collapsed;
                 _popupMode = null;
             }
@@ -599,6 +580,7 @@ public sealed partial class ChatView : UserControl
     {
         if (e.Key == VirtualKey.Escape && PopupHost.Visibility == Visibility.Visible)
         {
+            _popupDebouncer.Cancel();
             PopupHost.Visibility = Visibility.Collapsed;
             _popupMode = null;
             e.Handled = true;
@@ -664,8 +646,9 @@ public sealed partial class ChatView : UserControl
             _pendingAttachments.Add(saved);
             RefreshChips();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogWarning(ex, "粘贴剪贴板图片失败。");
         }
     }
 
@@ -774,6 +757,7 @@ public sealed partial class ChatView : UserControl
     private async void OnStopClicked(object sender, RoutedEventArgs e) => await _vm.StopAsync();
     private void OnConfigureModelClicked(object sender, RoutedEventArgs e) => _host.Navigation.OpenSettings("models");
     private void OnDismissErrorClicked(object sender, RoutedEventArgs e) => _vm.StatusError = null;
+
     private void OnScrollToBottomClicked(object sender, RoutedEventArgs e)
     {
         _stickyBottom = true;
@@ -826,30 +810,14 @@ public sealed partial class ChatView : UserControl
         }
     }
 
-    private async Task HandleApprovalAsync(string requestId, ApprovalDecision decision, ApprovalScope scope)
-    {
-        await _vm.ResolveApprovalAsync(requestId, decision, scope);
-        RenderAllMessages();
-    }
+    private Task HandleApprovalAsync(string requestId, ApprovalDecision decision, ApprovalScope scope)
+        => _vm.ResolveApprovalAsync(requestId, decision, scope);
 
-    private async Task HandleCardAnswerAsync(string requestId, string answerJson)
-    {
-        if (_vm.Conversation is null) return;
-        try
-        {
-            await _host.Sessions.AnswerCardAsync(_vm.Conversation.Id, requestId, answerJson);
-        }
-        catch (Exception ex)
-        {
-            _vm.StatusError = ex.Message;
-        }
-    }
+    private Task HandleCardAnswerAsync(string requestId, string answerJson)
+        => _vm.AnswerCardAsync(requestId, answerJson);
 
-    private async Task HandleCardCancelAsync(string requestId)
-    {
-        if (_vm.Conversation is null) return;
-        await _host.Sessions.CancelCardAsync(_vm.Conversation.Id, requestId);
-    }
+    private Task HandleCardCancelAsync(string requestId)
+        => _vm.CancelCardAsync(requestId);
 
     private async Task HandleUndoAsync(int userSeq)
     {
@@ -858,7 +826,6 @@ public sealed partial class ChatView : UserControl
         {
             ComposerBox.Text = text;
             ComposerBox.SelectionStart = text.Length;
-            RenderAllMessages();
         }
     }
 
@@ -871,63 +838,28 @@ public sealed partial class ChatView : UserControl
         }
     }
 
-    private async Task HandleRegenerateAsync(int userSeq)
-    {
-        await _vm.RegenerateAsync(userSeq);
-        RenderAllMessages();
-    }
+    private Task HandleRegenerateAsync(int userSeq)
+        => _vm.RegenerateAsync(userSeq);
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        DispatcherQueue.TryEnqueue(() =>
+        _host.Dispatcher.TryEnqueue(() =>
         {
-            if (e.PropertyName is nameof(ChatViewModel.IsBusy) or nameof(ChatViewModel.StatusError))
+            switch (e.PropertyName)
             {
-                RefreshBannerAndButtons();
-            }
-            else if (e.PropertyName is nameof(ChatViewModel.HarnessMode) or nameof(ChatViewModel.HarnessTodos))
-            {
-                RefreshHarnessBar();
+                case nameof(ChatViewModel.IsBusy) or nameof(ChatViewModel.StatusError):
+                    RefreshBannerAndButtons();
+                    break;
+                case nameof(ChatViewModel.HarnessMode) or nameof(ChatViewModel.HarnessTodos):
+                    RefreshHarnessBar();
+                    break;
+                case nameof(ChatViewModel.IsEmpty):
+                    UpdateEmptyStateVisibility();
+                    break;
+                case nameof(ChatViewModel.Conversation):
+                    RefreshToolGroupsLabel();
+                    break;
             }
         });
     }
-
-    private void OnAppEvent(AppEvent appEvent)
-    {
-        if (appEvent is DataChangedEvent { Kind: "providers" })
-        {
-            DispatcherQueue.TryEnqueue(RefreshProviders);
-            return;
-        }
-
-        if (_vm.Conversation is null)
-        {
-            return;
-        }
-
-        switch (appEvent)
-        {
-            case MessageUpsertedEvent msg when msg.Message.ConversationId == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(() => RenderAllMessages());
-                break;
-
-            case ConversationResetEvent reset when reset.ConversationId == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(() => RenderAllMessages(forceFull: true));
-                break;
-
-            case ConversationChangedEvent changed when changed.Conversation.Id == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    _vm.RefreshConversationFromDb();
-                    RefreshToolGroupsLabel();
-                });
-                break;
-
-            case HarnessStateEvent harness when harness.ConversationId == _vm.Conversation.Id:
-                DispatcherQueue.TryEnqueue(() => _vm.ApplyHarnessState(harness));
-                break;
-        }
-    }
-
-    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() => RenderAllMessages(forceFull: true));
 }

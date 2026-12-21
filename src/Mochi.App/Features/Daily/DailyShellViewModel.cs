@@ -1,104 +1,154 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Mochi.App.Abstractions;
+using Mochi.App.Features.Shared;
 using Mochi.Core.Domain;
+using Mochi.Core.Sessions;
 using Mochi.Core.Storage;
+using Mochi.Core.Storage.Repositories;
 
 namespace Mochi.App.Features.Daily;
 
-public sealed class DailyShellViewModel(AppHost host) : ObservableObject
+public sealed partial class DailyShellViewModel : ConversationShellViewModelBase
 {
+    private readonly CaptureRepository _captures;
+    private readonly NoteRepository _notes;
+    private readonly TodoRepository _todos;
+    private readonly ProviderRepository _providers;
+    private readonly SessionEngine _sessions;
+    private readonly AppEventBus _events;
+    private readonly IUiDispatcher _dispatcher;
+
+    [ObservableProperty]
     private string _activeSection = "chat";
-    private string _searchQuery = "";
-    private string? _activeConversationId;
+
+    [ObservableProperty]
     private int _capturesCount;
+
+    [ObservableProperty]
     private int _notesCount;
+
+    [ObservableProperty]
     private int _openTodosCount;
 
-    public string ActiveSection
+    [ObservableProperty]
+    private string _modelStatusLabel = "未配置模型（点击设置）";
+
+    [ObservableProperty]
+    private bool _hasProvider;
+
+    [ObservableProperty]
+    private bool _canCreateNewChat = true;
+
+    public DailyShellViewModel(
+        ConversationRepository conversations,
+        SettingsRepository settings,
+        CaptureRepository captures,
+        NoteRepository notes,
+        TodoRepository todos,
+        ProviderRepository providers,
+        SessionEngine sessions,
+        AppEventBus events,
+        IUiDispatcher dispatcher)
+        : base(conversations, settings)
     {
-        get => _activeSection;
-        set
+        _captures = captures;
+        _notes = notes;
+        _todos = todos;
+        _providers = providers;
+        _sessions = sessions;
+        _events = events;
+        _dispatcher = dispatcher;
+
+        Track(_events.Subscribe<ConversationChangedEvent>(OnConversationListEvent));
+        Track(_events.Subscribe<ConversationDeletedEvent>(OnConversationDeleted));
+        Track(_events.Subscribe<MessageUpsertedEvent>(OnMessageUpserted));
+        Track(_events.Subscribe<DataChangedEvent>(OnDataChanged));
+    }
+
+    public event Action? ModelStatusChanged;
+    public event Action? ConversationsReloaded;
+
+    public ObservableCollection<Conversation> ConversationsList { get; } = [];
+
+    protected override AppMode Mode => AppMode.Daily;
+    protected override string LastConversationSettingKey => SettingKeys.LastDailyConversation;
+
+    partial void OnActiveSectionChanged(string value)
+    {
+        Settings.Set(SettingKeys.DailySection, value);
+        UpdateCanCreateNewChat();
+    }
+
+    public void RefreshCounts(string? kind = null)
+    {
+        if (kind is null or "captures")
         {
-            if (SetProperty(ref _activeSection, value))
-            {
-                host.Settings.Set(SettingKeys.DailySection, value);
-            }
+            CapturesCount = _captures.Count();
+        }
+
+        if (kind is null or "notes")
+        {
+            NotesCount = _notes.Count();
+        }
+
+        if (kind is null or "todos")
+        {
+            OpenTodosCount = _todos.Count(TodoStatuses.Open);
         }
     }
 
-    public string SearchQuery
+    public void RefreshModelStatus()
     {
-        get => _searchQuery;
-        set => SetProperty(ref _searchQuery, value);
+        var profile = _providers.GetDefault() ?? _providers.List().FirstOrDefault();
+        HasProvider = profile is not null;
+        ModelStatusLabel = profile is null ? "未配置模型（点击设置）" : $"{profile.Name} · {profile.Model}";
+        ModelStatusChanged?.Invoke();
     }
 
-    public string? ActiveConversationId
-    {
-        get => _activeConversationId;
-        set
-        {
-            if (SetProperty(ref _activeConversationId, value) && value is not null)
-            {
-                host.Settings.Set(SettingKeys.LastDailyConversation, value);
-            }
-        }
-    }
-
-    public int CapturesCount
-    {
-        get => _capturesCount;
-        private set => SetProperty(ref _capturesCount, value);
-    }
-
-    public int NotesCount
-    {
-        get => _notesCount;
-        private set => SetProperty(ref _notesCount, value);
-    }
-
-    public int OpenTodosCount
-    {
-        get => _openTodosCount;
-        private set => SetProperty(ref _openTodosCount, value);
-    }
-
-    public void RefreshCounts()
-    {
-        CapturesCount = host.Captures.Count();
-        NotesCount = host.Notes.Count();
-        OpenTodosCount = host.Todos.Count(TodoStatuses.Open);
-    }
-
-    public List<Conversation> ListConversations()
+    public override List<Conversation> ListConversations()
     {
         var query = SearchQuery.Trim();
-        var all = query.Length == 0
-            ? host.Conversations.List(AppMode.Daily)
-            : host.Conversations.Search(query).Where(c => c.Mode == AppMode.Daily).ToList();
-        return all;
+        return query.Length == 0
+            ? Conversations.List(AppMode.Daily)
+            : Conversations.Search(query).Where(c => c.Mode == AppMode.Daily).ToList();
     }
 
-    public Conversation CreateConversation(string? title = null)
+    public void ReloadConversations()
     {
-        var conv = host.Conversations.Create(title ?? "新对话", AppMode.Daily, ConversationOrigin.Main);
+        var items = ListConversations();
+        ConversationsList.Clear();
+        foreach (var item in items)
+        {
+            ConversationsList.Add(item);
+        }
+
+        ConversationsReloaded?.Invoke();
+    }
+
+    public override Conversation CreateConversation(string? title = null)
+    {
+        var conv = Conversations.Create(title ?? "新对话", AppMode.Daily, ConversationOrigin.Main);
         ActiveConversationId = conv.Id;
+        UpdateCanCreateNewChat();
         return conv;
     }
 
-    public Conversation EnsureActiveConversation()
+    public override Conversation EnsureActiveConversation()
     {
-        if (ActiveConversationId is not null && host.Conversations.Get(ActiveConversationId) is { } existing)
+        if (ActiveConversationId is not null && Conversations.Get(ActiveConversationId) is { } existing)
         {
             return existing;
         }
 
-        var saved = host.Settings.Get<string?>(SettingKeys.LastDailyConversation, null);
-        if (!string.IsNullOrWhiteSpace(saved) && host.Conversations.Get(saved) is { Mode: AppMode.Daily } last)
+        var saved = Settings.Get<string?>(SettingKeys.LastDailyConversation, null);
+        if (!string.IsNullOrWhiteSpace(saved) && Conversations.Get(saved) is { Mode: AppMode.Daily } last)
         {
             ActiveConversationId = last.Id;
             return last;
         }
 
-        var first = host.Conversations.List(AppMode.Daily).FirstOrDefault();
+        var first = Conversations.List(AppMode.Daily).FirstOrDefault();
         if (first is not null)
         {
             ActiveConversationId = first.Id;
@@ -106,5 +156,89 @@ public sealed class DailyShellViewModel(AppHost host) : ObservableObject
         }
 
         return CreateConversation();
+    }
+
+    public bool IsActiveConversationEmpty()
+        => ActiveConversationId is { } activeId
+           && Conversations.Get(activeId) is not null
+           && Conversations.GetMessages(activeId).Count == 0;
+
+    public void UpdateCanCreateNewChat()
+    {
+        var disable = ActiveSection == "chat" && IsActiveConversationEmpty();
+        CanCreateNewChat = !disable;
+    }
+
+    public void DeleteConversation(string conversationId)
+    {
+        _sessions.ForgetConversation(conversationId);
+        Conversations.Delete(conversationId);
+        _events.Publish(new ConversationDeletedEvent(conversationId));
+        if (ActiveConversationId == conversationId)
+        {
+            ActiveConversationId = null;
+        }
+    }
+
+    public void RenameAndPublish(Conversation conv, string newTitle)
+    {
+        var updated = conv with { Title = newTitle, UpdatedAt = SqliteUtil.NowMs() };
+        Conversations.Update(updated);
+        _events.Publish(new ConversationChangedEvent(updated));
+    }
+
+    public void TogglePinAndPublish(Conversation conv)
+    {
+        var updated = conv with { Pinned = !conv.Pinned, UpdatedAt = SqliteUtil.NowMs() };
+        Conversations.Update(updated);
+        _events.Publish(new ConversationChangedEvent(updated));
+    }
+
+    public string ExportMarkdown(Conversation conv)
+        => SessionExporter.ToMarkdown(conv, Conversations.GetMessages(conv.Id));
+
+    private void OnConversationListEvent(ConversationChangedEvent ev)
+    {
+        if (ev.Conversation.Mode != AppMode.Daily)
+        {
+            return;
+        }
+
+        _dispatcher.TryEnqueue(() =>
+        {
+            ReloadConversations();
+            UpdateCanCreateNewChat();
+        });
+    }
+
+    private void OnConversationDeleted(ConversationDeletedEvent ev)
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            ReloadConversations();
+            UpdateCanCreateNewChat();
+        });
+    }
+
+    private void OnMessageUpserted(MessageUpsertedEvent ev)
+    {
+        if (ev.Message.ConversationId != ActiveConversationId)
+        {
+            return;
+        }
+
+        _dispatcher.TryEnqueue(UpdateCanCreateNewChat);
+    }
+
+    private void OnDataChanged(DataChangedEvent ev)
+    {
+        if (ev.Kind == "providers")
+        {
+            _dispatcher.TryEnqueue(RefreshModelStatus);
+        }
+        else if (ev.Kind is "captures" or "notes" or "todos")
+        {
+            _dispatcher.TryEnqueue(() => RefreshCounts(ev.Kind));
+        }
     }
 }

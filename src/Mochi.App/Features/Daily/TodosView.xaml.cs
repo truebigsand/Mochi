@@ -1,193 +1,96 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Mochi.Core.Domain;
-using Mochi.Core.Storage;
+using Mochi.App.Common;
 using Windows.System;
+using Windows.UI.Text;
 
 namespace Mochi.App.Features.Daily;
 
 public sealed partial class TodosView : UserControl
 {
     private readonly AppHost _host;
-    private bool _ready;
+    private readonly Debouncer _searchDebouncer;
+    private readonly bool _ready;
 
     public TodosView(AppHost host)
     {
         _host = host;
+        _searchDebouncer = new Debouncer(150, host.Dispatcher);
+        ViewModel = new TodosViewModel(host.Todos, host.Events, host.Dialogs);
         InitializeComponent();
         _ready = true;
         Refresh();
     }
 
+    public TodosViewModel ViewModel { get; }
+
     public void Refresh()
     {
         if (!_ready) return;
+        ViewModel.Refresh();
+    }
 
-        TodoListPanel.Children.Clear();
-        var items = QueryItems();
-        if (items.Count == 0)
+    public void DisposeSubscriptions()
+    {
+        _searchDebouncer.Dispose();
+        ViewModel.Dispose();
+    }
+
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || args.Item is not TodoRowViewModel row || args.ItemContainer.ContentTemplateRoot is not Border border)
         {
-            TodoListPanel.Children.Add(new TextBlock
-            {
-                Text = "当前筛选条件下没有待办。",
-                FontSize = 13,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(4, 24, 0, 0),
-            });
             return;
         }
 
-        foreach (var item in items)
+        if (border.FindName("TitleText") is TextBlock titleText)
         {
-            var captured = item;
-            var isDone = captured.Status == TodoStatuses.Done;
-
-            var row = new Grid { ColumnSpacing = 10 };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var cb = new CheckBox
-            {
-                IsChecked = isDone,
-                MinWidth = 24,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            cb.Click += (_, _) =>
-            {
-                _host.Todos.SetStatus(captured.Id, cb.IsChecked == true ? TodoStatuses.Done : TodoStatuses.Open);
-                _host.Events.Publish(new DataChangedEvent("todos"));
-                Refresh();
-            };
-            row.Children.Add(cb);
-
-            var titleStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-            titleStack.Children.Add(new TextBlock
-            {
-                Text = captured.Title,
-                FontSize = 13,
-                Foreground = _host.Theme.Brush(isDone ? "MochiTextMutedBrush" : "MochiTextBrush"),
-                TextDecorations = isDone ? Windows.UI.Text.TextDecorations.Strikethrough : Windows.UI.Text.TextDecorations.None,
-                TextWrapping = TextWrapping.Wrap,
-            });
-            if (!string.IsNullOrWhiteSpace(captured.Details))
-            {
-                titleStack.Children.Add(new TextBlock
-                {
-                    Text = captured.Details,
-                    FontSize = 12,
-                    MaxLines = 2,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                });
-            }
-
-            Grid.SetColumn(titleStack, 1);
-            row.Children.Add(titleStack);
-
-            if (captured.DueAt is { } dueMs)
-            {
-                var dueDate = DateTimeOffset.FromUnixTimeMilliseconds(dueMs).ToLocalTime().Date;
-                var overdue = !isDone && dueDate < DateTime.Today;
-                var isToday = !isDone && dueDate == DateTime.Today;
-                var bgKey = isDone ? "MochiSurfaceAltBrush" : overdue ? "MochiDangerSoftBrush" : isToday ? "MochiWarningSoftBrush" : "MochiInfoSoftBrush";
-                var fgKey = isDone ? "MochiTextMutedBrush" : overdue ? "MochiDangerBrush" : isToday ? "MochiWarningBrush" : "MochiInfoBrush";
-                var label = overdue ? $"逾期 {dueDate:MM-dd}" : isToday ? "今天截止" : dueDate.ToString("yyyy-MM-dd");
-
-                var badge = new Border
-                {
-                    Background = _host.Theme.Brush(bgKey),
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(6, 2, 6, 2),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = label, FontSize = 11, Foreground = _host.Theme.Brush(fgKey) },
-                };
-                Grid.SetColumn(badge, 2);
-                row.Children.Add(badge);
-            }
-
-            var delBtn = new Button
-            {
-                Content = "删除",
-                Style = Application.Current.Resources["DangerButtonStyle"] as Style,
-                FontSize = 12,
-                Padding = new Thickness(8, 2, 8, 2),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            delBtn.Click += async (_, _) =>
-            {
-                if (XamlRoot is null) return;
-                if (!await _host.Dialogs.ConfirmAsync(XamlRoot, "删除待办", $"确定删除「{captured.Title}」吗？", "删除", "取消", danger: true))
-                {
-                    return;
-                }
-
-                _host.Todos.Delete(captured.Id);
-                _host.Events.Publish(new DataChangedEvent("todos"));
-                Refresh();
-            };
-            Grid.SetColumn(delBtn, 3);
-            row.Children.Add(delBtn);
-
-            TodoListPanel.Children.Add(new Border
-            {
-                Background = _host.Theme.Brush("MochiSurfaceBrush"),
-                BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14, 10, 14, 10),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Child = row,
-            });
-        }
-    }
-
-    private List<TodoItemRecord> QueryItems()
-    {
-        var filterTag = (StatusFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "open";
-        var query = SearchBox.Text.Trim();
-        var items = query.Length > 0 ? _host.Todos.Search(query) : _host.Todos.List(filterTag == "all" ? null : filterTag);
-        if (query.Length > 0 && filterTag != "all")
-        {
-            items = items.Where(i => i.Status == filterTag).ToList();
+            titleText.Foreground = _host.Theme.Brush(row.IsDone ? "MochiTextMutedBrush" : "MochiTextBrush");
+            titleText.TextDecorations = row.IsDone ? TextDecorations.Strikethrough : TextDecorations.None;
         }
 
-        return items;
+        if (border.FindName("DueBadge") is Border dueBadge && border.FindName("DueText") is TextBlock dueText)
+        {
+            var (bgKey, fgKey) = row.DueKind switch
+            {
+                "danger" => ("MochiDangerSoftBrush", "MochiDangerBrush"),
+                "warning" => ("MochiWarningSoftBrush", "MochiWarningBrush"),
+                "info" => ("MochiInfoSoftBrush", "MochiInfoBrush"),
+                _ => ("MochiSurfaceAltBrush", "MochiTextMutedBrush"),
+            };
+            dueBadge.Background = _host.Theme.Brush(bgKey);
+            dueText.Foreground = _host.Theme.Brush(fgKey);
+        }
     }
 
     private void AddCurrent()
     {
-        ValidationText.Text = "";
-        var title = NewTitleBox.Text.Trim();
-        if (title.Length == 0)
+        if (ViewModel.TryAdd(NewTitleBox.Text, DueDateBox.Text))
         {
-            ValidationText.Text = "请输入待办标题。";
-            return;
+            NewTitleBox.Text = "";
+            DueDateBox.Text = "";
         }
+    }
 
-        long? dueAt = null;
-        var dueRaw = DueDateBox.Text.Trim();
-        if (dueRaw.Length > 0)
+    private void OnCheckClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: TodoRowViewModel row } cb)
         {
-            if (!SqliteUtil.TryParseLocalDay(dueRaw, out var parsed))
-            {
-                ValidationText.Text = "日期格式需为 yyyy-MM-dd。";
-                return;
-            }
-
-            dueAt = SqliteUtil.EndOfLocalDayMs(parsed);
+            ViewModel.SetStatus(row, cb.IsChecked == true);
         }
+    }
 
-        _host.Todos.Add(title, null, dueAt);
-        _host.Events.Publish(new DataChangedEvent("todos"));
-        NewTitleBox.Text = "";
-        DueDateBox.Text = "";
-        Refresh();
+    private async void OnDeleteClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TodoRowViewModel row })
+        {
+            await ViewModel.DeleteAsync(row);
+        }
     }
 
     private void OnAddClicked(object sender, RoutedEventArgs e) => AddCurrent();
+
     private void OnNewTitleKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
@@ -200,6 +103,21 @@ public sealed partial class TodosView : UserControl
     private void OnSetTodayClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = DateTime.Today.ToString("yyyy-MM-dd");
     private void OnSetTomorrowClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
     private void OnClearDateClicked(object sender, RoutedEventArgs e) => DueDateBox.Text = "";
-    private void OnFilterChanged(object sender, SelectionChangedEventArgs e) => Refresh();
-    private void OnSearchChanged(object sender, TextChangedEventArgs e) => Refresh();
+
+    private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return;
+        ViewModel.FilterTag = (StatusFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "open";
+        ViewModel.Refresh();
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        var query = SearchBox.Text;
+        _searchDebouncer.Schedule(() =>
+        {
+            ViewModel.SearchQuery = query;
+            ViewModel.Refresh();
+        });
+    }
 }

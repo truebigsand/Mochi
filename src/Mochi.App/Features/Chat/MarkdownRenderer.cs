@@ -23,6 +23,9 @@ public static class MarkdownRenderer
         .UseAdvancedExtensions()
         .Build();
 
+    private static DispatcherTimer? _copyFeedbackTimer;
+    private static WeakReference<Button>? _lastCopiedButton;
+
     public static UIElement Render(string markdown, ThemeService theme, double fontSize = 14)
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -165,17 +168,16 @@ public static class MarkdownRenderer
                 var pkg = new DataPackage();
                 pkg.SetText(code);
                 Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
+                ResetPreviousCopyButton();
                 copyButton.Content = "已复制";
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-                timer.Tick += (_, _) =>
-                {
-                    copyButton.Content = "复制";
-                    timer.Stop();
-                };
-                timer.Start();
+                _lastCopiedButton = new WeakReference<Button>(copyButton);
+                _copyFeedbackTimer ??= CreateCopyFeedbackTimer(copyButton.DispatcherQueue);
+                _copyFeedbackTimer.Stop();
+                _copyFeedbackTimer.Start();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"Copy code failed: {ex.Message}");
             }
         };
 
@@ -220,6 +222,27 @@ public static class MarkdownRenderer
             CornerRadius = new CornerRadius(8),
             Child = stack,
         };
+    }
+
+    private static DispatcherTimer CreateCopyFeedbackTimer(Microsoft.UI.Dispatching.DispatcherQueue _)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        timer.Tick += (_, _) =>
+        {
+            ResetPreviousCopyButton();
+            timer.Stop();
+        };
+        return timer;
+    }
+
+    private static void ResetPreviousCopyButton()
+    {
+        if (_lastCopiedButton is not null && _lastCopiedButton.TryGetTarget(out var prev))
+        {
+            prev.Content = "复制";
+        }
+
+        _lastCopiedButton = null;
     }
 
     private static readonly Regex HighlightRegex = new(

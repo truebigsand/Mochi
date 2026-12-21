@@ -66,10 +66,23 @@
                           HorizontalScrollBarVisibility="Disabled"
                           ViewChanged="OnScrollViewChanged">
                 <Grid Padding="28,18,28,20">
-                    <StackPanel x:Name="MessagesContainer"
-                                Spacing="4"
-                                HorizontalAlignment="Stretch"
-                                MaxWidth="820" />
+                    <StackPanel x:Name="EmptyStatePanel"
+                                Spacing="14"
+                                Margin="0,64,0,0"
+                                HorizontalAlignment="Center"
+                                MaxWidth="560" />
+                    <ItemsRepeater x:Name="MessagesRepeater"
+                                   HorizontalAlignment="Stretch"
+                                   MaxWidth="820">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="4" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="Transparent" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
                 </Grid>
             </ScrollViewer>
 
