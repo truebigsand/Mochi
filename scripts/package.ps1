@@ -242,9 +242,8 @@ finally {
 }
 
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$versionPath = Join-Path $outFull "VERSION.txt"
-[System.IO.File]::WriteAllText($versionPath, $msixVersion + "`n", $utf8NoBom)
-$artifacts.Add($versionPath)
+$staleVersionPath = Join-Path $outFull "VERSION.txt"
+if (Test-Path $staleVersionPath) { Remove-Item -Force $staleVersionPath }
 
 $hashLines = foreach ($artifact in $artifacts) {
     $hash = (Get-FileHash -Algorithm SHA256 -Path $artifact).Hash.ToLowerInvariant()

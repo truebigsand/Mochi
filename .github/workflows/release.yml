@@ -60,7 +60,7 @@ jobs:
             if (Test-Path $pfxPath) { Remove-Item -Force $pfxPath -ErrorAction SilentlyContinue }
           }
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item scripts/out/Mochi-win-x64.zip, scripts/out/Mochi.msix, scripts/out/VERSION.txt, scripts/out/SHA256SUMS.txt release-assets/
+          Copy-Item scripts/out/Mochi-win-x64.zip, scripts/out/Mochi.msix, scripts/out/SHA256SUMS.txt release-assets/
           if ($signed -and (Test-Path scripts/out/Mochi-Dev.cer)) { Copy-Item scripts/out/Mochi-Dev.cer release-assets/ }
       - name: Cleanup signing certificate
         if: always()
