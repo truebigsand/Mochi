@@ -881,8 +881,18 @@
         <Setter Property="Foreground" Value="{StaticResource MochiTextMutedBrush}" />
     </Style>
 
-    <!-- 全局 CheckBox / RadioButton：修正 WinUI 默认文字贴顶导致与勾选框高低错位的问题 -->
-    <Style TargetType="CheckBox">
+    <!-- 全局隐式样式必须显式 BasedOn WinUI 3 Default*Style，避免退回旧版方角模板 -->
+    <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Padding" Value="8,0,0,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="MinWidth" Value="24" />
         <Setter Property="Padding" Value="8,0,0,0" />
@@ -891,16 +901,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
-    <Style TargetType="RadioButton">
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="MinWidth" Value="24" />
-        <Setter Property="Padding" Value="8,0,0,0" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-
-    <Style TargetType="FlyoutPresenter">
+    <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
         <Setter Property="Background" Value="{StaticResource MochiSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -908,7 +909,7 @@
         <Setter Property="Padding" Value="14,12" />
     </Style>
 
-    <Style TargetType="MenuFlyoutPresenter">
+    <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
         <Setter Property="Background" Value="{StaticResource MochiSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource MochiBorderStrongBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -916,18 +917,18 @@
         <Setter Property="Padding" Value="4" />
     </Style>
 
-    <Style TargetType="TextBox">
+    <Style TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
-    <Style TargetType="PasswordBox">
+    <Style TargetType="PasswordBox" BasedOn="{StaticResource DefaultPasswordBoxStyle}">
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
-    <Style TargetType="ComboBox">
+    <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
