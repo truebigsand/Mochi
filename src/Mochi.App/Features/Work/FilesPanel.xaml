@@ -44,7 +44,7 @@
                       ItemsSource="{x:Bind ViewModel.FilteredFiles, Mode=OneWay}"
                       ItemClick="OnFileItemClicked">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="MinHeight" Value="28" />
                         <Setter Property="Padding" Value="8,4,8,4" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />

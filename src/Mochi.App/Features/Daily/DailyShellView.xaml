@@ -144,27 +144,29 @@
                            Visibility="Collapsed" />
                 <ListView x:Name="ConversationListView"
                           SelectionMode="Single"
-                          Padding="4,0,4,4"
+                          Padding="0,0,0,4"
                           ItemsSource="{x:Bind ViewModel.ConversationsList, Mode=OneWay}"
                           SelectionChanged="OnConversationSelectionChanged"
                           RightTapped="OnConversationRightTapped"
                           AutomationProperties.Name="最近对话列表">
                     <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="MinHeight" Value="36" />
-                            <Setter Property="Padding" Value="12,6,12,6" />
+                            <Setter Property="Margin" Value="4,2,4,2" />
+                            <Setter Property="Padding" Value="12,0,12,0" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="domain:Conversation">
-                            <Grid ColumnSpacing="6" Background="Transparent">
+                            <Grid Background="Transparent">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE718;"
                                           FontSize="11"
+                                          Margin="0,0,6,0"
                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                           VerticalAlignment="Center"
                                           Visibility="{x:Bind Pinned}" />

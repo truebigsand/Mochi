@@ -107,8 +107,9 @@
                       HorizontalAlignment="Stretch"
                       ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Margin" Value="0" />
                         <Setter Property="Padding" Value="0,4,0,4" />
                     </Style>
                 </ListView.ItemContainerStyle>

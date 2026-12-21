@@ -51,9 +51,9 @@
                           ItemsSource="{x:Bind ViewModel.Notes, Mode=OneWay}"
                           ItemClick="OnNoteItemClicked">
                     <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="10,8,10,8" />
+                            <Setter Property="Padding" Value="14,8,10,8" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
