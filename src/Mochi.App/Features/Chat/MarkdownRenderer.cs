@@ -384,6 +384,7 @@ public static class MarkdownRenderer
 
         return new Border
         {
+            HorizontalAlignment = HorizontalAlignment.Left,
             BorderBrush = theme.Brush("MochiBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
