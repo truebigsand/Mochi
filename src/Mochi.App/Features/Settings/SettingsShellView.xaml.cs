@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Features.Settings.Pages;
+using Mochi.Core.Storage;
 
 namespace Mochi.App.Features.Settings;
 
@@ -11,6 +12,7 @@ public sealed partial class SettingsShellView : UserControl
     private readonly Dictionary<string, NavigationViewItem> _navItems = new(StringComparer.Ordinal);
     private string _activeSection = "appearance";
     private bool _suppressNavSelection;
+    private bool _disposed;
 
     private static readonly (string Group, (string Key, string Glyph, string Label)[] Items)[] Groups =
     [
@@ -39,15 +41,36 @@ public sealed partial class SettingsShellView : UserControl
         InitializeComponent();
         BuildNav();
         _host.Theme.ThemeChanged += OnThemeChanged;
-        SelectSection(_host.Settings.Get(Mochi.Core.Storage.SettingKeys.SettingsSection, "appearance"));
+        SelectSection(_host.Settings.Get(SettingKeys.SettingsSection, "appearance"));
     }
 
     public void SelectSection(string key)
     {
+        DisposeCurrentPage();
         _activeSection = key;
-        _host.Settings.Set(Mochi.Core.Storage.SettingKeys.SettingsSection, key);
+        _host.Settings.Set(SettingKeys.SettingsSection, key);
         PageHost.Content = CreatePage(key);
         UpdateNavSelection();
+    }
+
+    public void DisposeSubscriptions()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _host.Theme.ThemeChanged -= OnThemeChanged;
+        DisposeCurrentPage();
+    }
+
+    private void DisposeCurrentPage()
+    {
+        if (PageHost.Content is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
     }
 
     private UIElement CreatePage(string key) => key switch
@@ -124,12 +147,12 @@ public sealed partial class SettingsShellView : UserControl
 
     private void OnBackClicked(object sender, RoutedEventArgs e) => _host.Navigation.CloseSettings();
 
-    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
+    private void OnThemeChanged() => _host.Dispatcher.TryEnqueue(() =>
     {
         _host.Theme.ApplyNavigationChrome(NavView);
-        // 仅外观页在切换主题后刷新选中边框，其余设置页依靠画刷原地换色保留表单输入。
         if (_activeSection == "appearance")
         {
+            DisposeCurrentPage();
             PageHost.Content = CreatePage(_activeSection);
         }
     });

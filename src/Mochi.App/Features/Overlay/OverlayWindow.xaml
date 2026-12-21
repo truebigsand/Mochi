@@ -1,6 +1,7 @@
 <Window x:Class="Mochi.App.Features.Overlay.OverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Mochi.App.Features.Overlay"
         Title="Mochi 悬浮窗">
     <Grid x:Name="RootGrid"
           AllowDrop="True"
@@ -8,7 +9,7 @@
           Drop="OnDrop"
           Background="Transparent">
 
-        <!-- 收起态 64×64 Squircle 徽标（与桌面图标及顶栏徽标统一比例与字形） -->
+        <!-- 收起态 64×64 Squircle 徽标 -->
         <Border x:Name="CollapsedBadge"
                 Width="64"
                 Height="64"
@@ -35,7 +36,7 @@
                        VerticalAlignment="Center" />
         </Border>
 
-        <!-- 展开态 328×452 双标签面板（CornerRadius 与 DWMWCP_ROUND 8px 对齐） -->
+        <!-- 展开态 328×452 双标签面板 -->
         <Border x:Name="ExpandedPanel"
                 Visibility="Collapsed"
                 Background="{StaticResource MochiAcrylicPanelBrush}"
@@ -49,13 +50,11 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- 麻薯主题光晕叠加（Neutral 下透明） -->
                 <Border Grid.RowSpan="2"
                         Background="{StaticResource MochiWindowGlowPrimaryBrush}"
                         CornerRadius="8"
                         IsHitTestVisible="False" />
 
-                <!-- 顶栏（可拖动） -->
                 <Grid x:Name="PanelHeader"
                       Grid.Row="0"
                       Background="{StaticResource MochiSidebarMicaBrush}"
@@ -75,7 +74,6 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 双标签：快问 / 速记（原生 SelectorBar） -->
                     <SelectorBar x:Name="OverlayTabBar"
                                  Grid.Column="0"
                                  VerticalAlignment="Center"
@@ -108,144 +106,28 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 快问标签内容 -->
-                <Grid x:Name="AskPane" Grid.Row="1" Padding="10" RowSpacing="8">
-                    <Grid.ChildrenTransitions>
+                <ContentControl x:Name="AskPaneHost"
+                                Grid.Row="1"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTransitions>
                         <TransitionCollection>
                             <EntranceThemeTransition FromVerticalOffset="8" />
                         </TransitionCollection>
-                    </Grid.ChildrenTransitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                    </ContentControl.ContentTransitions>
+                </ContentControl>
 
-                    <ScrollViewer x:Name="AskScroller" Grid.Row="0" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="AskMessagesPanel" Spacing="8" />
-                    </ScrollViewer>
-
-                    <Border Grid.Row="1"
-                            Background="{StaticResource MochiSurfaceAltBrush}"
-                            BorderBrush="{StaticResource MochiBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="6,4">
-                        <Grid ColumnSpacing="6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="AskInputBox"
-                                     Style="{StaticResource BorderlessTextBoxStyle}"
-                                     PlaceholderText="问点什么…"
-                                     AcceptsReturn="False"
-                                     MinHeight="32"
-                                     Padding="8,5"
-                                     VerticalAlignment="Center"
-                                     VerticalContentAlignment="Center"
-                                     FontSize="13"
-                                     KeyDown="OnAskInputKeyDown" />
-                            <Button x:Name="AskSendButton"
-                                    Grid.Column="1"
-                                    Style="{StaticResource PrimaryButtonStyle}"
-                                    Height="32"
-                                    Padding="12,0"
-                                    FontSize="12"
-                                    Content="发送"
-                                    Click="OnAskSendClicked" />
-                        </Grid>
-                    </Border>
-                </Grid>
-
-                <!-- 速记标签内容 -->
-                <Grid x:Name="CapturePane" Grid.Row="1" Padding="10" RowSpacing="10" Visibility="Collapsed">
-                    <Grid.ChildrenTransitions>
+                <ContentControl x:Name="CapturePaneHost"
+                                Grid.Row="1"
+                                Visibility="Collapsed"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTransitions>
                         <TransitionCollection>
                             <EntranceThemeTransition FromVerticalOffset="8" />
                         </TransitionCollection>
-                    </Grid.ChildrenTransitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <!-- 输入卡片（内嵌 Ctrl+Enter 与保存按钮） -->
-                    <Border Grid.Row="0"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="8,6">
-                        <Grid RowSpacing="6">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBox x:Name="CaptureInputBox"
-                                     Grid.Row="0"
-                                     Style="{StaticResource BorderlessTextBoxStyle}"
-                                     PlaceholderText="记下想法、链接或待办（Ctrl+Enter）"
-                                     AcceptsReturn="True"
-                                     TextWrapping="Wrap"
-                                     MinHeight="68"
-                                     MaxHeight="128"
-                                     Padding="2,2"
-                                     FontSize="13"
-                                     TextChanged="OnCaptureInputTextChanged"
-                                     KeyDown="OnCaptureInputKeyDown" />
-                            <Grid Grid.Row="1" ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="CaptureHintText"
-                                           Text="支持拖入文本或文件"
-                                           FontSize="11.5"
-                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                                <Button x:Name="SaveCaptureButton"
-                                        Grid.Column="1"
-                                        Style="{StaticResource PrimaryButtonStyle}"
-                                        Height="28"
-                                        Padding="12,0"
-                                        FontSize="12"
-                                        Content="保存"
-                                        IsEnabled="False"
-                                        Click="OnSaveCaptureClicked"
-                                        AutomationProperties.Name="保存速记" />
-                            </Grid>
-                        </Grid>
-                    </Border>
-
-                    <!-- 最近速记标题与入口 -->
-                    <Grid Grid.Row="1" Padding="2,0">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="最近速记"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock x:Name="CaptureCountText"
-                                       Text=""
-                                       FontSize="11.5"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                        <Button Style="{StaticResource MiniActionButtonStyle}"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Center"
-                                Content="查看全部"
-                                Click="OnOpenCapturesClicked"
-                                ToolTipService.ToolTip="在主窗口中打开全部速记"
-                                AutomationProperties.Name="查看全部速记" />
-                    </Grid>
-
-                    <!-- 最近速记列表 / 空状态 -->
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="RecentCapturesPanel" Spacing="6" />
-                    </ScrollViewer>
-                </Grid>
+                    </ContentControl.ContentTransitions>
+                </ContentControl>
             </Grid>
         </Border>
     </Grid>

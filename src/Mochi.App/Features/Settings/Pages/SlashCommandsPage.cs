@@ -4,19 +4,21 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class SlashCommandsPage : UserControl
+public sealed class SlashCommandsPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
+    private readonly SlashCommandsPageViewModel _vm;
     private readonly StackPanel _listPanel = new() { Spacing = 8 };
     private readonly TextBox _nameBox = new() { PlaceholderText = "例如 润色文字" };
     private readonly TextBox _descBox = new() { PlaceholderText = "说明文字" };
     private readonly TextBox _promptBox = new() { PlaceholderText = "展开后的完整提示词…", AcceptsReturn = true, Height = 84, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _statusText;
-    private string? _editingId;
 
     public SlashCommandsPage(AppHost host)
     {
         _host = host;
+        _vm = new SlashCommandsPageViewModel(host.SlashCommands);
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
         var theme = host.Theme;
         _statusText = SettingsUi.MakeStatus(theme);
 
@@ -46,11 +48,25 @@ public sealed class SlashCommandsPage : UserControl
         RefreshList();
     }
 
+    public void Dispose()
+    {
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.Dispose();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SlashCommandsPageViewModel.StatusMessage) or nameof(SlashCommandsPageViewModel.StatusIsError))
+        {
+            SettingsUi.ShowStatus(_statusText, _host.Theme, _vm.StatusMessage, _vm.StatusIsError);
+        }
+    }
+
     private void RefreshList()
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        foreach (var cmd in _host.SlashCommands.List())
+        foreach (var cmd in _vm.ListCommands())
         {
             var captured = cmd;
             var row = new Grid { ColumnSpacing = 8 };
@@ -70,7 +86,7 @@ public sealed class SlashCommandsPage : UserControl
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             actions.Children.Add(SettingsUi.MakeButton("编辑", "OutlineButtonStyle", () =>
             {
-                _editingId = captured.Id;
+                _vm.EditingId = captured.Id;
                 _nameBox.Text = captured.Name;
                 _nameBox.IsEnabled = !captured.Builtin;
                 _descBox.Text = captured.Description;
@@ -80,8 +96,8 @@ public sealed class SlashCommandsPage : UserControl
             {
                 actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", () =>
                 {
-                    _host.SlashCommands.Delete(captured.Id);
-                    if (_editingId == captured.Id) ClearForm();
+                    _vm.Delete(captured.Id);
+                    if (_vm.EditingId is null) ClearForm();
                     RefreshList();
                 }));
             }
@@ -89,21 +105,13 @@ public sealed class SlashCommandsPage : UserControl
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
 
-            _listPanel.Children.Add(new Border
-            {
-                Background = theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14, 10, 14, 10),
-                Child = row,
-            });
+            _listPanel.Children.Add(SettingsUi.ListItemCard(theme, row, 14, 10));
         }
     }
 
     private void ClearForm()
     {
-        _editingId = null;
+        _vm.EditingId = null;
         _nameBox.IsEnabled = true;
         _nameBox.Text = "";
         _descBox.Text = "";
@@ -112,36 +120,10 @@ public sealed class SlashCommandsPage : UserControl
 
     private void Save()
     {
-        try
+        if (_vm.TrySave(_nameBox.Text, _descBox.Text, _promptBox.Text))
         {
-            if (_editingId is null)
-            {
-                _host.SlashCommands.Add(_nameBox.Text, _descBox.Text, _promptBox.Text);
-                ShowStatus("已新增指令。", false);
-            }
-            else if (_host.SlashCommands.Get(_editingId) is { } current)
-            {
-                _host.SlashCommands.Update(current with
-                {
-                    Name = current.Builtin ? current.Name : _nameBox.Text,
-                    Description = _descBox.Text,
-                    Prompt = _promptBox.Text,
-                });
-                ShowStatus("已更新指令。", false);
-            }
-
             ClearForm();
             RefreshList();
         }
-        catch (Exception ex)
-        {
-            ShowStatus(ex.Message, true);
-        }
-    }
-
-    private void ShowStatus(string text, bool isError)
-    {
-        _statusText.Text = text;
-        _statusText.Foreground = _host.Theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
     }
 }

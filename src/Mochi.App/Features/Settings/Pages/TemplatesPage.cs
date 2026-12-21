@@ -1,24 +1,25 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.Core.Domain;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class TemplatesPage : UserControl
+public sealed class TemplatesPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
+    private readonly TemplatesPageViewModel _vm;
     private readonly StackPanel _listPanel = new() { Spacing = 8 };
     private readonly TextBox _nameBox = new() { PlaceholderText = "例如 资料调研" };
     private readonly TextBox _descBox = new() { PlaceholderText = "简短描述子代理职责" };
     private readonly TextBox _instBox = new() { PlaceholderText = "子代理系统指令…", AcceptsReturn = true, Height = 96, TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox _providerCombo = new() { Width = 260 };
     private readonly TextBlock _statusText;
-    private string? _editingId;
 
     public TemplatesPage(AppHost host)
     {
         _host = host;
+        _vm = new TemplatesPageViewModel(host.Templates, host.Providers);
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
         var theme = host.Theme;
         _statusText = SettingsUi.MakeStatus(theme);
 
@@ -51,13 +52,27 @@ public sealed class TemplatesPage : UserControl
         RefreshList();
     }
 
+    public void Dispose()
+    {
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.Dispose();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TemplatesPageViewModel.StatusMessage) or nameof(TemplatesPageViewModel.StatusIsError))
+        {
+            SettingsUi.ShowStatus(_statusText, _host.Theme, _vm.StatusMessage, _vm.StatusIsError);
+        }
+    }
+
     private void PopulateProviderCombo(string? selectedId = null)
     {
         _providerCombo.Items.Clear();
         _providerCombo.Items.Add(new ComboBoxItem { Content = "跟随主对话模型", Tag = "" });
         var idx = 0;
         var selectedIndex = 0;
-        foreach (var p in _host.Providers.List())
+        foreach (var p in _vm.ListProviders())
         {
             idx++;
             _providerCombo.Items.Add(new ComboBoxItem { Content = $"{p.Name} · {p.Model}", Tag = p.Id });
@@ -71,7 +86,7 @@ public sealed class TemplatesPage : UserControl
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        var list = _host.Templates.List();
+        var list = _vm.ListTemplates();
         if (list.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock { Text = "暂无子代理模板。", FontSize = 13, Foreground = theme.Brush("MochiTextMutedBrush") });
@@ -81,7 +96,7 @@ public sealed class TemplatesPage : UserControl
         foreach (var tpl in list)
         {
             var captured = tpl;
-            var providerLabel = captured.ProviderId is not null && _host.Providers.Get(captured.ProviderId) is { } p
+            var providerLabel = captured.ProviderId is not null && _vm.GetProvider(captured.ProviderId) is { } p
                 ? $"模型覆盖：{p.Name}"
                 : "跟随主对话模型";
 
@@ -101,7 +116,7 @@ public sealed class TemplatesPage : UserControl
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
             actions.Children.Add(SettingsUi.MakeButton("编辑", "OutlineButtonStyle", () =>
             {
-                _editingId = captured.Id;
+                _vm.EditingId = captured.Id;
                 _nameBox.Text = captured.Name;
                 _descBox.Text = captured.Description;
                 _instBox.Text = captured.Instructions;
@@ -109,28 +124,20 @@ public sealed class TemplatesPage : UserControl
             }));
             actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", () =>
             {
-                _host.Templates.Delete(captured.Id);
-                if (_editingId == captured.Id) ClearForm();
+                _vm.Delete(captured.Id);
+                if (_vm.EditingId is null) ClearForm();
                 RefreshList();
             }));
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
 
-            _listPanel.Children.Add(new Border
-            {
-                Background = theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14, 10, 14, 10),
-                Child = row,
-            });
+            _listPanel.Children.Add(SettingsUi.ListItemCard(theme, row, 14, 10));
         }
     }
 
     private void ClearForm()
     {
-        _editingId = null;
+        _vm.EditingId = null;
         _nameBox.Text = "";
         _descBox.Text = "";
         _instBox.Text = "";
@@ -140,38 +147,10 @@ public sealed class TemplatesPage : UserControl
     private void Save()
     {
         var rawProv = (_providerCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-        var providerId = string.IsNullOrWhiteSpace(rawProv) ? null : rawProv;
-        try
+        if (_vm.TrySave(_nameBox.Text, _descBox.Text, _instBox.Text, rawProv))
         {
-            if (_editingId is null)
-            {
-                _host.Templates.Add(_nameBox.Text, _descBox.Text, _instBox.Text, providerId);
-                ShowStatus("已新增模板。", false);
-            }
-            else if (_host.Templates.Get(_editingId) is { } current)
-            {
-                _host.Templates.Update(current with
-                {
-                    Name = _nameBox.Text,
-                    Description = _descBox.Text,
-                    Instructions = _instBox.Text,
-                    ProviderId = providerId,
-                });
-                ShowStatus("已更新模板。", false);
-            }
-
             ClearForm();
             RefreshList();
         }
-        catch (Exception ex)
-        {
-            ShowStatus(ex.Message, true);
-        }
-    }
-
-    private void ShowStatus(string text, bool isError)
-    {
-        _statusText.Text = text;
-        _statusText.Foreground = _host.Theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
     }
 }

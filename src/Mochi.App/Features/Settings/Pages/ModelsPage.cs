@@ -1,21 +1,20 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.Core.Domain;
-using Mochi.Core.Security;
 using Mochi.App.Common;
+using Mochi.Core.Domain;
 using Mochi.Core.Providers;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class ModelsPage : UserControl
+public sealed class ModelsPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
+    private readonly ModelsPageViewModel _vm;
     private readonly StackPanel _listPanel = new() { Spacing = 8 };
     private readonly SelectorBar _modeSelectorBar = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly SelectorBarItem _builtinItem = new() { Text = "内置平台" };
     private readonly SelectorBarItem _customItem = new() { Text = "自定义" };
-    private bool _suppressModeSelection;
     private readonly ComboBox _presetCombo = new() { Width = 280 };
     private readonly TextBlock _presetInfoText;
     private readonly FrameworkElement _presetSection;
@@ -33,19 +32,19 @@ public sealed class ModelsPage : UserControl
     private readonly TextBlock _keyHint;
     private readonly CheckBox _hostedSearchCheck = new() { Content = "启用提供方托管联网搜索" };
     private readonly TextBlock _statusText;
+    private bool _suppressModeSelection;
     private bool _isBuiltinMode = true;
     private bool _suppressPresetFill;
     private bool _suppressModelPick;
-    private string? _editingId;
-    private CancellationTokenSource? _fetchCts;
 
     public ModelsPage(AppHost host)
     {
         _host = host;
+        _vm = new ModelsPageViewModel(host.Providers, host.Events, host.Dialogs);
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
         var theme = host.Theme;
         _statusText = SettingsUi.MakeStatus(theme);
 
-        // 模式切换：原生 WinUI 3 SelectorBar（内置平台 / 自定义）
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_builtinItem, "内置平台");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_customItem, "自定义");
         _modeSelectorBar.Items.Add(_builtinItem);
@@ -54,34 +53,23 @@ public sealed class ModelsPage : UserControl
         {
             if (_suppressModeSelection || _modeSelectorBar.SelectedItem is null) return;
             var isBuiltin = ReferenceEquals(_modeSelectorBar.SelectedItem, _builtinItem);
-            SetMode(isBuiltin, applyPresetDefaults: isBuiltin && _editingId is null);
+            SetMode(isBuiltin, applyPresetDefaults: isBuiltin && _vm.EditingId is null);
         };
 
-        // 内置平台选择区
         foreach (var preset in ProviderPresets.All)
         {
             _presetCombo.Items.Add(preset);
         }
 
-        _presetInfoText = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = theme.Brush("MochiTextMutedBrush"),
-            TextWrapping = TextWrapping.Wrap,
-        };
+        _presetInfoText = new TextBlock { FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap };
         _presetCombo.SelectionChanged += (_, _) => OnPresetSelectionChanged();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_presetCombo, "选择内置平台");
         _presetSection = new StackPanel
         {
             Spacing = 6,
-            Children =
-            {
-                SettingsUi.Field("平台", _presetCombo, theme),
-                _presetInfoText,
-            },
+            Children = { SettingsUi.Field("平台", _presetCombo, theme), _presetInfoText },
         };
 
-        // 自定义类型与端点区
         foreach (var kind in Enum.GetValues<ProviderKind>())
         {
             _kindCombo.Items.Add(new ComboBoxItem { Content = AppUtilities.ProviderKindLabel(kind), Tag = kind });
@@ -89,12 +77,7 @@ public sealed class ModelsPage : UserControl
 
         _kindCombo.SelectedIndex = 0;
         _kindCombo.SelectionChanged += (_, _) => UpdateHintsForCurrentMode();
-        _baseUrlHint = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = theme.Brush("MochiTextMutedBrush"),
-            TextWrapping = TextWrapping.Wrap,
-        };
+        _baseUrlHint = new TextBlock { FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap };
         _customSection = new StackPanel
         {
             Spacing = 10,
@@ -102,27 +85,12 @@ public sealed class ModelsPage : UserControl
             Children =
             {
                 SettingsUi.Field("提供方类型", _kindCombo, theme),
-                new StackPanel
-                {
-                    Spacing = 4,
-                    Children =
-                    {
-                        SettingsUi.Field("Base URL / 端点", _baseUrlBox, theme),
-                        _baseUrlHint,
-                    },
-                },
+                new StackPanel { Spacing = 4, Children = { SettingsUi.Field("Base URL / 端点", _baseUrlBox, theme), _baseUrlHint } },
             },
         };
 
-        // API Key 提示
-        _keyHint = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = theme.Brush("MochiTextMutedBrush"),
-            TextWrapping = TextWrapping.Wrap,
-        };
+        _keyHint = new TextBlock { FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap };
 
-        // 模型输入 + 获取模型列表
         _fetchModelsBtn = SettingsUi.MakeButton("获取模型列表", "OutlineButtonStyle", () => _ = FetchModelsAsync());
         _fetchModelsBtn.Height = 32;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_fetchModelsBtn, "获取模型列表");
@@ -143,13 +111,7 @@ public sealed class ModelsPage : UserControl
             }
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_fetchedModelsCombo, "选择已获取的模型");
-
-        _fetchedModelsPanel = new StackPanel
-        {
-            Spacing = 4,
-            Visibility = Visibility.Collapsed,
-            Children = { _fetchedModelsCombo },
-        };
+        _fetchedModelsPanel = new StackPanel { Spacing = 4, Visibility = Visibility.Collapsed, Children = { _fetchedModelsCombo } };
 
         _nameLabel = new TextBlock
         {
@@ -158,23 +120,14 @@ public sealed class ModelsPage : UserControl
             FontWeight = FontWeights.SemiBold,
             Foreground = theme.Brush("MochiTextSecondaryBrush"),
         };
-        var nameField = new StackPanel { Spacing = 4, Children = { _nameLabel, _nameBox } };
 
         var form = new StackPanel { Spacing = 10 };
         form.Children.Add(_modeSelectorBar);
         form.Children.Add(_presetSection);
         form.Children.Add(_customSection);
-        form.Children.Add(new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                SettingsUi.Field("API Key", _keyBox, theme),
-                _keyHint,
-            },
-        });
+        form.Children.Add(new StackPanel { Spacing = 4, Children = { SettingsUi.Field("API Key", _keyBox, theme), _keyHint } });
         form.Children.Add(SettingsUi.Field("模型 / 部署名称", new StackPanel { Spacing = 6, Children = { modelRow, _fetchedModelsPanel } }, theme));
-        form.Children.Add(nameField);
+        form.Children.Add(new StackPanel { Spacing = 4, Children = { _nameLabel, _nameBox } });
         form.Children.Add(_hostedSearchCheck);
 
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -190,11 +143,35 @@ public sealed class ModelsPage : UserControl
             SettingsUi.Card(theme, _listPanel),
             SettingsUi.Card(theme, form));
 
+        Unloaded += (_, _) => _vm.CancelFetch();
+
         _suppressPresetFill = true;
         _presetCombo.SelectedIndex = 0;
         _suppressPresetFill = false;
         SetMode(builtin: true, applyPresetDefaults: true);
         RefreshList();
+    }
+
+    public void Dispose()
+    {
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.Dispose();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ModelsPageViewModel.StatusMessage)
+            or nameof(ModelsPageViewModel.StatusIsError)
+            or nameof(ModelsPageViewModel.StatusIsMuted))
+        {
+            _statusText.Text = _vm.StatusMessage;
+            _statusText.Foreground = _host.Theme.Brush(
+                _vm.StatusIsMuted ? "MochiTextMutedBrush" : _vm.StatusIsError ? "MochiDangerBrush" : "MochiSuccessBrush");
+        }
+        else if (e.PropertyName == nameof(ModelsPageViewModel.IsFetching))
+        {
+            _fetchModelsBtn.IsEnabled = !_vm.IsFetching && (_isBuiltinMode || GetSelectedCustomKind() != ProviderKind.AzureOpenAI);
+        }
     }
 
     private void SetMode(bool builtin, bool applyPresetDefaults)
@@ -228,11 +205,7 @@ public sealed class ModelsPage : UserControl
 
     private void OnPresetSelectionChanged()
     {
-        if (_suppressPresetFill || _presetCombo.SelectedItem is not ProviderPreset preset)
-        {
-            return;
-        }
-
+        if (_suppressPresetFill || _presetCombo.SelectedItem is not ProviderPreset preset) return;
         ApplyPresetDefaults(preset);
         UpdateHintsForCurrentMode();
         ResetFetchedModels();
@@ -250,13 +223,13 @@ public sealed class ModelsPage : UserControl
         {
             var keyNote = preset.RequiresApiKey ? "只需填写 API Key" : "本地免密运行";
             _presetInfoText.Text = $"接口地址：{preset.BaseUrl} · {keyNote}";
-            _keyBox.PlaceholderText = _editingId is not null ? "留空表示不修改已保存的 API Key" : preset.ApiKeyPlaceholder;
+            _keyBox.PlaceholderText = _vm.EditingId is not null ? "留空表示不修改已保存的 API Key" : preset.ApiKeyPlaceholder;
             _keyHint.Text = preset.RequiresApiKey
                 ? "使用 Windows DPAPI CurrentUser 加密存储。"
                 : "Ollama 本地服务无需 API Key，留空即可。";
             _nameLabel.Text = "配置名称（留空使用平台名）";
             _nameBox.PlaceholderText = $"留空默认「{preset.DisplayName}」";
-            _fetchModelsBtn.IsEnabled = true;
+            _fetchModelsBtn.IsEnabled = !_vm.IsFetching;
             return;
         }
 
@@ -265,24 +238,24 @@ public sealed class ModelsPage : UserControl
         _baseUrlHint.Text = kind switch
         {
             ProviderKind.Anthropic => "可留空使用官方默认地址（https://api.anthropic.com）。",
-            ProviderKind.Gemini => "当前使用 Google 官方 Gemini 接口地址，Base URL 可留空。",
+            ProviderKind.Gemini => "可留空使用 Google 官方 Gemini 接口地址。",
             ProviderKind.Ollama => "例如 http://localhost:11434。",
             ProviderKind.AzureOpenAI => "填写 Azure OpenAI 资源端点；模型栏填写部署名称。",
             _ => "填写 OpenAI 兼容端点，例如 https://api.openai.com/v1。",
         };
-        _keyBox.PlaceholderText = _editingId is not null
+        _keyBox.PlaceholderText = _vm.EditingId is not null
             ? "留空表示不修改已保存的 API Key"
             : kind == ProviderKind.Ollama ? "Ollama 本地无需 API Key" : "输入 API Key";
         _keyHint.Text = "使用 Windows DPAPI CurrentUser 加密存储。";
         _nameBox.PlaceholderText = "例如 公司网关 / 本地 vLLM";
-        _fetchModelsBtn.IsEnabled = kind != ProviderKind.AzureOpenAI;
+        _fetchModelsBtn.IsEnabled = !_vm.IsFetching && kind != ProviderKind.AzureOpenAI;
     }
 
     private void RefreshList()
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        var list = _host.Providers.List();
+        var list = _vm.ListProviders();
         if (list.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock { Text = "尚未添加任何模型配置。", FontSize = 13, Foreground = theme.Brush("MochiTextMutedBrush") });
@@ -317,45 +290,38 @@ public sealed class ModelsPage : UserControl
             {
                 actions.Children.Add(SettingsUi.MakeButton("设为默认", "OutlineButtonStyle", () =>
                 {
-                    _host.Providers.SetDefault(captured.Id);
+                    _vm.SetDefault(captured.Id);
                     RefreshList();
-                    _host.Events.Publish(new DataChangedEvent("providers"));
                 }));
             }
 
             actions.Children.Add(SettingsUi.MakeButton("编辑", "OutlineButtonStyle", () => LoadForEdit(captured)));
             actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", async () =>
             {
-                if (XamlRoot is null) return;
-                if (!await _host.Dialogs.ConfirmAsync(XamlRoot, "删除模型配置", $"确定删除「{captured.Name}」吗？", "删除", "取消", danger: true))
+                var deleted = await _vm.DeleteAsync(captured);
+                if (deleted)
                 {
-                    return;
+                    if (_vm.EditingId is null) ResetInputsOnly();
+                    RefreshList();
                 }
-
-                _host.Providers.Delete(captured.Id);
-                if (_editingId == captured.Id) ClearForm();
-                RefreshList();
-                _host.Events.Publish(new DataChangedEvent("providers"));
             }));
 
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
 
-            _listPanel.Children.Add(new Border
+            var card = SettingsUi.ListItemCard(theme, row, 14, 10);
+            if (captured.IsDefault)
             {
-                Background = theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = theme.Brush(captured.IsDefault ? "MochiAccentBrush" : "MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14, 10, 14, 10),
-                Child = row,
-            });
+                card.BorderBrush = theme.Brush("MochiAccentBrush");
+            }
+
+            _listPanel.Children.Add(card);
         }
     }
 
     private void LoadForEdit(ProviderProfile p)
     {
-        _editingId = p.Id;
+        _vm.EditingId = p.Id;
         var matched = ProviderPresets.Match(p.Kind, p.BaseUrl);
         if (matched is not null)
         {
@@ -376,14 +342,19 @@ public sealed class ModelsPage : UserControl
         _keyBox.Password = "";
         _hostedSearchCheck.IsChecked = p.HostedSearch;
         UpdateHintsForCurrentMode();
-        _statusText.Text = "正在编辑：" + p.Name;
-        _statusText.Foreground = _host.Theme.Brush("MochiTextMutedBrush");
+        _vm.SetStatus("正在编辑：" + p.Name, isError: false, isMuted: true);
     }
 
     private void ClearForm()
     {
-        _fetchCts?.Cancel();
-        _editingId = null;
+        _vm.CancelFetch();
+        _vm.EditingId = null;
+        ResetInputsOnly();
+        _vm.SetStatus("", isError: false);
+    }
+
+    private void ResetInputsOnly()
+    {
         _nameBox.Text = "";
         _baseUrlBox.Text = "";
         _keyBox.Password = "";
@@ -393,58 +364,26 @@ public sealed class ModelsPage : UserControl
         _presetCombo.SelectedIndex = 0;
         _suppressPresetFill = false;
         SetMode(builtin: true, applyPresetDefaults: true);
-        _statusText.Text = "";
     }
 
     private async Task FetchModelsAsync()
     {
         var (kind, baseUrl, requiresKey) = ResolveEndpoint();
-        var apiKey = _keyBox.Password.Trim();
-        if (apiKey.Length == 0 && _editingId is not null)
+        var models = await _vm.FetchModelsAsync(kind, baseUrl, requiresKey, _keyBox.Password);
+        if (models is null)
         {
-            if (!_host.Providers.TryGetApiKey(_editingId, out apiKey, out var err) && err is not null)
-            {
-                ShowStatus(err, true);
-                return;
-            }
-        }
-
-        if (requiresKey && apiKey.Length == 0)
-        {
-            ShowStatus("请先填写 API Key 再获取模型列表。", true);
             return;
         }
 
-        if (kind is ProviderKind.OpenAICompatible or ProviderKind.Ollama && baseUrl.Length == 0)
+        if (models.Count == 0)
         {
-            ShowStatus("请先填写 Base URL。", true);
+            ResetFetchedModels();
             return;
         }
 
-        if (baseUrl.Length > 0 && !NetworkGuard.IsHttpOrHttps(baseUrl, out _))
-        {
-            ShowStatus("Base URL 必须是有效的 http:// 或 https:// 地址。", true);
-            return;
-        }
-
-        _fetchCts?.Cancel();
-        _fetchCts?.Dispose();
-        _fetchCts = new CancellationTokenSource();
-        var token = _fetchCts.Token;
-
-        _fetchModelsBtn.IsEnabled = false;
-        ShowStatus("正在获取模型列表…", false);
+        _suppressModelPick = true;
         try
         {
-            var models = await ProviderModelFetcher.FetchModelsAsync(kind, baseUrl, apiKey, cancellationToken: token);
-            if (models.Count == 0)
-            {
-                ResetFetchedModels();
-                ShowStatus("接口未返回可用模型，请手动填写。", true);
-                return;
-            }
-
-            _suppressModelPick = true;
             _fetchedModelsCombo.Items.Clear();
             var matchIdx = -1;
             var currentModel = _modelBox.Text.Trim();
@@ -467,22 +406,10 @@ public sealed class ModelsPage : UserControl
                 _fetchedModelsCombo.SelectedIndex = 0;
                 _modelBox.Text = models[0];
             }
-
-            _suppressModelPick = false;
-            ShowStatus($"已获取 {models.Count} 个模型。", false);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            ResetFetchedModels();
-            ShowStatus(ex.Message, true);
         }
         finally
         {
             _suppressModelPick = false;
-            _fetchModelsBtn.IsEnabled = _isBuiltinMode || GetSelectedCustomKind() != ProviderKind.AzureOpenAI;
         }
     }
 
@@ -491,72 +418,14 @@ public sealed class ModelsPage : UserControl
         var (kind, baseUrl, requiresKey) = ResolveEndpoint();
         var preset = _isBuiltinMode ? _presetCombo.SelectedItem as ProviderPreset : null;
         var name = _nameBox.Text.Trim();
-        if (name.Length == 0 && preset is not null)
-        {
-            name = preset.DisplayName;
-        }
-
+        if (name.Length == 0 && preset is not null) name = preset.DisplayName;
         var model = _modelBox.Text.Trim();
-        if (model.Length == 0 && preset is not null)
-        {
-            model = preset.DefaultModel;
-        }
+        if (model.Length == 0 && preset is not null) model = preset.DefaultModel;
 
-        if (name.Length == 0 || model.Length == 0)
+        if (_vm.TrySave(kind, baseUrl, requiresKey, name, model, _keyBox.Password, _hostedSearchCheck.IsChecked == true))
         {
-            ShowStatus("请填写配置名称与模型名称。", true);
-            return;
-        }
-
-        if (kind is ProviderKind.OpenAICompatible or ProviderKind.Ollama or ProviderKind.AzureOpenAI && baseUrl.Length == 0)
-        {
-            ShowStatus("请填写 Base URL / 端点。", true);
-            return;
-        }
-
-        if (baseUrl.Length > 0 && !NetworkGuard.IsHttpOrHttps(baseUrl, out _))
-        {
-            ShowStatus("Base URL 必须是有效的 http:// 或 https:// 地址。", true);
-            return;
-        }
-
-        if (_editingId is null && requiresKey && string.IsNullOrWhiteSpace(_keyBox.Password))
-        {
-            ShowStatus("请填写 API Key。", true);
-            return;
-        }
-
-        try
-        {
-            string message;
-            if (_editingId is null)
-            {
-                _host.Providers.Add(name, kind, baseUrl, model, _keyBox.Password.Trim(), _hostedSearchCheck.IsChecked == true);
-                message = "已添加模型配置。";
-            }
-            else if (_host.Providers.Get(_editingId) is { } current)
-            {
-                current.Name = name;
-                current.Kind = kind;
-                current.BaseUrl = baseUrl;
-                current.Model = model;
-                current.HostedSearch = _hostedSearchCheck.IsChecked == true;
-                _host.Providers.Update(current, string.IsNullOrEmpty(_keyBox.Password) ? null : _keyBox.Password.Trim());
-                message = "已更新模型配置。";
-            }
-            else
-            {
-                return;
-            }
-
-            ClearForm();
-            ShowStatus(message, false);
+            ResetInputsOnly();
             RefreshList();
-            _host.Events.Publish(new DataChangedEvent("providers"));
-        }
-        catch (Exception ex)
-        {
-            ShowStatus(ex.Message, true);
         }
     }
 
@@ -581,11 +450,5 @@ public sealed class ModelsPage : UserControl
         _fetchedModelsCombo.Items.Clear();
         _fetchedModelsPanel.Visibility = Visibility.Collapsed;
         _suppressModelPick = false;
-    }
-
-    private void ShowStatus(string text, bool isError)
-    {
-        _statusText.Text = text;
-        _statusText.Foreground = _host.Theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
     }
 }

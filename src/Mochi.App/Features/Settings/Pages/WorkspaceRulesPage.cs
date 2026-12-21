@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Mochi.Core.Security;
 using Mochi.Core.Storage;
 
 namespace Mochi.App.Features.Settings.Pages;
@@ -63,11 +64,24 @@ public sealed class WorkspaceRulesPage : UserControl
         var otelBox = new TextBox { Text = host.Settings.Get(SettingKeys.OtelEndpoint, ""), PlaceholderText = "http://localhost:4317" };
         var saveOtelBtn = SettingsUi.MakeButton("保存遥测设置", "PrimaryButtonStyle", () =>
         {
-            host.Settings.Set(SettingKeys.OtelEnabled, otelCheck.IsChecked == true);
-            host.Settings.Set(SettingKeys.OtelEndpoint, otelBox.Text.Trim());
-            host.Telemetry.TryStart();
-            _statusText.Text = "已保存并应用遥测设置。";
-            _statusText.Foreground = theme.Brush("MochiSuccessBrush");
+            var endpoint = otelBox.Text.Trim();
+            if (otelCheck.IsChecked == true && endpoint.Length > 0 && !NetworkGuard.IsHttpOrHttps(endpoint, out Uri? _))
+            {
+                SettingsUi.ShowStatus(_statusText, theme, "OTLP Endpoint 必须是有效的 http:// 或 https:// 地址。", isError: true);
+                return;
+            }
+
+            try
+            {
+                host.Settings.Set(SettingKeys.OtelEnabled, otelCheck.IsChecked == true);
+                host.Settings.Set(SettingKeys.OtelEndpoint, endpoint);
+                host.Telemetry.TryStart();
+                SettingsUi.ShowStatus(_statusText, theme, "已保存并应用遥测设置。", isError: false);
+            }
+            catch (Exception ex)
+            {
+                SettingsUi.ShowStatus(_statusText, theme, "应用遥测设置失败：" + ex.Message, isError: true);
+            }
         });
 
         Content = SettingsUi.BuildPage(

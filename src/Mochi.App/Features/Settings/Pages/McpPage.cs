@@ -1,28 +1,29 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.Core.Domain;
-using Mochi.Core.Storage;
-using Mochi.Core.Mcp;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class McpPage : UserControl
+public sealed class McpPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
+    private readonly McpPageViewModel _vm;
     private readonly StackPanel _listPanel = new() { Spacing = 8 };
     private readonly TextBlock _runtimeText;
     private readonly TextBox _nameBox = new() { PlaceholderText = "例如 filesystem-mcp" };
     private readonly ComboBox _transportCombo = new() { Width = 180 };
     private readonly TextBox _targetBox = new() { PlaceholderText = "stdio 命令 或 http(s):// URL" };
-    private readonly TextBox _argsBox = new() { PlaceholderText = "stdio 参数（空格分隔，可选）" };
+    private readonly TextBox _argsBox = new() { PlaceholderText = "stdio 参数（支持引号包裹含空格路径，可选）" };
     private readonly TextBox _autoAllowBox = new() { PlaceholderText = "免审批工具名（逗号分隔，可选）" };
     private readonly TextBox _importBox = new() { PlaceholderText = "粘贴 mcpServers JSON 配置…", AcceptsReturn = true, Height = 88, TextWrapping = TextWrapping.Wrap };
+    private readonly Button _refreshButton;
     private readonly TextBlock _statusText;
 
     public McpPage(AppHost host)
     {
         _host = host;
+        _vm = new McpPageViewModel(host.McpServers, host.Mcp);
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
         var theme = host.Theme;
         _statusText = SettingsUi.MakeStatus(theme);
         _runtimeText = new TextBlock { FontSize = 12, Foreground = theme.Brush("MochiTextSecondaryBrush"), TextWrapping = TextWrapping.Wrap };
@@ -30,6 +31,8 @@ public sealed class McpPage : UserControl
         _transportCombo.Items.Add(new ComboBoxItem { Content = "stdio", Tag = "stdio" });
         _transportCombo.Items.Add(new ComboBoxItem { Content = "Streamable HTTP", Tag = "http" });
         _transportCombo.SelectedIndex = 0;
+
+        _refreshButton = SettingsUi.MakeButton("立即重连刷新", "OutlineButtonStyle", async () => await RefreshRuntimeAsync());
 
         var addForm = new StackPanel { Spacing = 10 };
         addForm.Children.Add(SettingsUi.Field("服务名称", _nameBox, theme));
@@ -44,7 +47,7 @@ public sealed class McpPage : UserControl
             Children =
             {
                 SettingsUi.MakeButton("添加 MCP 服务", "PrimaryButtonStyle", AddServer),
-                SettingsUi.MakeButton("立即重连刷新", "OutlineButtonStyle", async () => await RefreshRuntimeAsync()),
+                _refreshButton,
                 _statusText,
             },
         });
@@ -66,11 +69,29 @@ public sealed class McpPage : UserControl
         UpdateRuntimeSummary();
     }
 
+    public void Dispose()
+    {
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.Dispose();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(McpPageViewModel.StatusMessage) or nameof(McpPageViewModel.StatusIsError))
+        {
+            SettingsUi.ShowStatus(_statusText, _host.Theme, _vm.StatusMessage, _vm.StatusIsError);
+        }
+        else if (e.PropertyName == nameof(McpPageViewModel.IsRefreshing))
+        {
+            _refreshButton.IsEnabled = !_vm.IsRefreshing;
+        }
+    }
+
     private void RefreshList()
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        var items = _host.McpServers.List();
+        var items = _vm.ListServers();
         if (items.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock { Text = "尚未配置 MCP 服务。", FontSize = 13, Foreground = theme.Brush("MochiTextMutedBrush") });
@@ -80,7 +101,7 @@ public sealed class McpPage : UserControl
         foreach (var record in items)
         {
             var captured = record;
-            var resolved = _host.McpServers.Resolve(captured);
+            var resolved = _vm.Resolve(captured);
             var row = new Grid { ColumnSpacing = 8 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -97,13 +118,10 @@ public sealed class McpPage : UserControl
             row.Children.Add(info);
 
             var toggle = new CheckBox { Content = "启用", IsChecked = captured.Enabled, VerticalAlignment = VerticalAlignment.Center };
-            toggle.Click += (_, _) =>
-            {
-                _host.McpServers.Update(captured.Id, captured.Name, captured.Transport, captured.Command, resolved.Args, captured.Url, resolved.Headers, resolved.Env, toggle.IsChecked == true, resolved.AutoAllowTools);
-            };
+            toggle.Click += (_, _) => _vm.SetEnabled(captured, resolved, toggle.IsChecked == true);
             var del = SettingsUi.MakeButton("删除", "DangerButtonStyle", () =>
             {
-                _host.McpServers.Delete(captured.Id);
+                _vm.Delete(captured.Id);
                 RefreshList();
             });
 
@@ -113,22 +131,14 @@ public sealed class McpPage : UserControl
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
 
-            _listPanel.Children.Add(new Border
-            {
-                Background = theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14, 10, 14, 10),
-                Child = row,
-            });
+            _listPanel.Children.Add(SettingsUi.ListItemCard(theme, row, 14, 10));
         }
     }
 
     private void UpdateRuntimeSummary()
     {
-        var toolCount = _host.Mcp.Tools.Count;
-        var errors = _host.Mcp.Errors;
+        var toolCount = _vm.LoadedToolCount;
+        var errors = _vm.Errors;
         _runtimeText.Text = errors.Count == 0
             ? $"当前已加载 {toolCount} 个 MCP 工具，无连接错误。"
             : $"当前已加载 {toolCount} 个 MCP 工具；最近错误：{string.Join(" | ", errors)}";
@@ -138,61 +148,28 @@ public sealed class McpPage : UserControl
     private void AddServer()
     {
         var transport = (_transportCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "stdio";
-        var target = _targetBox.Text.Trim();
-        var args = _argsBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var autoAllow = _autoAllowBox.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        try
+        if (_vm.TryAdd(_nameBox.Text, transport, _targetBox.Text, _argsBox.Text, _autoAllowBox.Text))
         {
-            _host.McpServers.Add(
-                _nameBox.Text,
-                transport,
-                transport == "stdio" ? target : null,
-                transport == "stdio" ? args : null,
-                transport == "http" ? target : null,
-                null,
-                null,
-                enabled: true,
-                autoAllow);
             _nameBox.Text = "";
             _targetBox.Text = "";
             _argsBox.Text = "";
             _autoAllowBox.Text = "";
-            ShowStatus("已保存，点击「立即重连刷新」生效。", false);
             RefreshList();
-        }
-        catch (Exception ex)
-        {
-            ShowStatus(ex.Message, true);
         }
     }
 
     private void ImportJson()
     {
-        try
+        if (_vm.TryImportJson(_importBox.Text))
         {
-            var entries = McpJsonImporter.Parse(_importBox.Text);
-            var added = _host.McpServers.ImportMany(entries);
             _importBox.Text = "";
-            ShowStatus($"已导入 {added.Count} 个 MCP 服务。", false);
             RefreshList();
-        }
-        catch (Exception ex)
-        {
-            ShowStatus(ex.Message, true);
         }
     }
 
     private async Task RefreshRuntimeAsync()
     {
-        ShowStatus("正在连接 MCP 服务…", false);
-        await _host.RefreshMcpAsync();
+        await _vm.RefreshRuntimeAsync();
         UpdateRuntimeSummary();
-        ShowStatus("刷新完成。", false);
-    }
-
-    private void ShowStatus(string text, bool isError)
-    {
-        _statusText.Text = text;
-        _statusText.Foreground = _host.Theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
     }
 }

@@ -1,10 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Mochi.Core.Domain;
-using Windows.System;
 using Mochi.App.Common;
+using Mochi.App.Theme;
+using Windows.System;
 
 namespace Mochi.App.Shell;
 
@@ -12,15 +10,25 @@ public sealed class CommandPalette
 {
     private readonly AppHost _host;
     private readonly XamlRoot _xamlRoot;
+    private readonly CommandPaletteViewModel _vm;
 
     public CommandPalette(AppHost host, XamlRoot xamlRoot)
     {
         _host = host;
         _xamlRoot = xamlRoot;
+        _vm = new CommandPaletteViewModel(
+            host.Conversations,
+            host.Notes,
+            host.Captures,
+            host.Todos,
+            host.Navigation,
+            () => ThemeService.PaletteLabel(ThemeService.NextPalette(host.Theme.Palette)),
+            host.Theme.TogglePalette);
     }
 
     public async Task ShowAsync()
     {
+        using var debouncer = new Debouncer(150, _host.Dispatcher);
         var searchBox = new TextBox
         {
             PlaceholderText = "搜索对话、速记、笔记、待办或快捷操作…",
@@ -49,9 +57,9 @@ public sealed class CommandPalette
             CloseButtonText = "关闭",
         };
 
-        var items = new List<PaletteItem>();
+        var items = new List<CommandPaletteItem>();
 
-        void ExecuteAndClose(PaletteItem item)
+        void ExecuteAndClose(CommandPaletteItem item)
         {
             dialog.Hide();
             item.Action();
@@ -60,7 +68,7 @@ public sealed class CommandPalette
         void Refresh(string query)
         {
             resultsPanel.Children.Clear();
-            items = BuildItems(query);
+            items = _vm.Search(query);
             if (items.Count == 0)
             {
                 resultsPanel.Children.Add(new TextBlock
@@ -94,14 +102,13 @@ public sealed class CommandPalette
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var icon = new FontIcon
+                row.Children.Add(new FontIcon
                 {
                     Glyph = item.Glyph,
                     FontSize = 13,
                     Foreground = _host.Theme.Brush("MochiTextSecondaryBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
-                };
-                row.Children.Add(icon);
+                });
 
                 var textStack = new StackPanel { Spacing = 1 };
                 textStack.Children.Add(new TextBlock
@@ -137,7 +144,11 @@ public sealed class CommandPalette
             }
         }
 
-        searchBox.TextChanged += (_, _) => Refresh(searchBox.Text);
+        searchBox.TextChanged += (_, _) =>
+        {
+            var q = searchBox.Text;
+            debouncer.Schedule(() => Refresh(q));
+        };
         searchBox.KeyDown += (_, e) =>
         {
             if (e.Key == VirtualKey.Enter && items.Count > 0)
@@ -150,72 +161,6 @@ public sealed class CommandPalette
         dialog.Opened += (_, _) => searchBox.Focus(FocusState.Programmatic);
         Refresh("");
         await _host.Dialogs.ShowDialogAsync(_xamlRoot, dialog);
+        _vm.Dispose();
     }
-
-    private List<PaletteItem> BuildItems(string rawQuery)
-    {
-        var query = rawQuery.Trim();
-        var list = new List<PaletteItem>();
-
-        var quickActions = new List<PaletteItem>
-        {
-            new("快捷操作", "\uE710", "新建日常对话", "切到日常模式并创建对话", () =>
-            {
-                _host.Navigation.SwitchMode(AppMode.Daily);
-                _host.Navigation.RequestNewConversation();
-            }),
-            new("快捷操作", "\uE821", "新建工作对话", "切到工作模式并创建对话", () =>
-            {
-                _host.Navigation.SwitchMode(AppMode.Work);
-                _host.Navigation.RequestNewConversation();
-            }),
-            new("快捷操作", "\uE790", $"切换为「{Mochi.App.Theme.ThemeService.PaletteLabel(Mochi.App.Theme.ThemeService.NextPalette(_host.Theme.Palette))}」主题", "立即生效并保存偏好", () => _host.Theme.TogglePalette()),
-            new("快捷操作", "\uE8A7", "显示 / 隐藏悬浮窗", "右上角亦可点击切换", () => _host.Navigation.RequestOverlayToggle()),
-            new("快捷操作", "\uE713", "打开设置", "模型、工具策略、外观与数据", () => _host.Navigation.OpenSettings()),
-        };
-
-        foreach (var action in quickActions)
-        {
-            if (query.Length == 0
-                || action.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || action.Subtitle.Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                list.Add(action);
-            }
-        }
-
-        foreach (var conv in _host.Conversations.Search(query, 8))
-        {
-            var modeText = conv.Mode == AppMode.Work ? "工作" : "日常";
-            var captured = conv;
-            list.Add(new("对话", "\uE8BD", captured.Title, $"{modeText} · {AppUtilities.FormatRelativeTime(captured.UpdatedAt)}", () => _host.Navigation.OpenConversation(captured.Id)));
-        }
-
-        foreach (var note in _host.Notes.Search(query, 5))
-        {
-            var captured = note;
-            list.Add(new("笔记", "\uE70B", captured.Title, AppUtilities.FormatRelativeTime(captured.UpdatedAt), () => _host.Navigation.OpenDailySection("notes")));
-        }
-
-        foreach (var capture in _host.Captures.Search(query, 5))
-        {
-            var preview = capture.Text.ReplaceLineEndings(" ").Trim();
-            if (preview.Length > 48)
-            {
-                preview = preview[..48] + "…";
-            }
-
-            list.Add(new("速记", "\uE8A5", preview, AppUtilities.FormatRelativeTime(capture.CreatedAt), () => _host.Navigation.OpenDailySection("captures")));
-        }
-
-        foreach (var todo in _host.Todos.Search(query, 5))
-        {
-            var statusLabel = todo.Status == TodoStatuses.Done ? "已完成" : "待办";
-            list.Add(new("待办", "\uE73E", todo.Title, statusLabel, () => _host.Navigation.OpenDailySection("todos")));
-        }
-
-        return list;
-    }
-
-    private sealed record PaletteItem(string Group, string Glyph, string Title, string Subtitle, Action Action);
 }

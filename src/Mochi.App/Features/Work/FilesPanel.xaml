@@ -31,13 +31,38 @@
             </Button>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="FilesListPanel" Spacing="2" />
-        </ScrollViewer>
+        <Grid Grid.Row="1">
+            <TextBlock Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                       Margin="6,10,0,0"
+                       Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}" />
+            <ListView x:Name="FilesListView"
+                      SelectionMode="None"
+                      IsItemClickEnabled="True"
+                      ItemsSource="{x:Bind ViewModel.FilteredFiles, Mode=OneWay}"
+                      ItemClick="OnFileItemClicked">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="MinHeight" Value="28" />
+                        <Setter Property="Padding" Value="8,4,8,4" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{x:Bind}"
+                                   FontFamily="{StaticResource MochiMonoFontFamily}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
 
-        <Border x:Name="PreviewBorder"
-                Grid.Row="2"
-                Visibility="Collapsed"
+        <Border Grid.Row="2"
+                Visibility="{x:Bind ViewModel.IsPreviewOpen, Mode=OneWay}"
                 Background="{StaticResource MochiCodeBgBrush}"
                 BorderBrush="{StaticResource MochiBorderBrush}"
                 BorderThickness="1"
@@ -50,11 +75,20 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0">
-                    <TextBlock x:Name="PreviewTitle" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MochiTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    <Button HorizontalAlignment="Right" Content="关闭" Style="{StaticResource GhostButtonStyle}" FontSize="11" Padding="6,1" Click="OnClosePreviewClicked" />
+                    <TextBlock Text="{x:Bind ViewModel.PreviewTitle, Mode=OneWay}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource MochiTextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button HorizontalAlignment="Right"
+                            Content="关闭"
+                            Style="{StaticResource GhostButtonStyle}"
+                            FontSize="11"
+                            Padding="6,1"
+                            Click="OnClosePreviewClicked" />
                 </Grid>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <TextBlock x:Name="PreviewText"
+                    <TextBlock Text="{x:Bind ViewModel.PreviewText, Mode=OneWay}"
                                FontFamily="{StaticResource MochiMonoFontFamily}"
                                FontSize="12"
                                IsTextSelectionEnabled="True"

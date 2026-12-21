@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -6,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using Mochi.App.Features.Daily;
 using Mochi.App.Features.Settings;
 using Mochi.App.Features.Work;
+using Mochi.App.Platform;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 using Windows.Graphics;
@@ -16,6 +19,7 @@ namespace Mochi.App.Shell;
 public sealed partial class MainWindow : Window
 {
     private readonly AppHost _host;
+    private readonly ILogger<MainWindow>? _logger;
     private DailyShellView? _dailyView;
     private WorkShellView? _workView;
     private SettingsShellView? _settingsView;
@@ -26,7 +30,11 @@ public sealed partial class MainWindow : Window
     public MainWindow(AppHost host)
     {
         _host = host;
+        _logger = host.Services.GetService<ILogger<MainWindow>>();
         InitializeComponent();
+
+        (_host.Dispatcher as WinUiDispatcher)?.Attach(DispatcherQueue);
+        _host.Dialogs.AttachOwner(this);
 
         ConfigureWindowChrome();
         TryEnableMica();
@@ -60,12 +68,11 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += OnAppWindowClosing;
 
         UpdateBrandBadge();
-        // 默认直达日常模式，无阻断式欢迎页。
         ShowMode(AppMode.Daily);
         _initialized = true;
     }
 
-    public event Action? Closing;
+    public IntPtr Hwnd => WindowNative.GetWindowHandle(this);
 
     public void RestoreAndBringToFront()
     {
@@ -78,8 +85,9 @@ public sealed partial class MainWindow : Window
 
             AppWindow.Show();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "恢复主窗口到前台失败。");
         }
     }
 
@@ -153,8 +161,9 @@ public sealed partial class MainWindow : Window
                 presenter.PreferredMinimumHeight = 620;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "配置主窗口标题栏失败。");
         }
 
         DragRegion.DoubleTapped += (_, _) =>
@@ -177,8 +186,8 @@ public sealed partial class MainWindow : Window
     {
         var w = _host.Settings.Get(SettingKeys.MainW, 1260);
         var h = _host.Settings.Get(SettingKeys.MainH, 800);
-        var hasPos = _host.Settings.Get<int?>(SettingKeys.MainX, null) is { } x
-                     && _host.Settings.Get<int?>(SettingKeys.MainY, null) is { } y;
+        var hasPos = _host.Settings.Get<int?>(SettingKeys.MainX, null) is not null
+                     && _host.Settings.Get<int?>(SettingKeys.MainY, null) is not null;
 
         w = Math.Clamp(w, 960, 3840);
         h = Math.Clamp(h, 620, 2160);
@@ -196,8 +205,9 @@ public sealed partial class MainWindow : Window
                 var clampedY = Math.Clamp(savedY, work.Y, Math.Max(work.Y, work.Y + work.Height - 120));
                 AppWindow.MoveAndResize(new RectInt32(clampedX, clampedY, Math.Min(w, work.Width), Math.Min(h, work.Height)));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger?.LogDebug(ex, "恢复主窗口位置失败，仅应用尺寸。");
                 AppWindow.Resize(new SizeInt32(w, h));
             }
         }
@@ -212,8 +222,9 @@ public sealed partial class MainWindow : Window
                 var cy = work.Y + Math.Max(0, (work.Height - h) / 2);
                 AppWindow.Move(new PointInt32(cx, cy));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger?.LogDebug(ex, "居中主窗口失败。");
             }
         }
 
@@ -242,8 +253,9 @@ public sealed partial class MainWindow : Window
                 _host.Settings.Set(SettingKeys.MainH, AppWindow.Size.Height);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "持久化主窗口位置失败。");
         }
     }
 
@@ -257,11 +269,11 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "启用 Mica 背景失败，回退纯色。");
         }
 
-        // 不支持 Mica 的系统回退到纯色背景。
         RootGrid.Background = _host.Theme.Brush("MochiBgBrush");
         AppBarGrid.Background = _host.Theme.Brush("MochiSidebarBrush");
     }
@@ -283,7 +295,6 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        // 设置页内保留原模式选中项仅降低不透明度，避免清空 SelectedItem 触发 SelectorBar 自动回选第 0 项。
         ModeSelectorBar.Opacity = inSettings ? 0.55 : 1.0;
         SettingsButton.Style = Application.Current.Resources[inSettings ? "IconButtonActiveStyle" : "IconButtonStyle"] as Style;
         RightPanelToggleButton.Visibility = workActive ? Visibility.Visible : Visibility.Collapsed;
@@ -294,7 +305,6 @@ public sealed partial class MainWindow : Window
 
     private void UpdateBrandBadge()
     {
-        // 与桌面图标及悬浮球统一为 28% 圆角 Squircle 与「麻」字标。
         BrandBadge.CornerRadius = new CornerRadius(7);
         BrandGlyph.Text = "麻";
     }
@@ -314,14 +324,15 @@ public sealed partial class MainWindow : Window
         try
         {
             var hwnd = WindowNative.GetWindowHandle(this);
-            var dpi = GetDpiForWindow(hwnd);
+            var dpi = NativeMethods.GetDpiForWindow(hwnd);
             var scale = dpi > 0 ? dpi / 96.0 : 1.0;
             var rightPx = AppWindow.TitleBar.RightInset;
             var rightDip = rightPx > 0 ? Math.Ceiling(rightPx / scale) : 146;
             AppBarGrid.Padding = new Thickness(14, 0, Math.Max(rightDip, 140), 0);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "更新标题栏右侧留白失败。");
         }
     }
 
@@ -331,15 +342,12 @@ public sealed partial class MainWindow : Window
         AppBarGrid.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 0, 1);
     }
 
-    private void OnThemeChanged()
+    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            UpdateBrandBadge();
-            UpdateThemeChrome();
-            UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
-        });
-    }
+        UpdateBrandBadge();
+        UpdateThemeChrome();
+        UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
+    });
 
     private void OnDailySectionRequested(string section)
     {
@@ -356,10 +364,7 @@ public sealed partial class MainWindow : Window
     private void OnOpenConversationRequested(string conversationId)
     {
         var conv = _host.Conversations.Get(conversationId);
-        if (conv is null)
-        {
-            return;
-        }
+        if (conv is null) return;
 
         ShowMode(conv.Mode);
         if (conv.Mode == AppMode.Work)
@@ -386,47 +391,23 @@ public sealed partial class MainWindow : Window
 
     private async void ShowCommandPalette()
     {
-        if (RootGrid.XamlRoot is null)
-        {
-            return;
-        }
-
+        if (RootGrid.XamlRoot is null) return;
         var palette = new CommandPalette(_host, RootGrid.XamlRoot);
         await palette.ShowAsync();
     }
 
     private void OnModeItemTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!_host.Navigation.InSettings)
-        {
-            return;
-        }
-
-        if (ReferenceEquals(sender, WorkSelectorItem))
-        {
-            ShowMode(AppMode.Work);
-        }
-        else if (ReferenceEquals(sender, DailySelectorItem))
-        {
-            ShowMode(AppMode.Daily);
-        }
+        if (!_host.Navigation.InSettings) return;
+        if (ReferenceEquals(sender, WorkSelectorItem)) ShowMode(AppMode.Work);
+        else if (ReferenceEquals(sender, DailySelectorItem)) ShowMode(AppMode.Daily);
     }
 
     private void OnModeSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (_suppressModeSelection || sender.SelectedItem is null)
-        {
-            return;
-        }
-
-        if (ReferenceEquals(sender.SelectedItem, WorkSelectorItem))
-        {
-            ShowMode(AppMode.Work);
-        }
-        else if (ReferenceEquals(sender.SelectedItem, DailySelectorItem))
-        {
-            ShowMode(AppMode.Daily);
-        }
+        if (_suppressModeSelection || sender.SelectedItem is null) return;
+        if (ReferenceEquals(sender.SelectedItem, WorkSelectorItem)) ShowMode(AppMode.Work);
+        else if (ReferenceEquals(sender.SelectedItem, DailySelectorItem)) ShowMode(AppMode.Daily);
     }
 
     private void OnSearchPillClicked(object sender, RoutedEventArgs e) => ShowCommandPalette();
@@ -457,7 +438,6 @@ public sealed partial class MainWindow : Window
         var app = Application.Current as App;
         var closeToTray = _host.Settings.Get(SettingKeys.CloseToTray, true) && app?.HasTray == true;
         args.Cancel = true;
-        Closing?.Invoke();
         if (closeToTray)
         {
             sender.Hide();
@@ -472,6 +452,7 @@ public sealed partial class MainWindow : Window
     {
         RootGrid.Loaded -= OnRootLoaded;
         AppWindow.Changed -= OnAppWindowChanged;
+        AppWindow.Closing -= OnAppWindowClosing;
         _host.Theme.ThemeChanged -= OnThemeChanged;
         _host.Navigation.ModeRequested -= ShowMode;
         _host.Navigation.SettingsRequested -= ShowSettings;
@@ -479,10 +460,9 @@ public sealed partial class MainWindow : Window
         _host.Navigation.SummarizeRequested -= OnSummarizeRequested;
         _host.Navigation.OpenConversationRequested -= OnOpenConversationRequested;
         _host.Navigation.NewConversationRequested -= OnNewConversationRequested;
+
+        _dailyView?.DisposeSubscriptions();
+        _workView?.DisposeSubscriptions();
+        _settingsView?.DisposeSubscriptions();
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(IntPtr hWnd);
-
-    public IntPtr Hwnd => WindowNative.GetWindowHandle(this);
 }

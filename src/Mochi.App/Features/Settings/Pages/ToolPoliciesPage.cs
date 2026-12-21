@@ -1,15 +1,16 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.Core.Domain;
 using Mochi.App.Common;
-using Mochi.Core.Tools;
+using Mochi.Core.Domain;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class ToolPoliciesPage : UserControl
+public sealed class ToolPoliciesPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
+    private readonly ToolPoliciesPageViewModel _vm;
+    private readonly Debouncer _searchDebouncer;
     private readonly TextBox _searchBox = new() { PlaceholderText = "搜索工具名或描述…", Width = 240 };
     private readonly ComboBox _riskCombo = new() { Width = 128 };
     private readonly ComboBox _catCombo = new() { Width = 136 };
@@ -18,6 +19,8 @@ public sealed class ToolPoliciesPage : UserControl
     public ToolPoliciesPage(AppHost host)
     {
         _host = host;
+        _vm = new ToolPoliciesPageViewModel(host.ToolPolicies);
+        _searchDebouncer = new Debouncer(150, host.Dispatcher);
         var theme = host.Theme;
 
         _riskCombo.Items.Add(new ComboBoxItem { Content = "全部风险", Tag = "" });
@@ -34,13 +37,29 @@ public sealed class ToolPoliciesPage : UserControl
 
         _catCombo.SelectedIndex = 0;
 
-        _searchBox.TextChanged += (_, _) => Refresh();
-        _riskCombo.SelectionChanged += (_, _) => Refresh();
-        _catCombo.SelectionChanged += (_, _) => Refresh();
+        _searchBox.TextChanged += (_, _) =>
+        {
+            var query = _searchBox.Text;
+            _searchDebouncer.Schedule(() =>
+            {
+                _vm.SearchQuery = query;
+                Refresh();
+            });
+        };
+        _riskCombo.SelectionChanged += (_, _) =>
+        {
+            _vm.RiskFilter = (_riskCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            Refresh();
+        };
+        _catCombo.SelectionChanged += (_, _) =>
+        {
+            _vm.CategoryFilter = (_catCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            Refresh();
+        };
 
         var resetBtn = SettingsUi.MakeButton("重置全部为默认", "DangerButtonStyle", () =>
         {
-            _host.ToolPolicies.ClearAllOverrides();
+            _vm.ClearAllOverrides();
             Refresh();
         });
 
@@ -60,25 +79,19 @@ public sealed class ToolPoliciesPage : UserControl
         Refresh();
     }
 
+    public void Dispose()
+    {
+        _searchDebouncer.Dispose();
+        _vm.Dispose();
+    }
+
     private void Refresh()
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        var query = _searchBox.Text.Trim();
-        var riskFilter = (_riskCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-        var catFilter = (_catCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-        var overrides = _host.ToolPolicies.ListOverrides();
-
-        var filtered = ToolCatalog.All.Where(t =>
-            (query.Length == 0 || t.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || t.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
-            && (riskFilter.Length == 0 || t.Risk.ToString() == riskFilter)
-            && (catFilter.Length == 0 || t.Category.ToString() == catFilter)).ToList();
-
-        foreach (var tool in filtered)
+        foreach (var (tool, currentOverride) in _vm.Query())
         {
             var captured = tool;
-            var currentOverride = overrides.TryGetValue(captured.Name, out var ov) ? ov : (ToolPolicy?)null;
-
             var row = new Grid { ColumnSpacing = 10 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -115,20 +128,12 @@ public sealed class ToolPoliciesPage : UserControl
                     "Deny" => ToolPolicy.Deny,
                     _ => null,
                 };
-                _host.ToolPolicies.SetOverride(captured.Name, policy);
+                _vm.SetOverride(captured.Name, policy);
             };
             Grid.SetColumn(combo, 1);
             row.Children.Add(combo);
 
-            _listPanel.Children.Add(new Border
-            {
-                Background = theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(14, 10, 14, 10),
-                Child = row,
-            });
+            _listPanel.Children.Add(SettingsUi.ListItemCard(theme, row, 14, 10));
         }
     }
 }

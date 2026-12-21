@@ -9,23 +9,68 @@ namespace Mochi.App.Features.Work;
 
 public sealed partial class BrowserPanel : UserControl
 {
+    private readonly string _userDataFolder;
+    private Task<bool>? _initTask;
     private bool _initialized;
+    private bool _disposed;
 
-    public BrowserPanel()
+    public BrowserPanel(string userDataFolder)
     {
+        _userDataFolder = userDataFolder;
         InitializeComponent();
         Loaded += async (_, _) => await EnsureInitializedAsync();
     }
 
-    private async Task EnsureInitializedAsync()
+    public void DisposeSubscriptions()
     {
-        if (_initialized) return;
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         try
         {
-            await WebView.EnsureCoreWebView2Async();
-            WebView.CoreWebView2.NavigationStarting += (_, e) =>
+            WebView.Close();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private Task<bool> EnsureInitializedAsync()
+    {
+        if (_initialized)
+        {
+            return Task.FromResult(true);
+        }
+
+        _initTask ??= InitializeCoreAsync();
+        return _initTask;
+    }
+
+    private async Task<bool> InitializeCoreAsync()
+    {
+        try
+        {
+            Directory.CreateDirectory(_userDataFolder);
+            var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, _userDataFolder, null);
+            await WebView.EnsureCoreWebView2Async(env);
+            if (_disposed)
             {
-                if (!NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _) && e.Uri != "about:blank")
+                return false;
+            }
+
+            var core = WebView.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsWebMessageEnabled = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
+
+            core.NavigationStarting += (_, e) =>
+            {
+                var isBlank = string.Equals(e.Uri, "about:blank", StringComparison.OrdinalIgnoreCase);
+                if (!isBlank && !NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
                 {
                     e.Cancel = true;
                     StatusText.Text = "仅允许访问 http/https 地址。";
@@ -34,13 +79,27 @@ public sealed partial class BrowserPanel : UserControl
                 else
                 {
                     StatusText.Visibility = Visibility.Collapsed;
-                    if (e.Uri != "about:blank")
+                    if (!isBlank)
                     {
                         AddressBox.Text = e.Uri;
                     }
                 }
             };
-            WebView.CoreWebView2.NavigationCompleted += (_, e) =>
+            core.NewWindowRequested += (_, e) =>
+            {
+                if (NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
+                {
+                    e.Handled = true;
+                    core.Navigate(e.Uri);
+                }
+                else
+                {
+                    e.Handled = true;
+                    StatusText.Text = "已阻止非 http/https 弹出链接。";
+                    StatusText.Visibility = Visibility.Visible;
+                }
+            };
+            core.NavigationCompleted += (_, e) =>
             {
                 if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
                 {
@@ -49,21 +108,30 @@ public sealed partial class BrowserPanel : UserControl
                 }
             };
             _initialized = true;
+            return true;
         }
         catch (Exception ex)
         {
+            _initTask = null;
             StatusText.Text = "WebView2 不可用：" + ex.Message;
             StatusText.Visibility = Visibility.Visible;
+            return false;
         }
     }
 
     private async void Navigate()
     {
-        await EnsureInitializedAsync();
-        if (!_initialized) return;
+        if (!await EnsureInitializedAsync() || _disposed)
+        {
+            return;
+        }
 
         var raw = AddressBox.Text.Trim();
-        if (raw.Length == 0) return;
+        if (raw.Length == 0)
+        {
+            return;
+        }
+
         if (!raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             && !raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
@@ -77,11 +145,20 @@ public sealed partial class BrowserPanel : UserControl
             return;
         }
 
-        StatusText.Visibility = Visibility.Collapsed;
-        WebView.Source = uri;
+        try
+        {
+            StatusText.Visibility = Visibility.Collapsed;
+            WebView.Source = uri;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "跳转失败：" + ex.Message;
+            StatusText.Visibility = Visibility.Visible;
+        }
     }
 
     private void OnGoClicked(object sender, RoutedEventArgs e) => Navigate();
+
     private void OnAddressKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)

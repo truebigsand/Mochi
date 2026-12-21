@@ -1,9 +1,11 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using Mochi.App.Features.Overlay;
+using Mochi.App.Platform;
 using Mochi.App.Shell;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
-using Mochi.App.Features.Overlay;
-using Mochi.App.Platform;
 
 namespace Mochi.App;
 
@@ -15,6 +17,7 @@ public partial class App : Application
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _activateEvent;
     private CancellationTokenSource? _activateCts;
+    private Task? _activateTask;
     private AppHost? _host;
     private MainWindow? _mainWindow;
     private OverlayWindow? _overlayWindow;
@@ -49,8 +52,9 @@ public partial class App : Application
                     using var existing = EventWaitHandle.OpenExisting(ActivateEventName);
                     existing.Set();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    LogCrash(dataRoot, "ActivateExisting", ex);
                 }
 
                 Exit();
@@ -59,7 +63,7 @@ public partial class App : Application
 
             _activateEvent = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, ActivateEventName);
             _activateCts = new CancellationTokenSource();
-            StartActivateListener(_activateCts.Token);
+            _activateTask = StartActivateListener(_activateEvent, _activateCts.Token);
         }
 
         try
@@ -95,35 +99,19 @@ public partial class App : Application
 
     public void ShowMainWindow()
     {
-        if (_mainWindow is null)
-        {
-            return;
-        }
-
+        if (_mainWindow is null) return;
         _mainWindow.Activate();
         _mainWindow.RestoreAndBringToFront();
     }
 
     public bool HasTray => _tray is not null;
-
     public bool IsOverlayVisible => _overlayWindow?.IsShown ?? false;
 
     public void SetOverlayVisible(bool visible)
     {
-        if (_overlayWindow is null || _host is null)
-        {
-            return;
-        }
-
-        if (visible)
-        {
-            _overlayWindow.ShowOverlay();
-        }
-        else
-        {
-            _overlayWindow.HideOverlay();
-        }
-
+        if (_overlayWindow is null || _host is null) return;
+        if (visible) _overlayWindow.ShowOverlay();
+        else _overlayWindow.HideOverlay();
         _host.Settings.Set(SettingKeys.OverlayVisible, visible);
     }
 
@@ -131,11 +119,7 @@ public partial class App : Application
 
     public void ToggleOverlay()
     {
-        if (_overlayWindow is null || _host is null)
-        {
-            return;
-        }
-
+        if (_overlayWindow is null || _host is null) return;
         var visible = _overlayWindow.ToggleOverlay();
         _host.Settings.Set(SettingKeys.OverlayVisible, visible);
     }
@@ -147,17 +131,30 @@ public partial class App : Application
 
     public async void ExitApplication()
     {
-        if (_exiting)
-        {
-            return;
-        }
-
+        if (_exiting) return;
         _exiting = true;
         IsExiting = true;
 
+        var dataRoot = _host?.DataRoot ?? ResolveDataRoot();
         try
         {
             _activateCts?.Cancel();
+            if (_activateTask is not null)
+            {
+                try
+                {
+                    await _activateTask.WaitAsync(TimeSpan.FromMilliseconds(800));
+                }
+                catch (TimeoutException)
+                {
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                _activateTask = null;
+            }
+
             _activateCts?.Dispose();
             _activateCts = null;
             _activateEvent?.Dispose();
@@ -165,6 +162,11 @@ public partial class App : Application
 
             _tray?.Dispose();
             _tray = null;
+
+            if (_host is not null)
+            {
+                _host.Navigation.OverlayToggleRequested -= ToggleOverlay;
+            }
 
             _overlayWindow?.ForceClose();
             _mainWindow?.ForceClose();
@@ -175,8 +177,9 @@ public partial class App : Application
                 _host = null;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogCrash(dataRoot, "ExitApplication", ex);
         }
         finally
         {
@@ -188,10 +191,7 @@ public partial class App : Application
 
     private void InitializeTray()
     {
-        if (_host is null || _mainWindow is null)
-        {
-            return;
-        }
+        if (_host is null || _mainWindow is null) return;
 
         var mods = _host.Settings.Get<uint>(SettingKeys.HotkeyModifiers, 0x0003);
         var vk = _host.Settings.Get<uint>(SettingKeys.HotkeyVirtualKey, 0x4D);
@@ -204,61 +204,53 @@ public partial class App : Application
                 onMenu: HandleTrayMenu,
                 dispatch: action => _mainWindow.DispatcherQueue.TryEnqueue(() => action()),
                 hotkeyModifiers: mods,
-                hotkeyVirtualKey: vk);
+                hotkeyVirtualKey: vk,
+                logger: _host.Services.GetService<ILogger<TrayService>>());
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _host.Services.GetService<ILogger<App>>()?.LogWarning(ex, "初始化系统托盘失败。");
             _tray = null;
         }
     }
 
     private void HandleTrayMenu(string action)
     {
-        if (_host is null)
-        {
-            return;
-        }
-
+        if (_host is null) return;
         switch (action)
         {
             case "toggleOverlay":
                 ToggleOverlay();
                 break;
-
             case "daily":
                 ShowMainWindow();
                 _host.Navigation.SwitchMode(AppMode.Daily);
                 break;
-
             case "work":
                 ShowMainWindow();
                 _host.Navigation.SwitchMode(AppMode.Work);
                 break;
-
             case "settings":
                 ShowMainWindow();
                 _host.Navigation.OpenSettings();
                 break;
-
             case "togglePalette":
                 _host.Theme.TogglePalette();
                 break;
-
             case "exit":
                 ExitApplication();
                 break;
         }
     }
 
-    private void StartActivateListener(CancellationToken token)
-    {
-        Task.Run(() =>
+    private Task StartActivateListener(EventWaitHandle handle, CancellationToken token)
+        => Task.Run(() =>
         {
-            while (!token.IsCancellationRequested && _activateEvent is not null)
+            while (!token.IsCancellationRequested)
             {
                 try
                 {
-                    if (_activateEvent.WaitOne(500) && !token.IsCancellationRequested)
+                    if (handle.WaitOne(500) && !token.IsCancellationRequested)
                     {
                         _mainWindow?.DispatcherQueue.TryEnqueue(ShowMainWindow);
                     }
@@ -268,18 +260,12 @@ public partial class App : Application
                     break;
                 }
             }
-        }, token);
-    }
+        }, CancellationToken.None);
 
     private static string ResolveDataRoot()
     {
         var env = Environment.GetEnvironmentVariable("MOCHI_DATA_ROOT");
-        if (!string.IsNullOrWhiteSpace(env))
-        {
-            return Path.GetFullPath(env.Trim());
-        }
-
-        return AppPaths.DefaultDataRoot;
+        return !string.IsNullOrWhiteSpace(env) ? Path.GetFullPath(env.Trim()) : AppPaths.DefaultDataRoot;
     }
 
     private static void LogCrash(string dataRoot, string stage, Exception? ex)

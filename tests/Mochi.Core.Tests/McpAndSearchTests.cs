@@ -18,7 +18,7 @@ public sealed class McpAndSearchTests
                   "command": "node",
                   "args": ["server.js"],
                   "env": { "MODE": "test" },
-                  "autoAllow": ["read_item"]
+                  "autoAllowTools": ["read_item"]
                 },
                 "remote-docs": {
                   "url": "https://mcp.example.com/mcp",
@@ -30,7 +30,7 @@ public sealed class McpAndSearchTests
 
         var entries = McpJsonImporter.Parse(json);
         Assert.Equal(2, entries.Count);
-        Assert.Contains(entries, e => e.Name == "fs-helper" && e.Transport == "stdio" && e.Args.SequenceEqual(["server.js"]));
+        Assert.Contains(entries, e => e.Name == "fs-helper" && e.Transport == "stdio" && e.Args.SequenceEqual(["server.js"]) && e.AutoAllowTools.SequenceEqual(["read_item"]));
         Assert.Contains(entries, e => e.Name == "remote-docs" && e.Transport == "http" && e.Headers["Authorization"] == "Bearer abc");
 
         var invalid = """{ "mcpServers": { "bad": { "url": "file:///etc/passwd" } } }""";

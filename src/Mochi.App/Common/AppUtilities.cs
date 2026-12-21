@@ -54,9 +54,44 @@ public static class AppUtilities
         if ((modifiers & 0x0001) != 0) parts.Add("Alt");
         if ((modifiers & 0x0004) != 0) parts.Add("Shift");
         if ((modifiers & 0x0008) != 0) parts.Add("Win");
-        parts.Add(((char)virtualKey).ToString().ToUpperInvariant());
+        parts.Add(FormatVirtualKey(virtualKey));
         return string.Join(" + ", parts);
     }
+
+    public static string FormatVirtualKey(uint virtualKey) => virtualKey switch
+    {
+        >= 0x41 and <= 0x5A => ((char)virtualKey).ToString(),
+        >= 0x30 and <= 0x39 => ((char)virtualKey).ToString(),
+        >= 0x70 and <= 0x7B => $"F{virtualKey - 0x6F}",
+        >= 0x60 and <= 0x69 => $"Num{virtualKey - 0x60}",
+        0x20 => "Space",
+        0x09 => "Tab",
+        0x0D => "Enter",
+        0x1B => "Esc",
+        0x08 => "Backspace",
+        0x2D => "Insert",
+        0x2E => "Delete",
+        0x24 => "Home",
+        0x23 => "End",
+        0x21 => "PageUp",
+        0x22 => "PageDown",
+        0x25 => "Left",
+        0x26 => "Up",
+        0x27 => "Right",
+        0x28 => "Down",
+        0xBA => ";",
+        0xBB => "=",
+        0xBC => ",",
+        0xBD => "-",
+        0xBE => ".",
+        0xBF => "/",
+        0xC0 => "`",
+        0xDB => "[",
+        0xDC => "\\",
+        0xDD => "]",
+        0xDE => "'",
+        _ => $"VK_{virtualKey:X2}",
+    };
 
     public static string RiskLabel(ToolRisk risk) => risk switch
     {

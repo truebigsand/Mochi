@@ -1,19 +1,20 @@
 using System.Runtime.InteropServices;
-using Microsoft.UI.Input;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Mochi.App.Platform;
+using Mochi.App.Theme;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
-using Windows.UI.Core;
 using WinRT.Interop;
-using Mochi.App.Common;
 
 namespace Mochi.App.Features.Overlay;
 
@@ -23,20 +24,29 @@ public sealed partial class OverlayWindow : Window
     private const int ExpandedWidthDip = 328;
     private const int ExpandedHeightDip = 452;
     private const int SnapThresholdDip = 64;
+    private const int GwlStyle = -16;
+    private const long WsCaption = 0x00C00000L;
+    private const long WsThickFrame = 0x00040000L;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
+    private const int DwmwcpDoNotRound = 1;
+    private const int DwmwcpRound = 2;
+    private const int DwmwaColorNone = unchecked((int)0xFFFFFFFE);
 
     private readonly AppHost _host;
     private readonly Action _showMain;
+    private readonly ILogger<OverlayWindow>? _logger;
+    private readonly OverlayAskPane _askPane;
+    private readonly OverlayCapturePane _capturePane;
     private readonly bool _acrylicSupported;
-    private readonly DispatcherTimer _hintTimer;
     private bool _expanded;
     private bool _askTab = true;
     private bool _suppressTabSelection;
     private bool _dragging;
     private bool _movedDuringDrag;
-    private POINT _dragStartCursor;
+    private NativeMethods.Point _dragStartCursor;
     private PointInt32 _dragStartWindow;
     private bool _forceClose;
-    private string? _overlayConversationId;
     private int _collapsedX;
     private int _collapsedY;
     private bool _expandedFromRight;
@@ -50,10 +60,15 @@ public sealed partial class OverlayWindow : Window
     {
         _host = host;
         _showMain = showMain;
+        _logger = host.Services.GetService<ILogger<OverlayWindow>>();
+        _askPane = new OverlayAskPane(host);
+        _capturePane = new OverlayCapturePane(host);
+        _capturePane.OpenAllCapturesRequested += OnOpenAllCapturesRequested;
+
         InitializeComponent();
 
-        _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
-        _hintTimer.Tick += (_, _) => ResetCaptureHint();
+        AskPaneHost.Content = _askPane;
+        CapturePaneHost.Content = _capturePane;
 
         ConfigureWindow();
         _acrylicSupported = CheckAcrylicSupported();
@@ -61,12 +76,11 @@ public sealed partial class OverlayWindow : Window
         ApplyBadgeAppearance();
         UpdateBackdropForState();
         UpdateTabStyles();
-        RefreshRecentCaptures();
+        _capturePane.Refresh();
 
         RootGrid.Loaded += OnRootGridLoaded;
         AppWindow.Changed += OnAppWindowChanged;
         _host.Theme.ThemeChanged += OnThemeChanged;
-        _host.Events.Published += OnAppEvent;
         AppWindow.Closing += OnAppWindowClosing;
     }
 
@@ -113,7 +127,6 @@ public sealed partial class OverlayWindow : Window
     public void ForceClose()
     {
         _forceClose = true;
-        _hintTimer.Stop();
         RootGrid.Loaded -= OnRootGridLoaded;
         if (_trackedXamlRoot is not null)
         {
@@ -122,8 +135,11 @@ public sealed partial class OverlayWindow : Window
         }
 
         AppWindow.Changed -= OnAppWindowChanged;
+        AppWindow.Closing -= OnAppWindowClosing;
         _host.Theme.ThemeChanged -= OnThemeChanged;
-        _host.Events.Published -= OnAppEvent;
+        _capturePane.OpenAllCapturesRequested -= OnOpenAllCapturesRequested;
+        _askPane.DisposeSubscriptions();
+        _capturePane.DisposeSubscriptions();
         Close();
     }
 
@@ -141,7 +157,6 @@ public sealed partial class OverlayWindow : Window
 
         if (expanded)
         {
-            // 先记录收起态精确锚点；展开时依据球体所在屏幕半侧决定向左或向右展开。
             _collapsedX = AppWindow.Position.X;
             _collapsedY = AppWindow.Position.Y;
             var work = GetWorkArea(new PointInt32(_collapsedX + (collapsedPx / 2), _collapsedY + (collapsedPx / 2)));
@@ -161,20 +176,19 @@ public sealed partial class OverlayWindow : Window
             AppWindow.MoveAndResize(new RectInt32(newX, newY, expW, expH));
             SyncWindowForDpi(forceRegion: true);
 
-            RefreshRecentCaptures();
+            _capturePane.Refresh();
             if (_askTab)
             {
-                RenderAskMessages();
-                DispatcherQueue.TryEnqueue(() => AskInputBox.Focus(FocusState.Programmatic));
+                _askPane.Refresh();
+                _askPane.FocusInput();
             }
             else
             {
-                DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
+                _capturePane.FocusInput();
             }
         }
         else
         {
-            // 若用户在展开态拖动过顶栏或跨屏改变过 DPI，同步更新收起态锚点并吸附至对应侧边缘。
             var cur = AppWindow.Position;
             if (Math.Abs(scale - _expandedScale) > 0.01)
             {
@@ -227,24 +241,32 @@ public sealed partial class OverlayWindow : Window
         {
             AppWindow.IsShownInSwitchers = false;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "隐藏悬浮窗任务栏图标失败。");
         }
 
-        // 剥离标题栏/可变边框样式并标记为工具窗，允许窗口真正缩至 64×64 且不出现在任务栏/Alt+Tab。
         try
         {
             var hwnd = WindowNative.GetWindowHandle(this);
-            var exStyle = GetWindowLongPtr(hwnd, -20).ToInt64();
-            exStyle = (exStyle & ~0x00040000L) | 0x80L;
-            SetWindowLongPtr(hwnd, -20, new IntPtr(exStyle));
-            var style = GetWindowLongPtr(hwnd, -16).ToInt64();
-            style &= ~(0x00C00000L | 0x00040000L);
-            SetWindowLongPtr(hwnd, -16, new IntPtr(style));
-            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
+            var exStyle = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GwlExStyle).ToInt64();
+            exStyle = (exStyle & ~WsThickFrame) | NativeMethods.WsExToolWindow;
+            NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GwlExStyle, new IntPtr(exStyle));
+            var style = NativeMethods.GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+            style &= ~(WsCaption | WsThickFrame);
+            NativeMethods.SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(style));
+            NativeMethods.SetWindowPos(
+                hwnd,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                NativeMethods.SwpNoSize | NativeMethods.SwpNoMove | NativeMethods.SwpNoZOrder | NativeMethods.SwpFrameChanged);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "配置悬浮窗原生样式失败。");
         }
 
         RemoveDwmBorder(roundCorners: false);
@@ -263,7 +285,6 @@ public sealed partial class OverlayWindow : Window
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
         AppWindow.Move(new PointInt32(x, y));
 
-        // 移至目标显示器后按该屏 DPI 重算尺寸、夹紧边界与贴边吸附。
         var destScale = GetDpiScale();
         _lastDpiScale = destScale;
         collapsedPx = Scale(CollapsedSizeDip, destScale);
@@ -276,20 +297,20 @@ public sealed partial class OverlayWindow : Window
 
     private void ApplyBadgeAppearance()
     {
-        // 与桌面图标及主窗口顶栏徽标统一为 28% 圆角 Squircle 与「麻」字标。
         CollapsedBadge.CornerRadius = new CornerRadius(18);
         BadgeText.Text = "麻";
         UpdateWindowRegion();
     }
 
-    private static bool CheckAcrylicSupported()
+    private bool CheckAcrylicSupported()
     {
         try
         {
             return Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "检测 DesktopAcrylic 支持状态失败。");
             return false;
         }
     }
@@ -298,7 +319,6 @@ public sealed partial class OverlayWindow : Window
     {
         if (_expanded && _acrylicSupported)
         {
-            // 仅展开态启用 Acrylic，避免收起态悬浮球两侧透出长方形亚克力框。
             if (SystemBackdrop is not DesktopAcrylicBackdrop)
             {
                 SystemBackdrop = new DesktopAcrylicBackdrop();
@@ -321,14 +341,14 @@ public sealed partial class OverlayWindow : Window
         try
         {
             var hwnd = WindowNative.GetWindowHandle(this);
-            // DWMWA_COLOR_NONE = 0xFFFFFFFE，消除无边框窗口默认的白色/灰色 DWM 外框。
-            var borderNone = unchecked((int)0xFFFFFFFE);
-            DwmSetWindowAttribute(hwnd, 34, ref borderNone, sizeof(int));
-            var cornerPref = roundCorners ? 2 : 1; // DWMWCP_ROUND : DWMWCP_DONOTROUND
-            DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
+            var borderNone = DwmwaColorNone;
+            DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderNone, sizeof(int));
+            var cornerPref = roundCorners ? DwmwcpRound : DwmwcpDoNotRound;
+            DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "更新悬浮窗 DWM 边框属性失败。");
         }
     }
 
@@ -339,11 +359,10 @@ public sealed partial class OverlayWindow : Window
             var hwnd = WindowNative.GetWindowHandle(this);
             if (_expanded)
             {
-                // 展开态使用 Windows 11 原生 DWM 圆角 + 投影，同时移除 DWM 系统描边。
-                var cornerPref = 2; // DWMWCP_ROUND
-                var hr = DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
-                var borderNone = unchecked((int)0xFFFFFFFE);
-                DwmSetWindowAttribute(hwnd, 34, ref borderNone, sizeof(int));
+                var cornerPref = DwmwcpRound;
+                var hr = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+                var borderNone = DwmwaColorNone;
+                DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderNone, sizeof(int));
                 if (hr == 0)
                 {
                     SetWindowRgn(hwnd, IntPtr.Zero, bRedraw: true);
@@ -369,7 +388,7 @@ public sealed partial class OverlayWindow : Window
                 var badgePx = Scale(CollapsedSizeDip, dpiScale);
                 var left = Math.Max(0, (winW - badgePx) / 2);
                 var top = Math.Max(0, (winH - badgePx) / 2);
-                var ellipse = Scale(36, dpiScale); // 18px 圆角 × 2，与 28% Squircle 对齐
+                var ellipse = Scale(36, dpiScale);
                 rgn = CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, ellipse, ellipse);
             }
 
@@ -381,8 +400,9 @@ public sealed partial class OverlayWindow : Window
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "更新悬浮窗裁剪区域失败。");
         }
     }
 
@@ -437,8 +457,7 @@ public sealed partial class OverlayWindow : Window
             {
                 if (_dragging)
                 {
-                    // 拖动跨屏引发 DPI 变更时按指针在窗口内的相对比例锚定新尺寸，避免悬浮球跳离鼠标。
-                    GetCursorPos(out var cursor);
+                    NativeMethods.GetCursorPos(out var cursor);
                     var ratioX = curSize.Width > 0 ? Math.Clamp((cursor.X - curPos.X) / (double)curSize.Width, 0, 1) : 0.5;
                     var ratioY = curSize.Height > 0 ? Math.Clamp((cursor.Y - curPos.Y) / (double)curSize.Height, 0, 1) : 0.5;
                     var newX = cursor.X - (int)Math.Round(ratioX * expectedW);
@@ -494,243 +513,8 @@ public sealed partial class OverlayWindow : Window
             }
         }
 
-        AskPane.Visibility = _askTab ? Visibility.Visible : Visibility.Collapsed;
-        CapturePane.Visibility = !_askTab ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private string EnsureOverlayConversation()
-    {
-        if (_overlayConversationId is not null && _host.Conversations.Get(_overlayConversationId) is not null)
-        {
-            return _overlayConversationId;
-        }
-
-        var saved = _host.Settings.Get<string?>(SettingKeys.OverlayConversationId, null);
-        if (!string.IsNullOrWhiteSpace(saved) && _host.Conversations.Get(saved) is not null)
-        {
-            _overlayConversationId = saved;
-            return saved;
-        }
-
-        var conv = _host.Conversations.Create("悬浮快问", AppMode.Daily, ConversationOrigin.Overlay);
-        _overlayConversationId = conv.Id;
-        _host.Settings.Set(SettingKeys.OverlayConversationId, conv.Id);
-        return conv.Id;
-    }
-
-    private void RenderAskMessages()
-    {
-        AskMessagesPanel.Children.Clear();
-        var convId = EnsureOverlayConversation();
-        var messages = _host.Conversations.GetMessages(convId).TakeLast(12).ToList();
-        if (messages.Count == 0)
-        {
-            AskMessagesPanel.Children.Add(new TextBlock
-            {
-                Text = "输入一句话即可快速提问；点击右上角可打开主窗口。",
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(4, 12, 4, 4),
-            });
-            return;
-        }
-
-        foreach (var msg in messages)
-        {
-            var text = string.Join("\n", msg.Blocks.Where(b => b.Kind == BlockKind.Text && !string.IsNullOrWhiteSpace(b.Text)).Select(b => b.Text));
-            var err = msg.Blocks.FirstOrDefault(b => b.Kind == BlockKind.Error)?.ErrorMessage;
-            if (string.IsNullOrWhiteSpace(text) && !string.IsNullOrWhiteSpace(err))
-            {
-                text = "错误：" + err;
-            }
-            else if (string.IsNullOrWhiteSpace(text) && msg.Status == MessageStatus.Streaming)
-            {
-                text = "正在生成…";
-            }
-
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                continue;
-            }
-
-            var isUser = msg.Role == MessageRole.User;
-            var bubble = new Border
-            {
-                Background = _host.Theme.Brush(isUser ? "MochiUserBubbleBrush" : "MochiSurfaceAltBrush"),
-                BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 7, 10, 7),
-                HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-                MaxWidth = 260,
-                Child = new TextBlock
-                {
-                    Text = text.Trim(),
-                    FontSize = 13,
-                    TextWrapping = TextWrapping.Wrap,
-                    IsTextSelectionEnabled = true,
-                    Foreground = _host.Theme.Brush("MochiTextBrush"),
-                },
-            };
-            AskMessagesPanel.Children.Add(bubble);
-        }
-
-        AskScroller.ChangeView(null, AskScroller.ScrollableHeight, null, true);
-    }
-
-    private void RefreshRecentCaptures()
-    {
-        RecentCapturesPanel.Children.Clear();
-        var total = _host.Captures.Count();
-        CaptureCountText.Text = total > 0 ? $"· {total} 条" : "";
-
-        var items = _host.Captures.List(limit: 8);
-        if (items.Count == 0)
-        {
-            RecentCapturesPanel.Children.Add(new StackPanel
-            {
-                Spacing = 6,
-                Margin = new Thickness(8, 28, 8, 12),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Children =
-                {
-                    new FontIcon
-                    {
-                        Glyph = "\uE8A5",
-                        FontSize = 20,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    },
-                    new TextBlock
-                    {
-                        Text = "暂无速记",
-                        FontSize = 13,
-                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        Foreground = _host.Theme.Brush("MochiTextSecondaryBrush"),
-                    },
-                    new TextBlock
-                    {
-                        Text = "输入内容，或拖入文本、文件快速保存",
-                        FontSize = 11.5,
-                        TextWrapping = TextWrapping.Wrap,
-                        TextAlignment = TextAlignment.Center,
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    },
-                },
-            });
-            return;
-        }
-
-        var iconButtonStyle = Application.Current.Resources.TryGetValue("IconButtonStyle", out var styleObj)
-            ? styleObj as Style
-            : null;
-
-        foreach (var item in items)
-        {
-            var captured = item;
-            var metaRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-            metaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            metaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var metaText = new TextBlock
-            {
-                Text = $"{AppUtilities.CaptureSourceLabel(captured.Source)} · {AppUtilities.FormatRelativeTime(captured.CreatedAt)}",
-                FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-            };
-            metaRow.Children.Add(metaText);
-
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 2,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-
-            var copyBtn = new Button
-            {
-                Style = iconButtonStyle,
-                Width = 24,
-                Height = 24,
-                Content = new FontIcon { Glyph = "\uE8C8", FontSize = 11 },
-            };
-            ToolTipService.SetToolTip(copyBtn, "复制内容");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyBtn, "复制速记");
-            copyBtn.Click += (_, _) =>
-            {
-                var data = new DataPackage();
-                data.SetText(captured.Text);
-                Clipboard.SetContent(data);
-                ShowCaptureHint("已复制");
-            };
-
-            var deleteBtn = new Button
-            {
-                Style = iconButtonStyle,
-                Width = 24,
-                Height = 24,
-                Content = new FontIcon { Glyph = "\uE74D", FontSize = 11 },
-            };
-            ToolTipService.SetToolTip(deleteBtn, "删除");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(deleteBtn, "删除速记");
-            deleteBtn.Click += (_, _) =>
-            {
-                _host.Captures.Delete(captured.Id);
-                _host.Events.Publish(new DataChangedEvent("captures"));
-                ShowCaptureHint("已删除");
-                RefreshRecentCaptures();
-            };
-
-            actions.Children.Add(copyBtn);
-            actions.Children.Add(deleteBtn);
-            Grid.SetColumn(actions, 1);
-            metaRow.Children.Add(actions);
-
-            RecentCapturesPanel.Children.Add(new Border
-            {
-                Background = _host.Theme.Brush("MochiSurfaceAltBrush"),
-                BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 8, 10, 6),
-                Child = new StackPanel
-                {
-                    Spacing = 2,
-                    Children =
-                    {
-                        new TextBlock
-                        {
-                            Text = captured.Text,
-                            FontSize = 12.5,
-                            MaxLines = 3,
-                            TextWrapping = TextWrapping.Wrap,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            IsTextSelectionEnabled = true,
-                            Foreground = _host.Theme.Brush("MochiTextBrush"),
-                        },
-                        metaRow,
-                    },
-                },
-            });
-        }
-    }
-
-    private void ShowCaptureHint(string text, string brushKey = "MochiSuccessBrush")
-    {
-        CaptureHintText.Text = text;
-        CaptureHintText.Foreground = _host.Theme.Brush(brushKey);
-        _hintTimer.Stop();
-        _hintTimer.Start();
-    }
-
-    private void ResetCaptureHint()
-    {
-        _hintTimer.Stop();
-        CaptureHintText.Text = "支持拖入文本或文件";
-        CaptureHintText.Foreground = _host.Theme.Brush("MochiTextMutedBrush");
+        AskPaneHost.Visibility = _askTab ? Visibility.Visible : Visibility.Collapsed;
+        CapturePaneHost.Visibility = !_askTab ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnBadgePointerPressed(object sender, PointerRoutedEventArgs e)
@@ -750,7 +534,6 @@ public sealed partial class OverlayWindow : Window
             return;
         }
 
-        // 不捕获 SelectorBar / 按钮内部的指针事件，确保「快问 / 速记」切换和顶栏按钮可正常点击。
         if (IsInteractiveHeaderSource(e.OriginalSource as DependencyObject))
         {
             return;
@@ -779,7 +562,7 @@ public sealed partial class OverlayWindow : Window
     {
         _dragging = true;
         _movedDuringDrag = false;
-        GetCursorPos(out _dragStartCursor);
+        NativeMethods.GetCursorPos(out _dragStartCursor);
         _dragStartWindow = AppWindow.Position;
         element?.CapturePointer(e.Pointer);
     }
@@ -794,7 +577,7 @@ public sealed partial class OverlayWindow : Window
             return;
         }
 
-        GetCursorPos(out var current);
+        NativeMethods.GetCursorPos(out var current);
         var dx = current.X - _dragStartCursor.X;
         var dy = current.Y - _dragStartCursor.Y;
         if (Math.Abs(dx) > 4 || Math.Abs(dy) > 4)
@@ -830,7 +613,6 @@ public sealed partial class OverlayWindow : Window
     }
 
     private void OnHeaderPointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag(sender as UIElement, e);
-
     private void OnBadgePointerCanceled(object sender, PointerRoutedEventArgs e) => CancelDrag();
     private void OnHeaderPointerCanceled(object sender, PointerRoutedEventArgs e) => CancelDrag();
 
@@ -952,8 +734,8 @@ public sealed partial class OverlayWindow : Window
         openMainItem.Click += (_, _) => _showMain();
         menu.Items.Add(openMainItem);
 
-        var nextPalette = Mochi.App.Theme.ThemeService.NextPalette(_host.Theme.Palette);
-        var themeItem = new MenuFlyoutItem { Text = $"切到{Mochi.App.Theme.ThemeService.PaletteLabel(nextPalette)}主题" };
+        var nextPalette = ThemeService.NextPalette(_host.Theme.Palette);
+        var themeItem = new MenuFlyoutItem { Text = $"切到{ThemeService.PaletteLabel(nextPalette)}主题" };
         themeItem.Click += (_, _) => _host.Theme.TogglePalette();
         menu.Items.Add(themeItem);
 
@@ -967,17 +749,14 @@ public sealed partial class OverlayWindow : Window
         };
         menu.Items.Add(hideItem);
 
-        menu.MenuFlyoutPresenterStyle = null;
-        if (menu.Items.Count > 0)
+        foreach (var item in menu.Items)
         {
-            foreach (var item in menu.Items)
-            {
-                item.RequestedTheme = _host.Theme.CurrentElementTheme;
-            }
+            item.RequestedTheme = _host.Theme.CurrentElementTheme;
         }
 
-        // 显式指定位置，避免 WinUI 3 FlyoutPlacementMode.Auto 崩溃。
-        var placement = AppWindow.Position.Y < GetWorkArea(AppWindow.Position).Height / 2
+        // 考虑副屏 work.Y 可能不为 0，使用 work.Y + work.Height / 2 判定上下半屏。
+        var work = GetWorkArea(AppWindow.Position);
+        var placement = AppWindow.Position.Y < work.Y + (work.Height / 2)
             ? FlyoutPlacementMode.Bottom
             : FlyoutPlacementMode.Top;
         menu.ShowAt(sender as FrameworkElement ?? RootGrid, new FlyoutShowOptions { Placement = placement });
@@ -994,19 +773,24 @@ public sealed partial class OverlayWindow : Window
         UpdateTabStyles();
         if (_askTab)
         {
-            RenderAskMessages();
-            DispatcherQueue.TryEnqueue(() => AskInputBox.Focus(FocusState.Programmatic));
+            _askPane.Refresh();
+            _askPane.FocusInput();
         }
         else
         {
-            RefreshRecentCaptures();
-            DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
+            _capturePane.Refresh();
+            _capturePane.FocusInput();
         }
     }
 
     private void OnCollapseClicked(object sender, RoutedEventArgs e) => SetExpanded(false);
-
     private void OnOpenMainClicked(object sender, RoutedEventArgs e) => _showMain();
+
+    private void OnOpenAllCapturesRequested()
+    {
+        _showMain();
+        _host.Navigation.OpenDailySection("captures");
+    }
 
     private void OnExpandedKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -1015,90 +799,6 @@ public sealed partial class OverlayWindow : Window
             e.Handled = true;
             SetExpanded(false);
         }
-    }
-
-    private void OnAskInputKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Enter)
-        {
-            e.Handled = true;
-            SendQuickQuestion();
-        }
-    }
-
-    private void OnAskSendClicked(object sender, RoutedEventArgs e) => SendQuickQuestion();
-
-    private async void SendQuickQuestion()
-    {
-        var text = AskInputBox.Text.Trim();
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        AskInputBox.Text = "";
-        AskSendButton.IsEnabled = false;
-        try
-        {
-            var convId = EnsureOverlayConversation();
-            await _host.Sessions.RunTurnAsync(convId, text);
-        }
-        catch (Exception ex)
-        {
-            AskMessagesPanel.Children.Add(new TextBlock
-            {
-                Text = "发送失败：" + ex.Message,
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = _host.Theme.Brush("MochiDangerBrush"),
-            });
-        }
-        finally
-        {
-            AskSendButton.IsEnabled = true;
-            RenderAskMessages();
-        }
-    }
-
-    private void OnCaptureInputTextChanged(object sender, TextChangedEventArgs e)
-        => SaveCaptureButton.IsEnabled = !string.IsNullOrWhiteSpace(CaptureInputBox.Text);
-
-    private void OnCaptureInputKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter)
-        {
-            return;
-        }
-
-        var ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
-        if ((ctrl & CoreVirtualKeyStates.Down) == CoreVirtualKeyStates.Down)
-        {
-            e.Handled = true;
-            SaveCapture();
-        }
-    }
-
-    private void OnSaveCaptureClicked(object sender, RoutedEventArgs e) => SaveCapture();
-
-    private void SaveCapture()
-    {
-        var text = CaptureInputBox.Text.Trim();
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        _host.Captures.Add(text, CaptureSource.Overlay);
-        _host.Events.Publish(new DataChangedEvent("captures"));
-        CaptureInputBox.Text = "";
-        ShowCaptureHint("已保存");
-        RefreshRecentCaptures();
-    }
-
-    private void OnOpenCapturesClicked(object sender, RoutedEventArgs e)
-    {
-        _showMain();
-        _host.Navigation.OpenDailySection("captures");
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -1118,27 +818,21 @@ public sealed partial class OverlayWindow : Window
                 var text = await e.DataView.GetTextAsync();
                 if (!string.IsNullOrWhiteSpace(text))
                 {
-                    _host.Captures.Add(text.Trim(), CaptureSource.Drop);
-                    _host.Events.Publish(new DataChangedEvent("captures"));
-                    ShowCaptureHint("已保存拖入文本");
-                    RefreshRecentCaptures();
+                    _capturePane.ViewModel.SaveCapture(text, CaptureSource.Drop);
+                    _capturePane.ShowHint("已保存拖入文本");
                 }
             }
             else if (e.DataView.Contains(StandardDataFormats.StorageItems))
             {
                 var items = await e.DataView.GetStorageItemsAsync();
-                foreach (var item in items)
-                {
-                    _host.Captures.Add($"拖入文件：{item.Name}", CaptureSource.Drop, item.Path);
-                }
-
-                _host.Events.Publish(new DataChangedEvent("captures"));
-                ShowCaptureHint($"已保存 {items.Count} 个文件");
-                RefreshRecentCaptures();
+                var list = items.Select(i => (i.Name, i.Path)).ToList();
+                _capturePane.ViewModel.SaveDroppedFiles(list);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogWarning(ex, "悬浮窗拖入保存失败。");
+            _capturePane.ShowHint("拖入保存失败", isError: true);
         }
     }
 
@@ -1147,29 +841,8 @@ public sealed partial class OverlayWindow : Window
         {
             ApplyBadgeAppearance();
             UpdateTabStyles();
-            if (!_hintTimer.IsEnabled)
-            {
-                ResetCaptureHint();
-            }
-
-            if (_expanded)
-            {
-                RenderAskMessages();
-                RefreshRecentCaptures();
-            }
+            _capturePane.ResetHintIfIdle();
         });
-
-    private void OnAppEvent(AppEvent appEvent)
-    {
-        if (appEvent is MessageUpsertedEvent msg && msg.Message.ConversationId == _overlayConversationId && _expanded && _askTab)
-        {
-            DispatcherQueue.TryEnqueue(RenderAskMessages);
-        }
-        else if (appEvent is DataChangedEvent { Kind: "captures" } && _expanded && !_askTab)
-        {
-            DispatcherQueue.TryEnqueue(RefreshRecentCaptures);
-        }
-    }
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
@@ -1185,11 +858,11 @@ public sealed partial class OverlayWindow : Window
     {
         try
         {
-            var area = DisplayArea.GetFromPoint(point, DisplayAreaFallback.Primary);
-            return area.WorkArea;
+            return DisplayArea.GetFromPoint(point, DisplayAreaFallback.Primary).WorkArea;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "获取显示器工作区失败，回退默认值。");
             return new RectInt32(0, 0, 1920, 1040);
         }
     }
@@ -1200,8 +873,9 @@ public sealed partial class OverlayWindow : Window
         {
             return DisplayArea.Primary.WorkArea;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "获取主屏工作区失败，回退默认值。");
             return new RectInt32(0, 0, 1920, 1040);
         }
     }
@@ -1220,29 +894,17 @@ public sealed partial class OverlayWindow : Window
     {
         try
         {
-            var dpi = GetDpiForWindow(WindowNative.GetWindowHandle(this));
+            var dpi = NativeMethods.GetDpiForWindow(WindowNative.GetWindowHandle(this));
             return dpi > 0 ? dpi / 96.0 : 1.0;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.LogDebug(ex, "读取悬浮窗 DPI 失败，回退 1.0。");
             return 1.0;
         }
     }
 
     private static int Scale(int dip, double scale) => Math.Max(1, (int)Math.Round(dip * scale));
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT
-    {
-        public int X;
-        public int Y;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out POINT lpPoint);
-
-    [DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(IntPtr hWnd);
 
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
@@ -1252,27 +914,6 @@ public sealed partial class OverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
-    private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
-    private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
-    private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
-    private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
-
-    private static IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex)
-        => IntPtr.Size == 8 ? GetWindowLongPtr64(hWnd, nIndex) : new IntPtr(GetWindowLong32(hWnd, nIndex));
-
-    private static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
-        => IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLong32(hWnd, nIndex, dwNewLong.ToInt32()));
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);

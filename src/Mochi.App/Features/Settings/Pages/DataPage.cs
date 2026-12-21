@@ -1,28 +1,41 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.Core.Storage;
-using Mochi.App.Common;
 
 namespace Mochi.App.Features.Settings.Pages;
 
-public sealed class DataPage : UserControl
+public sealed class DataPage : UserControl, IDisposable
 {
     private readonly AppHost _host;
-    private readonly Window _ownerWindow;
+    private readonly DataPageViewModel _vm;
     private readonly TextBlock _statsText;
     private readonly TextBlock _statusText;
+    private readonly Button _backupBtn;
+    private readonly Button _cleanupBtn;
 
     public DataPage(AppHost host, Window ownerWindow)
     {
+        _ = ownerWindow;
         _host = host;
-        _ownerWindow = ownerWindow;
+        _vm = new DataPageViewModel(
+            host.DataRoot,
+            host.Database,
+            host.Conversations,
+            host.Captures,
+            host.Notes,
+            host.Todos,
+            host.Attachments,
+            host.Dialogs);
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+
         var theme = host.Theme;
-        _statsText = new TextBlock { FontSize = 13, Foreground = theme.Brush("MochiTextBrush"), LineHeight = 22, TextWrapping = TextWrapping.Wrap };
+        _statsText = new TextBlock { Text = _vm.StatsText, FontSize = 13, Foreground = theme.Brush("MochiTextBrush"), LineHeight = 22, TextWrapping = TextWrapping.Wrap };
         _statusText = SettingsUi.MakeStatus(theme);
 
+        _backupBtn = SettingsUi.MakeButton("导出数据库备份", "PrimaryButtonStyle", async () => await _vm.BackupAsync());
+        _cleanupBtn = SettingsUi.MakeButton("清理孤儿附件", "OutlineButtonStyle", async () => await _vm.CleanupOrphansAsync());
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(SettingsUi.MakeButton("导出数据库备份", "PrimaryButtonStyle", async () => await BackupAsync()));
-        actions.Children.Add(SettingsUi.MakeButton("清理孤儿附件", "OutlineButtonStyle", CleanupOrphans));
+        actions.Children.Add(_backupBtn);
+        actions.Children.Add(_cleanupBtn);
 
         Content = SettingsUi.BuildPage(
             "数据与备份",
@@ -33,61 +46,40 @@ public sealed class DataPage : UserControl
                 Spacing = 10,
                 Children =
                 {
-                    SettingsUi.Field("数据目录", new TextBox { Text = host.DataRoot, IsReadOnly = true }, theme),
-                    SettingsUi.Field("数据库路径", new TextBox { Text = AppPaths.DatabasePath(host.DataRoot), IsReadOnly = true }, theme),
+                    SettingsUi.Field("数据目录", new TextBox { Text = _vm.DataRoot, IsReadOnly = true }, theme),
+                    SettingsUi.Field("数据库路径", new TextBox { Text = _vm.DatabasePath, IsReadOnly = true }, theme),
                     _statsText,
                     actions,
                     _statusText,
                 },
             }));
 
-        RefreshStats();
+        _ = _vm.RefreshStatsAsync();
     }
 
-    private void RefreshStats()
+    public void Dispose()
     {
-        var dbPath = AppPaths.DatabasePath(_host.DataRoot);
-        var dbBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : 0;
-        var convCount = _host.Conversations.List().Count;
-        var msgCount = _host.Conversations.CountAllMessages();
-        var captureCount = _host.Captures.Count();
-        var noteCount = _host.Notes.Count();
-        var todoCount = _host.Todos.Count();
-        var validIds = _host.Conversations.List().Select(c => c.Id);
-        var orphanCount = _host.Attachments.CountOrphanDirectories(validIds);
-
-        _statsText.Text =
-            $"数据库大小：{AppUtilities.FormatBytes(dbBytes)}\n" +
-            $"对话：{convCount} · 消息：{msgCount}\n" +
-            $"速记：{captureCount} · 笔记：{noteCount} · 待办：{todoCount}\n" +
-            $"孤儿附件目录：{orphanCount}";
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.Dispose();
     }
 
-    private async Task BackupAsync()
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        var target = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, $"mochi-backup-{DateTime.Now:yyyyMMdd-HHmm}.db", "SQLite 数据库", ".db");
-        if (target is null) return;
-        try
+        _host.Dispatcher.TryEnqueue(() =>
         {
-            _host.Database.BackupTo(target);
-            _statusText.Text = "已备份到：" + target;
-            _statusText.Foreground = _host.Theme.Brush("MochiSuccessBrush");
-        }
-        catch (Exception ex)
-        {
-            _statusText.Text = "备份失败：" + ex.Message;
-            _statusText.Foreground = _host.Theme.Brush("MochiDangerBrush");
-        }
-    }
-
-    private void CleanupOrphans()
-    {
-        var validIds = _host.Conversations.List().Select(c => c.Id);
-        var (removedDirs, freedBytes) = _host.Attachments.CleanupOrphanDirectories(validIds);
-        _statusText.Text = removedDirs == 0
-            ? "没有需要清理的孤儿附件目录。"
-            : $"已清理 {removedDirs} 个孤儿附件目录，释放 {AppUtilities.FormatBytes(freedBytes)}。";
-        _statusText.Foreground = _host.Theme.Brush("MochiSuccessBrush");
-        RefreshStats();
+            if (e.PropertyName == nameof(DataPageViewModel.StatsText))
+            {
+                _statsText.Text = _vm.StatsText;
+            }
+            else if (e.PropertyName is nameof(DataPageViewModel.StatusMessage) or nameof(DataPageViewModel.StatusIsError))
+            {
+                SettingsUi.ShowStatus(_statusText, _host.Theme, _vm.StatusMessage, _vm.StatusIsError);
+            }
+            else if (e.PropertyName == nameof(DataPageViewModel.IsBusy))
+            {
+                _backupBtn.IsEnabled = !_vm.IsBusy;
+                _cleanupBtn.IsEnabled = !_vm.IsBusy;
+            }
+        });
     }
 }

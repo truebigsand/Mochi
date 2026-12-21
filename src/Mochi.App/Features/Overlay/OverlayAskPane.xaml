@@ -1,0 +1,92 @@
+<UserControl x:Class="Mochi.App.Features.Overlay.OverlayAskPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Mochi.App.Features.Overlay">
+    <Grid Padding="10" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer x:Name="AskScroller" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <TextBlock Text="输入一句话即可快速提问；点击右上角可打开主窗口。"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                           Margin="4,12,4,4"
+                           Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+                <ItemsRepeater x:Name="MessagesRepeater"
+                               ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}"
+                               ElementPrepared="OnElementPrepared">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="local:OverlayAskMessageVm">
+                            <Border x:Name="Bubble"
+                                    BorderBrush="{StaticResource MochiBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="10,7,10,7"
+                                    MaxWidth="260">
+                                <TextBlock Text="{x:Bind Text}"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           IsTextSelectionEnabled="True"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="1"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                Background="{StaticResource MochiDangerSoftBrush}"
+                BorderBrush="{StaticResource MochiDangerBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8,5">
+            <TextBlock Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource MochiDangerBrush}" />
+        </Border>
+
+        <Border Grid.Row="2"
+                Background="{StaticResource MochiSurfaceAltBrush}"
+                BorderBrush="{StaticResource MochiBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="6,4">
+            <Grid ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="AskInputBox"
+                         Style="{StaticResource BorderlessTextBoxStyle}"
+                         PlaceholderText="问点什么…"
+                         AcceptsReturn="False"
+                         MinHeight="32"
+                         Padding="8,5"
+                         VerticalAlignment="Center"
+                         VerticalContentAlignment="Center"
+                         FontSize="13"
+                         KeyDown="OnInputKeyDown" />
+                <Button x:Name="AskSendButton"
+                        Grid.Column="1"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Height="32"
+                        Padding="12,0"
+                        FontSize="12"
+                        Content="发送"
+                        IsEnabled="{x:Bind ViewModel.CanSend, Mode=OneWay}"
+                        Click="OnSendClicked" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

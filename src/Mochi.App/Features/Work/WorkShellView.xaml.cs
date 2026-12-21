@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Mochi.App.Common;
 using Mochi.App.Features.Chat;
 using Mochi.Core.Domain;
-using Mochi.Core.Sessions;
+using Mochi.Core.Storage;
 
 namespace Mochi.App.Features.Work;
 
@@ -14,28 +17,28 @@ public sealed partial class WorkShellView : UserControl
     private readonly ChatView _chatView;
     private readonly FilesPanel _filesPanel;
     private readonly AuditPanel _auditPanel;
-    private readonly Dictionary<string, NavigationViewItem> _convItems = new(StringComparer.Ordinal);
+    private readonly Debouncer _searchDebouncer;
     private BrowserPanel? _browserPanel;
-    private string _renderedListKey = "";
     private bool _suppressWorkspaceChange;
     private bool _suppressNavSelection;
     private bool _suppressTabSelection;
+    private bool _disposed;
 
     public event Action<bool>? RightPanelVisibilityChanged;
-
-    public bool IsRightPanelOpen => _vm.RightPanelOpen;
-
-    public void ToggleRightPanel()
-    {
-        _vm.RightPanelOpen = !_vm.RightPanelOpen;
-        ApplyRightPanelVisibility();
-    }
 
     public WorkShellView(AppHost host, Window ownerWindow)
     {
         _host = host;
         _ownerWindow = ownerWindow;
-        _vm = new WorkShellViewModel(host);
+        _searchDebouncer = new Debouncer(150, host.Dispatcher);
+        _vm = new WorkShellViewModel(
+            host.Conversations,
+            host.Settings,
+            host.Workspaces,
+            host.Providers,
+            host.Sessions,
+            host.Events,
+            host.Dispatcher);
         _vm.LoadPreferences();
 
         _chatView = new ChatView(host, ownerWindow, AppMode.Work);
@@ -45,12 +48,14 @@ public sealed partial class WorkShellView : UserControl
         InitializeComponent();
 
         ChatHost.Content = _chatView;
-        _host.Events.Published += OnAppEvent;
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+        _vm.ConversationsReloaded += UpdateNavSelection;
+        _vm.ModelStatusChanged += ApplyModelStatus;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
         RefreshWorkspaces();
-        RefreshModelStatus();
-        RefreshConversationList();
+        _vm.RefreshModelStatus();
+        _vm.ReloadConversations();
 
         var conv = _vm.EnsureActiveConversation();
         OpenConversation(conv.Id);
@@ -58,37 +63,26 @@ public sealed partial class WorkShellView : UserControl
         SelectRightTab(_vm.RightTab);
     }
 
+    public WorkShellViewModel ViewModel => _vm;
+    public bool IsRightPanelOpen => _vm.RightPanelOpen;
+
+    public void ToggleRightPanel()
+    {
+        _vm.RightPanelOpen = !_vm.RightPanelOpen;
+        ApplyRightPanelVisibility();
+    }
+
     public void CreateNewConversation()
     {
-        if (IsActiveConversationEmptyInCurrentWorkspace())
+        if (_vm.IsActiveConversationEmptyInCurrentWorkspace())
         {
-            UpdateNewChatEnabled();
+            _vm.UpdateCanCreateNewChat();
             _chatView.FocusInput();
             return;
         }
 
         var conv = _vm.CreateConversation();
         OpenConversation(conv.Id);
-    }
-
-    private bool IsActiveConversationEmptyInCurrentWorkspace()
-    {
-        if (_vm.ActiveConversationId is not { } activeId)
-        {
-            return false;
-        }
-
-        var conv = _host.Conversations.Get(activeId);
-        return conv is not null
-               && conv.WorkspaceId == _vm.ActiveWorkspaceId
-               && _host.Conversations.GetMessages(activeId).Count == 0;
-    }
-
-    private void UpdateNewChatEnabled()
-    {
-        var isEmpty = IsActiveConversationEmptyInCurrentWorkspace();
-        NewChatButton.IsEnabled = !isEmpty;
-        ToolTipService.SetToolTip(NewChatButton, isEmpty ? "当前已是新对话" : "新建工作对话");
     }
 
     public void OpenConversation(string conversationId)
@@ -99,9 +93,9 @@ public sealed partial class WorkShellView : UserControl
         _chatView.LoadConversation(conv);
         _auditPanel.SetConversation(conv.Id);
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
-        RefreshConversationList();
+        _vm.ReloadConversations();
         UpdateNavSelection();
-        UpdateNewChatEnabled();
+        _vm.UpdateCanCreateNewChat();
     }
 
     public void SelectRightTab(string tab)
@@ -110,7 +104,7 @@ public sealed partial class WorkShellView : UserControl
         switch (tab)
         {
             case "browser":
-                _browserPanel ??= new BrowserPanel();
+                _browserPanel ??= new BrowserPanel(Path.Combine(_host.DataRoot, "webview2"));
                 RightTabContent.Content = _browserPanel;
                 break;
 
@@ -127,6 +121,26 @@ public sealed partial class WorkShellView : UserControl
         }
 
         UpdateRightTabSelection();
+    }
+
+    public void DisposeSubscriptions()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _searchDebouncer.Dispose();
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.ConversationsReloaded -= UpdateNavSelection;
+        _vm.ModelStatusChanged -= ApplyModelStatus;
+        _host.Theme.ThemeChanged -= OnThemeChanged;
+        _chatView.DisposeSubscriptions();
+        _filesPanel.DisposeSubscriptions();
+        _auditPanel.DisposeSubscriptions();
+        _browserPanel?.DisposeSubscriptions();
+        _vm.Dispose();
     }
 
     private void ApplyRightPanelVisibility()
@@ -159,96 +173,22 @@ public sealed partial class WorkShellView : UserControl
         }
     }
 
-    private void RefreshModelStatus()
+    private void ApplyModelStatus()
     {
-        var label = _host.GetDefaultProviderLabel();
-        ModelStatusLabel.Text = label ?? "未配置模型（点击设置）";
-        ModelStatusDot.Background = _host.Theme.Brush(label is null ? "MochiWarningBrush" : "MochiSuccessBrush");
-        _chatView.RefreshProviders();
+        ModelStatusLabel.Text = _vm.ModelStatusLabel;
+        ModelStatusDot.Background = _host.Theme.Brush(_vm.HasProvider ? "MochiSuccessBrush" : "MochiWarningBrush");
     }
 
-    private void RefreshConversationList(bool force = false)
+    private void ApplyNewChatEnabled()
     {
-        var list = _vm.ListConversations();
-        var listKey = string.Join("\n", list.Select(c => $"{c.Id}|{c.Pinned}|{c.Title}"));
-        if (!force && listKey == _renderedListKey)
-        {
-            return;
-        }
-
-        _suppressNavSelection = true;
-        try
-        {
-            _renderedListKey = listKey;
-            NavView.MenuItems.Clear();
-            _convItems.Clear();
-
-            if (list.Count == 0)
-            {
-                NavView.MenuItems.Add(new NavigationViewItem
-                {
-                    Content = new TextBlock
-                    {
-                        Text = "暂无工作对话",
-                        FontSize = 12,
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    },
-                    IsEnabled = false,
-                    SelectsOnInvoked = false,
-                });
-                return;
-            }
-
-            foreach (var conv in list)
-            {
-                var captured = conv;
-                var row = new Grid();
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                if (captured.Pinned)
-                {
-                    row.Children.Add(new FontIcon
-                    {
-                        Glyph = "\uE718",
-                        FontSize = 11,
-                        Margin = new Thickness(0, 0, 6, 0),
-                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                }
-
-                var titleText = new TextBlock
-                {
-                    Text = captured.Title,
-                    FontSize = 13,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                Grid.SetColumn(titleText, 1);
-                row.Children.Add(titleText);
-
-                var item = new NavigationViewItem
-                {
-                    Tag = captured.Id,
-                    Content = row,
-                    ContextFlyout = BuildConversationMenu(captured),
-                };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, captured.Title);
-                _convItems[captured.Id] = item;
-                NavView.MenuItems.Add(item);
-            }
-        }
-        finally
-        {
-            _suppressNavSelection = false;
-        }
+        NewChatButton.IsEnabled = _vm.CanCreateNewChat;
+        ToolTipService.SetToolTip(NewChatButton, _vm.CanCreateNewChat ? "新建工作对话" : "当前已是新对话");
     }
 
     private void UpdateNavSelection()
     {
-        var target = _vm.ActiveConversationId is { } id && _convItems.TryGetValue(id, out var item)
-            ? item
+        var target = _vm.ActiveConversationId is { } id
+            ? _vm.ConversationsList.FirstOrDefault(c => c.Id == id)
             : null;
         if (ReferenceEquals(NavView.SelectedItem, target))
         {
@@ -266,17 +206,24 @@ public sealed partial class WorkShellView : UserControl
         }
     }
 
+    private void OnNavRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: Conversation conv } fe)
+        {
+            return;
+        }
+
+        var menu = BuildConversationMenu(conv);
+        menu.ShowAt(fe, e.GetPosition(fe));
+        e.Handled = true;
+    }
+
     private MenuFlyout BuildConversationMenu(Conversation conv)
     {
         var menu = new MenuFlyout();
 
         var pinItem = new MenuFlyoutItem { Text = conv.Pinned ? "取消置顶" : "置顶对话" };
-        pinItem.Click += (_, _) =>
-        {
-            var updated = conv with { Pinned = !conv.Pinned };
-            _host.Conversations.Update(updated);
-            _host.Events.Publish(new ConversationChangedEvent(updated));
-        };
+        pinItem.Click += (_, _) => _vm.TogglePinAndPublish(conv);
         menu.Items.Add(pinItem);
 
         var renameItem = new MenuFlyoutItem { Text = "重命名" };
@@ -286,9 +233,7 @@ public sealed partial class WorkShellView : UserControl
             var next = await _host.Dialogs.ShowRenameAsync(XamlRoot, "重命名对话", conv.Title);
             if (next is not null)
             {
-                var updated = conv with { Title = next };
-                _host.Conversations.Update(updated);
-                _host.Events.Publish(new ConversationChangedEvent(updated));
+                _vm.RenameAndPublish(conv, next);
             }
         };
         menu.Items.Add(renameItem);
@@ -296,10 +241,19 @@ public sealed partial class WorkShellView : UserControl
         var exportItem = new MenuFlyoutItem { Text = "导出 Markdown" };
         exportItem.Click += async (_, _) =>
         {
-            var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
-            if (path is null) return;
-            var md = SessionExporter.ToMarkdown(conv, _host.Conversations.GetMessages(conv.Id));
-            await File.WriteAllTextAsync(path, md);
+            try
+            {
+                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
+                if (path is null) return;
+                await File.WriteAllTextAsync(path, _vm.ExportMarkdown(conv));
+            }
+            catch (Exception ex)
+            {
+                if (XamlRoot is not null)
+                {
+                    await _host.Dialogs.AlertAsync(XamlRoot, "导出失败", ex.Message);
+                }
+            }
         };
         menu.Items.Add(exportItem);
 
@@ -314,12 +268,10 @@ public sealed partial class WorkShellView : UserControl
                 return;
             }
 
-            _host.Sessions.ForgetConversation(conv.Id);
-            _host.Conversations.Delete(conv.Id);
-            _host.Events.Publish(new ConversationDeletedEvent(conv.Id));
-            if (_vm.ActiveConversationId == conv.Id)
+            var wasActive = _vm.ActiveConversationId == conv.Id;
+            _vm.DeleteConversation(conv.Id);
+            if (wasActive)
             {
-                _vm.ActiveConversationId = null;
                 OpenConversation(_vm.EnsureActiveConversation().Id);
             }
         };
@@ -359,12 +311,12 @@ public sealed partial class WorkShellView : UserControl
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not string id)
+        if (_suppressNavSelection || args.SelectedItem is not Conversation conv)
         {
             return;
         }
 
-        OpenConversation(id);
+        OpenConversation(conv.Id);
     }
 
     private void OnRightTabSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -380,24 +332,28 @@ public sealed partial class WorkShellView : UserControl
     private void OnWorkspaceSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressWorkspaceChange || WorkspaceCombo.SelectedItem is not Workspace ws) return;
-        _vm.ActiveWorkspaceId = string.IsNullOrEmpty(ws.Id) ? null : ws.Id;
-        _filesPanel.SetRoot(_vm.GetWorkingRoot());
-        RefreshConversationList();
-        UpdateNavSelection();
-        UpdateNewChatEnabled();
+        var conv = _vm.SwitchWorkspaceAndEnsureConversation(string.IsNullOrEmpty(ws.Id) ? null : ws.Id);
+        OpenConversation(conv.Id);
     }
 
     private async void OnAddWorkspaceClicked(object sender, RoutedEventArgs e)
     {
-        var folder = await _host.Dialogs.PickFolderAsync(_ownerWindow);
-        if (string.IsNullOrWhiteSpace(folder)) return;
-        var created = _host.Workspaces.Add(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder);
-        _vm.ActiveWorkspaceId = created.Id;
-        RefreshWorkspaces();
-        _filesPanel.SetRoot(created.RootPath);
-        RefreshConversationList();
-        UpdateNavSelection();
-        UpdateNewChatEnabled();
+        try
+        {
+            var folder = await _host.Dialogs.PickFolderAsync(_ownerWindow);
+            if (string.IsNullOrWhiteSpace(folder)) return;
+            var created = _vm.AddWorkspace(folder);
+            RefreshWorkspaces();
+            var conv = _vm.SwitchWorkspaceAndEnsureConversation(created.Id);
+            OpenConversation(conv.Id);
+        }
+        catch (Exception ex)
+        {
+            if (XamlRoot is not null)
+            {
+                await _host.Dialogs.AlertAsync(XamlRoot, "添加工作区失败", ex.Message);
+            }
+        }
     }
 
     private void OnSplitterDragDelta(double horizontalChange)
@@ -406,12 +362,9 @@ public sealed partial class WorkShellView : UserControl
         RightPanelCol.Width = new GridLength(next);
     }
 
-    private void OnSplitterDragCompleted()
-    {
-        _vm.RightPanelWidth = RightPanelCol.ActualWidth;
-    }
+    private void OnSplitterDragCompleted() => _vm.RightPanelWidth = RightPanelCol.ActualWidth;
 
-    private void OnSplitterDoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+    private void OnSplitterDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         RightPanelCol.Width = new GridLength(360);
         _vm.RightPanelWidth = 360;
@@ -421,41 +374,28 @@ public sealed partial class WorkShellView : UserControl
 
     private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        _vm.SearchQuery = sender.Text;
-        RefreshConversationList();
-        UpdateNavSelection();
+        var query = sender.Text;
+        _searchDebouncer.Schedule(() =>
+        {
+            _vm.SearchQuery = query;
+            _vm.ReloadConversations();
+        });
     }
 
     private void OnModelStatusClicked(object sender, RoutedEventArgs e) => _host.Navigation.OpenSettings("models");
 
-    private void OnAppEvent(AppEvent appEvent)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (appEvent is ConversationChangedEvent or ConversationDeletedEvent)
+        if (e.PropertyName == nameof(WorkShellViewModel.CanCreateNewChat))
         {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                RefreshConversationList();
-                UpdateNavSelection();
-                UpdateNewChatEnabled();
-            });
-        }
-        else if (appEvent is MessageUpsertedEvent msg && msg.Message.ConversationId == _vm.ActiveConversationId)
-        {
-            DispatcherQueue.TryEnqueue(UpdateNewChatEnabled);
-        }
-        else if (appEvent is DataChangedEvent { Kind: "providers" })
-        {
-            DispatcherQueue.TryEnqueue(RefreshModelStatus);
+            ApplyNewChatEnabled();
         }
     }
 
-    private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
+    private void OnThemeChanged() => _host.Dispatcher.TryEnqueue(() =>
     {
         _host.Theme.ApplyNavigationChrome(NavView);
         PanelSplitter.RefreshVisual();
-        RefreshConversationList(force: true);
-        UpdateNavSelection();
-        RefreshModelStatus();
-        _auditPanel.Refresh();
+        ApplyModelStatus();
     });
 }
