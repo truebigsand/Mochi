@@ -21,7 +21,7 @@ public sealed class SecurityTests
     }
 
     [Fact]
-    public void PathGuardBlocksTraversalAndSymlinkEscapes()
+    public async Task PathGuardBlocksTraversalAndSymlinkEscapes()
     {
         using var root = new TempDir();
         var work = root.Child("work");
@@ -36,18 +36,26 @@ public sealed class SecurityTests
         Assert.False(guard.IsInsideAllowedRoots("../outside/secret.txt"));
         Assert.True(PathGuard.IsDiskRoot(Path.GetPathRoot(work)!));
 
+        // 目录联接（junction）在 Windows 上无需管理员或开发者模式即可创建，稳定覆盖逃逸检测。
+        var junctionPath = Path.Combine(work, "junction-out");
+        var mklink = await Mochi.Core.Tools.ProcessExecutor.RunAsync("cmd.exe", ["/c", "mklink", "/J", junctionPath, outside], work, TimeSpan.FromSeconds(5));
+        Assert.Equal(0, mklink.ExitCode);
+        Assert.False(guard.IsInsideAllowedRoots(junctionPath));
+        Assert.False(guard.IsInsideAllowedRoots(Path.Combine(junctionPath, "secret.txt")));
+        Assert.True(PathGuard.IsLinkReparsePoint(junctionPath));
+        Assert.False(PathGuard.IsLinkReparsePoint(work));
+        Assert.False(PathGuard.IsLinkReparsePoint(secretFile));
+
         var linkPath = Path.Combine(work, "link.txt");
         try
         {
             File.CreateSymbolicLink(linkPath, secretFile);
             Assert.False(guard.IsInsideAllowedRoots(linkPath));
+            Assert.True(PathGuard.IsLinkReparsePoint(linkPath));
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 非开发者模式无符号链接权限时跳过符号链接子断言。
-        }
-        catch (UnauthorizedAccessException)
-        {
+            // 非开发者模式可能不允许创建文件符号链接，目录联接已覆盖重解析点校验。
         }
     }
 

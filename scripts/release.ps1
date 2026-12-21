@@ -16,9 +16,9 @@ if ([string]::IsNullOrWhiteSpace($displayVersion)) {
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($displayVersion)) { $displayVersion = "1.0.0.0" }
 }
 
-$packageVersion = if ($displayVersion.Trim() -match '^v?\d+\.\d+\.\d+(?:\.\d+)?$') { $displayVersion.Trim() } else { "" }
+$packageVersion = if ($displayVersion.Trim() -match '^v?\d+\.\d+\.\d+(?:\.\d+)?$') { $displayVersion.Trim() } else { "1.0.0.0" }
 
-Write-Host "Mochi 发布构建 $displayVersion"
+Write-Host "Mochi 发布构建（版本：$packageVersion，来源：$displayVersion）"
 $arguments = @{
     OutputDir          = $OutputDir
     CertificateSubject = $CertificateSubject
@@ -32,15 +32,4 @@ if ($SkipMsix) { $arguments.SkipMsix = $true }
 
 & (Join-Path $PSScriptRoot "package.ps1") @arguments
 $outFull = [System.IO.Path]::GetFullPath($OutputDir)
-if ([string]::IsNullOrWhiteSpace($packageVersion)) {
-    $versionPath = Join-Path $outFull "VERSION.txt"
-    Set-Content -Path $versionPath -Value $displayVersion -Encoding ascii
-    $shaPath = Join-Path $outFull "SHA256SUMS.txt"
-    if (Test-Path $shaPath) {
-        $existing = @(Get-Content $shaPath | Where-Object { $_ -notmatch '\s+VERSION\.txt$' })
-        $hash = (Get-FileHash -Algorithm SHA256 -Path $versionPath).Hash.ToLowerInvariant()
-        $existing += "$hash  VERSION.txt"
-        Set-Content -Path $shaPath -Value $existing -Encoding ascii
-    }
-}
 Write-Host "发布产物位于 $outFull"

@@ -64,9 +64,15 @@ $msixVersion = $resolvedVersion.Numeric
 Write-Host "== 目标版本：$displayVersion（MSIX：$msixVersion）"
 
 $originalManifestBytes = [System.IO.File]::ReadAllBytes($manifestPath)
+$originalAppManifestPath = Join-Path $repo "src\Mochi.App\app.manifest"
+$originalAppManifestBytes = if (Test-Path $originalAppManifestPath) { [System.IO.File]::ReadAllBytes($originalAppManifestPath) } else { $null }
 $manifestModified = $false
+$appManifestModified = $false
+$objRoot = Join-Path $repo "src\Mochi.App\obj"
 try {
     $manifestXml = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8)
+    $publisherMatch = [regex]::Match($manifestXml, '<Identity\b[^>]*\bPublisher="([^"]+)"')
+    $manifestPublisher = if ($publisherMatch.Success) { $publisherMatch.Groups[1].Value } else { $CertificateSubject }
     $updatedXml = [regex]::Replace(
         $manifestXml,
         '(<Identity\b[^>]*\bVersion=")[^"]+(")',
@@ -77,12 +83,28 @@ try {
         $manifestModified = $true
     }
 
+    if ($null -ne $originalAppManifestBytes) {
+        $appManifestXml = [System.IO.File]::ReadAllText($originalAppManifestPath, [System.Text.Encoding]::UTF8)
+        $updatedAppXml = [regex]::Replace(
+            $appManifestXml,
+            '(<assemblyIdentity\b[^>]*\bversion=")[^"]+(")',
+            { param($m) "$($m.Groups[1].Value)$msixVersion$($m.Groups[2].Value)" },
+            1)
+        if ($updatedAppXml -ne $appManifestXml) {
+            [System.IO.File]::WriteAllText($originalAppManifestPath, $updatedAppXml, [System.Text.UTF8Encoding]::new($false))
+            $appManifestModified = $true
+        }
+    }
+
     if (-not $SkipZip) {
         Write-Host "== 构建绿色版（self-contained，无打包）..."
         $expectedDir = Join-Path $repo "src\Mochi.App\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64"
+        $configObj = Join-Path $objRoot "x64\Release"
         if (Test-Path $expectedDir) { Remove-Item -Recurse -Force $expectedDir }
+        if (Test-Path $configObj) { Remove-Item -Recurse -Force $configObj }
+        Invoke-DotNet @("restore", $appProject, "-p:Platform=x64", "-p:WindowsPackageType=None")
         Invoke-DotNet @("build", $appProject, "-c", "Release", "-p:Platform=x64", "-p:WindowsPackageType=None",
-            "-p:Version=$msixVersion", "-p:DebugType=None", "-p:DebugSymbols=false")
+            "--no-restore", "-p:Version=$msixVersion", "-p:DebugType=None", "-p:DebugSymbols=false")
         # WinUI 的 PRI 与 XBF 由 build 生成；dotnet publish 会漏掉它们，所以直接复制 build 输出目录。
         if ((Test-Path (Join-Path $expectedDir "Mochi.exe")) -and (Test-Path (Join-Path $expectedDir "Mochi.pri"))) {
             $builtDir = $expectedDir
@@ -109,16 +131,22 @@ try {
     if (-not $SkipMsix) {
         Write-Host "== 构建 MSIX..."
         $appPackages = Join-Path $repo "src\Mochi.App\AppPackages"
+        $configObj = Join-Path $objRoot "x64\Release"
         if (Test-Path $appPackages) { Remove-Item -Recurse -Force $appPackages }
+        if (Test-Path $configObj) { Remove-Item -Recurse -Force $configObj }
+        Invoke-DotNet @("restore", $appProject, "-p:Platform=x64", "-p:GenerateAppxPackageOnBuild=true",
+            "-p:AppxPackageSigningEnabled=false", "-p:WindowsAppSDKSelfContained=true", "-p:SelfContained=true")
         Invoke-DotNet @("build", $appProject, "-c", "Release", "-p:Platform=x64", "-p:GenerateAppxPackageOnBuild=true",
-            "-p:Version=$msixVersion", "-p:AppxPackageSigningEnabled=false", "-p:AppxSymbolPackageEnabled=false",
-            "-p:WindowsAppSDKSelfContained=true", "-p:SelfContained=true", "-p:PublishTrimmed=false")
+            "--no-restore", "-p:Version=$msixVersion", "-p:AppxPackageSigningEnabled=false",
+            "-p:AppxSymbolPackageEnabled=false", "-p:WindowsAppSDKSelfContained=true", "-p:SelfContained=true", "-p:PublishTrimmed=false")
         $msixSource = Get-ChildItem $appPackages -Recurse -Filter *.msix -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($null -eq $msixSource) { throw "没有找到生成的 MSIX（$appPackages）" }
         $msixPath = Join-Path $outFull "Mochi.msix"
         Copy-Item -Force $msixSource.FullName $msixPath
+        $cerPath = Join-Path $outFull "Mochi-Dev.cer"
 
         if ($Unsigned) {
+            if (Test-Path $cerPath) { Remove-Item -Force $cerPath }
             Write-Host "未签名 MSIX：$msixPath（安装前需要签名并由系统信任证书）"
             $artifacts.Add($msixPath)
         }
@@ -137,28 +165,28 @@ try {
             $signtool = Resolve-SignTool
             if ($null -eq $signtool) { throw "找不到 signtool.exe，请安装 Windows SDK，或使用 -Unsigned" }
 
-            $cerPath = Join-Path $outFull "Mochi-Dev.cer"
             $tempCertificate = $null
+            $importedCert = $null
             $publicCert = $null
             try {
                 if ([string]::IsNullOrWhiteSpace($CertificatePath)) {
-                    Write-Host "未提供签名证书，生成一次性开发证书（$CertificateSubject）..."
-                    $tempCertificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $CertificateSubject -KeyUsage DigitalSignature -CertStoreLocation "Cert:\CurrentUser\My" -FriendlyName "Mochi Package" -NotAfter (Get-Date).AddYears(2) -KeyExportPolicy NonExportable
+                    Write-Host "未提供签名证书，生成一次性开发证书（$manifestPublisher）..."
+                    $tempCertificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $manifestPublisher -KeyUsage DigitalSignature -CertStoreLocation "Cert:\CurrentUser\My" -FriendlyName "Mochi Package" -NotAfter (Get-Date).AddYears(2) -KeyExportPolicy NonExportable
                     & $signtool.FullName sign /fd SHA256 /s My /sha1 $tempCertificate.Thumbprint $msixPath
                     if ($LASTEXITCODE -ne 0) { throw "signtool 签名失败（exit $LASTEXITCODE）" }
                     [System.IO.File]::WriteAllBytes($cerPath, $tempCertificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
                 }
                 else {
                     if (-not (Test-Path $CertificatePath)) { throw "找不到签名证书：$CertificatePath" }
-                    $signArgs = @("sign", "/fd", "SHA256", "/f", $CertificatePath)
-                    if (-not [string]::IsNullOrEmpty($CertificatePassword)) {
-                        $signArgs += @("/p", $CertificatePassword)
+                    $publicCert = Load-CertificateForExport -Path $CertificatePath -Password $CertificatePassword
+                    if ($publicCert.Subject -ne $manifestPublisher) {
+                        throw "签名证书 Subject（$($publicCert.Subject)）与清单 Publisher（$manifestPublisher）不匹配。"
                     }
 
-                    $signArgs += $msixPath
-                    & $signtool.FullName @signArgs
+                    $securePwd = ConvertTo-SecureString -String $CertificatePassword -AsPlainText -Force
+                    $importedCert = Import-PfxCertificate -FilePath $CertificatePath -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePwd
+                    & $signtool.FullName sign /fd SHA256 /s My /sha1 $importedCert.Thumbprint $msixPath
                     if ($LASTEXITCODE -ne 0) { throw "signtool 签名失败（exit $LASTEXITCODE）" }
-                    $publicCert = Load-CertificateForExport -Path $CertificatePath -Password $CertificatePassword
                     [System.IO.File]::WriteAllBytes($cerPath, $publicCert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
                 }
 
@@ -168,14 +196,25 @@ try {
                 }
                 else {
                     $sig = Get-AuthenticodeSignature -FilePath $msixPath
-                    if ($sig.Status -eq "NotSigned" -or $sig.Status -eq "HashMismatch") {
+                    $cert = $sig.SignerCertificate
+                    $now = Get-Date
+                    $isValidSelfSigned = $sig.Status -eq "UnknownError" -and $null -ne $cert -and $cert.Subject -eq $cert.Issuer -and $cert.NotBefore -le $now -and $cert.NotAfter -ge $now
+                    if (-not $isValidSelfSigned) {
                         throw "MSIX 签名校验失败：$($sig.Status) - $($sig.StatusMessage)"
                     }
-                    Write-Host "签名校验：已签名（状态：$($sig.Status)，自签名证书需导入后方可被系统信任）"
+
+                    Write-Host "签名校验：已签名（自签名证书，有效期至 $($cert.NotAfter.ToString('yyyy-MM-dd'))，需导入后方可被系统信任）"
                 }
             }
             finally {
                 if ($null -ne $publicCert) { $publicCert.Dispose() }
+                if ($null -ne $importedCert) {
+                    $thumb = $importedCert.Thumbprint
+                    if (-not [string]::IsNullOrEmpty($thumb)) {
+                        Remove-Item "Cert:\CurrentUser\My\$thumb" -ErrorAction SilentlyContinue
+                    }
+                }
+
                 if ($null -ne $tempCertificate) {
                     $thumbprint = $tempCertificate.Thumbprint
                     $tempCertificate.Dispose()
@@ -196,10 +235,15 @@ finally {
     if ($manifestModified) {
         [System.IO.File]::WriteAllBytes($manifestPath, $originalManifestBytes)
     }
+
+    if ($appManifestModified -and $null -ne $originalAppManifestBytes) {
+        [System.IO.File]::WriteAllBytes($originalAppManifestPath, $originalAppManifestBytes)
+    }
 }
 
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $versionPath = Join-Path $outFull "VERSION.txt"
-Set-Content -Path $versionPath -Value $displayVersion -Encoding ascii
+[System.IO.File]::WriteAllText($versionPath, $msixVersion + "`n", $utf8NoBom)
 $artifacts.Add($versionPath)
 
 $hashLines = foreach ($artifact in $artifacts) {
@@ -208,7 +252,7 @@ $hashLines = foreach ($artifact in $artifacts) {
 }
 if ($hashLines.Count -gt 0) {
     $shaPath = Join-Path $outFull "SHA256SUMS.txt"
-    Set-Content -Path $shaPath -Value $hashLines -Encoding ascii
+    [System.IO.File]::WriteAllText($shaPath, ($hashLines -join "`n") + "`n", $utf8NoBom)
     Write-Host "校验文件：$shaPath"
 }
 Write-Host "输出目录：$outFull"

@@ -39,7 +39,7 @@ public sealed class ToolsTests
         Assert.Contains("退出码：0", ok);
         Assert.Contains("你好Mochi", ok);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(350));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
         var canceled = await shell.RunShell("Start-Sleep -Seconds 30", timeoutSeconds: 30, cts.Token);
         Assert.Contains("取消", canceled);
     }

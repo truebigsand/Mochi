@@ -59,8 +59,16 @@ public sealed class ArchitectureRegressionTests
         Assert.Throws<InvalidOperationException>(() => harness.Providers.SetDefault("nonexistent-id"));
 
         var p1 = harness.Providers.Add("P1", ProviderKind.OpenAICompatible, "https://a.invalid/v1", "m1", "k1");
-        Thread.Sleep(5);
         var p2 = harness.Providers.Add("P2", ProviderKind.OpenAICompatible, "https://b.invalid/v1", "m2", "k2");
+        using (var conn = harness.Database.Open())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "UPDATE providers SET created_at = 1000 WHERE id = $p1; UPDATE providers SET created_at = 2000 WHERE id = $p2;";
+            cmd.Parameters.AddWithValue("$p1", p1.Id);
+            cmd.Parameters.AddWithValue("$p2", p2.Id);
+            cmd.ExecuteNonQuery();
+        }
+
         harness.Providers.SetDefault(p2.Id);
 
         harness.Providers.Delete(p2.Id);
@@ -245,25 +253,29 @@ public sealed class ArchitectureRegressionTests
 
         var conv = harness.Conversations.Create("CardRace", AppMode.Daily);
         capturedConvId = conv.Id;
+        var cardPersisted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cardSub = harness.Events.Subscribe<MessageUpsertedEvent>(ev =>
+        {
+            if (ev.Message.ConversationId == conv.Id)
+            {
+                var req = ev.Message.Blocks.FirstOrDefault(b => b.Kind == BlockKind.Card && b.Decision == "pending")?.RequestId;
+                if (!string.IsNullOrEmpty(req))
+                {
+                    cardPersisted.TrySetResult(req);
+                }
+            }
+        });
         var sample = harness.Root.Child("note.txt");
         File.WriteAllText(sample, "attachment data");
         var att = await harness.Attachments.SaveFileAsync(conv.Id, sample);
 
         var turnTask = engine.RunTurnAsync(conv.Id, "开始", attachments: [att]);
         await cardRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        string? requestId = null;
-        for (var i = 0; i < 50; i++)
-        {
-            var msg = harness.Conversations.GetMessages(conv.Id).LastOrDefault();
-            requestId = msg?.Blocks.FirstOrDefault(b => b.Kind == BlockKind.Card && b.Decision == "pending")?.RequestId;
-            if (!string.IsNullOrEmpty(requestId)) break;
-            await Task.Delay(20);
-        }
+        var requestId = await cardPersisted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.NotNull(requestId);
-        await Assert.ThrowsAsync<ArgumentException>(() => engine.AnswerCardAsync(conv.Id, requestId!, """{"answers":[]}"""));
-        await engine.AnswerCardAsync(conv.Id, requestId!, """{"answers":[{"id":"q_req","question":"选一项","type":"single","values":["A"]}]}""");
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.AnswerCardAsync(conv.Id, requestId, """{"answers":[]}"""));
+        await engine.AnswerCardAsync(conv.Id, requestId, """{"answers":[{"id":"q_req","question":"选一项","type":"single","values":["A"]}]}""");
         await turnTask;
 
         var finalAssistant = harness.Conversations.GetMessages(conv.Id).Last();
