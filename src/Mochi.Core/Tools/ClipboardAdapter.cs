@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Mochi.Core.Tools;
 
-public sealed class ClipboardAdapter
+public sealed class ClipboardAdapter : IClipboardService
 {
     private const uint CfUnicodeText = 13;
     private const uint GmemMoveable = 0x0002;

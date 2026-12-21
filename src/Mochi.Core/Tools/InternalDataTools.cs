@@ -168,7 +168,7 @@ public sealed class InternalDataTools(AgentBuildContext context)
                 return "错误：速记内容不能为空。";
             }
 
-            context.Captures.Update(current with { Text = text, Tags = string.IsNullOrWhiteSpace(tags) ? current.Tags : tags });
+            context.Captures.Update(current with { Text = text, Tags = ApplyOptionalUpdate(tags, current.Tags) });
             context.NotifyDataChanged?.Invoke("captures");
             return $"已更新速记 id={id}";
         });
@@ -176,6 +176,11 @@ public sealed class InternalDataTools(AgentBuildContext context)
     public string CapturesDelete([Description("速记 id")] string id)
         => Guard(() =>
         {
+            if (context.Captures.Get(id) is null)
+            {
+                return "错误：速记不存在。";
+            }
+
             context.Captures.Delete(id);
             context.NotifyDataChanged?.Invoke("captures");
             return $"已删除速记 id={id}";
@@ -216,7 +221,7 @@ public sealed class InternalDataTools(AgentBuildContext context)
             return $"已创建笔记 id={note.Id} 标题={note.Title}";
         });
 
-    public string NotesUpdate([Description("笔记 id")] string id, [Description("新标题，留空保留原值")] string title = "", [Description("新正文，留空保留原值")] string content = "", [Description("新标签，留空保留原值")] string tags = "")
+    public string NotesUpdate([Description("笔记 id")] string id, [Description("新标题，留空保留原值")] string title = "", [Description("新正文，留空保留原值，传 clear 清空")] string content = "", [Description("新标签，留空保留原值，传 clear 清空")] string tags = "")
         => Guard(() =>
         {
             var current = context.Notes.Get(id);
@@ -228,8 +233,10 @@ public sealed class InternalDataTools(AgentBuildContext context)
             context.Notes.Update(current with
             {
                 Title = string.IsNullOrWhiteSpace(title) ? current.Title : title,
-                BodyMd = content.Length == 0 ? current.BodyMd : content,
-                Tags = string.IsNullOrWhiteSpace(tags) ? current.Tags : tags,
+                BodyMd = string.Equals(content.Trim(), "clear", StringComparison.OrdinalIgnoreCase)
+                    ? ""
+                    : (content.Length == 0 ? current.BodyMd : content),
+                Tags = ApplyOptionalUpdate(tags, current.Tags),
             });
             context.NotifyDataChanged?.Invoke("notes");
             return $"已更新笔记 id={id}";
@@ -238,6 +245,11 @@ public sealed class InternalDataTools(AgentBuildContext context)
     public string NotesDelete([Description("笔记 id")] string id)
         => Guard(() =>
         {
+            if (context.Notes.Get(id) is null)
+            {
+                return "错误：笔记不存在。";
+            }
+
             context.Notes.Delete(id);
             context.NotifyDataChanged?.Invoke("notes");
             return $"已删除笔记 id={id}";
@@ -318,7 +330,7 @@ public sealed class InternalDataTools(AgentBuildContext context)
             {
                 Title = string.IsNullOrWhiteSpace(title) ? current.Title : title,
                 Status = string.IsNullOrWhiteSpace(status) ? current.Status : status,
-                Details = string.IsNullOrWhiteSpace(details) ? current.Details : details,
+                Details = ApplyOptionalUpdate(details, current.Details),
                 DueAt = dueAt,
             });
             context.NotifyDataChanged?.Invoke("todos");
@@ -328,10 +340,25 @@ public sealed class InternalDataTools(AgentBuildContext context)
     public string TodosDelete([Description("待办 id")] string id)
         => Guard(() =>
         {
+            if (context.Todos.Get(id) is null)
+            {
+                return "错误：待办不存在。";
+            }
+
             context.Todos.Delete(id);
             context.NotifyDataChanged?.Invoke("todos");
             return $"已删除待办 id={id}";
         });
+
+    private static string? ApplyOptionalUpdate(string raw, string? current)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return current;
+        }
+
+        return string.Equals(raw.Trim(), "clear", StringComparison.OrdinalIgnoreCase) ? null : raw;
+    }
 
     public string ConversationsList([Description("可选本地日期 yyyy-MM-dd")] string date = "", [Description("最多返回条数")] int limit = 20)
         => Guard(() =>

@@ -12,8 +12,8 @@ public sealed class CaptureRepository(Database db)
             Guid.NewGuid().ToString("N"),
             source,
             text.Trim(),
-            NormalizeOptional(attachmentPath),
-            NormalizeOptional(tags),
+            SqliteUtil.NormalizeOptional(attachmentPath),
+            SqliteUtil.NormalizeOptional(tags),
             now,
             now);
 
@@ -45,8 +45,8 @@ public sealed class CaptureRepository(Database db)
             WHERE id = $id
             """;
         command.Parameters.AddWithValue("$text", item.Text.Trim());
-        command.Parameters.AddWithValue("$tags", (object?)NormalizeOptional(item.Tags) ?? DBNull.Value);
-        command.Parameters.AddWithValue("$attachment", (object?)NormalizeOptional(item.AttachmentPath) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$tags", (object?)SqliteUtil.NormalizeOptional(item.Tags) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$attachment", (object?)SqliteUtil.NormalizeOptional(item.AttachmentPath) ?? DBNull.Value);
         command.Parameters.AddWithValue("$updated", now);
         command.Parameters.AddWithValue("$id", item.Id);
         command.ExecuteNonQuery();
@@ -111,7 +111,7 @@ public sealed class CaptureRepository(Database db)
 
     public List<CaptureItem> ListByLocalDay(DateTime localDay, int limit = 200)
     {
-        var start = new DateTimeOffset(localDay.Year, localDay.Month, localDay.Day, 0, 0, 0, DateTimeOffset.Now.Offset).ToUnixTimeMilliseconds();
+        var start = SqliteUtil.StartOfLocalDayMs(localDay);
         var end = SqliteUtil.EndOfLocalDayMs(localDay);
         return List(start, end, limit);
     }
@@ -152,9 +152,6 @@ public sealed class CaptureRepository(Database db)
         command.CommandText = "SELECT COUNT(*) FROM captures";
         return Convert.ToInt32(command.ExecuteScalar());
     }
-
-    private static string? NormalizeOptional(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static CaptureItem Map(SqliteDataReader reader) => new(
         reader.GetString(0),

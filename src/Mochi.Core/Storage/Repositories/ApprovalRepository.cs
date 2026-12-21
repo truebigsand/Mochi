@@ -79,18 +79,43 @@ public sealed class ApprovalRepository(Database db)
     }
 
     public void RecordDecision(string id, ApprovalDecision decision, ApprovalScope scope, string? reason = null)
+        => SqliteExecutor.Execute(db,
+            "UPDATE approvals SET decision = $decision, scope = $scope, reason = $reason, decided_at = $now WHERE id = $id",
+            command =>
+            {
+                command.Parameters.AddWithValue("$decision", decision == ApprovalDecision.Approved ? "approved" : "denied");
+                command.Parameters.AddWithValue("$scope", scope.ToString().ToLowerInvariant());
+                command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
+                command.Parameters.AddWithValue("$now", SqliteUtil.NowMs());
+                command.Parameters.AddWithValue("$id", id);
+            });
+
+    public void RecordDecisions(IEnumerable<string> ids, ApprovalDecision decision, ApprovalScope scope, string? reason = null)
     {
-        using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE approvals SET decision = $decision, scope = $scope, reason = $reason, decided_at = $now WHERE id = $id
-            """;
-        command.Parameters.AddWithValue("$decision", decision == ApprovalDecision.Approved ? "approved" : "denied");
-        command.Parameters.AddWithValue("$scope", scope.ToString().ToLowerInvariant());
-        command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
-        command.Parameters.AddWithValue("$now", SqliteUtil.NowMs());
-        command.Parameters.AddWithValue("$id", id);
-        command.ExecuteNonQuery();
+        var idList = ids.ToList();
+        if (idList.Count == 0)
+        {
+            return;
+        }
+
+        var now = SqliteUtil.NowMs();
+        var decisionText = decision == ApprovalDecision.Approved ? "approved" : "denied";
+        var scopeText = scope.ToString().ToLowerInvariant();
+        SqliteExecutor.InTransaction(db, (connection, transaction) =>
+        {
+            foreach (var id in idList)
+            {
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = "UPDATE approvals SET decision = $decision, scope = $scope, reason = $reason, decided_at = $now WHERE id = $id";
+                command.Parameters.AddWithValue("$decision", decisionText);
+                command.Parameters.AddWithValue("$scope", scopeText);
+                command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);
+                command.Parameters.AddWithValue("$now", now);
+                command.Parameters.AddWithValue("$id", id);
+                command.ExecuteNonQuery();
+            }
+        });
     }
 
     private static ApprovalEntry Map(SqliteDataReader reader) => new(

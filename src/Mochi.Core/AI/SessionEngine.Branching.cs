@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 
@@ -7,76 +8,51 @@ public sealed partial class SessionEngine
 {
     public async Task<string> UndoToBeforeUserMessageAsync(string conversationId, int userMessageSeq, CancellationToken cancellationToken = default)
     {
-        var gate = await AcquireEditGateAsync(conversationId, cancellationToken);
-        try
-        {
-            var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-            var messages = conversations.GetMessages(conversationId);
-            var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
-                         ?? throw new InvalidOperationException("找不到要撤销的用户消息。");
+        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
+        var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var messages = conversations.GetMessages(conversationId);
+        var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
+                     ?? throw new InvalidOperationException("找不到要撤销的用户消息。");
 
-            var text = string.Join("\n", target.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
-            var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
-            conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
+        var text = string.Join("\n", target.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
+        var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
+        conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
 
-            var remaining = messages.Where(item => item.Seq < userMessageSeq).ToList();
-            CleanupRemovedAttachments(conversationId, remaining);
+        var remaining = messages.Where(item => item.Seq < userMessageSeq).ToList();
+        CleanupRemovedAttachments(conversationId, remaining);
 
-            var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
-            conversations.Update(updated);
-            Publish(new ConversationResetEvent(conversationId));
-            Publish(new ConversationChangedEvent(updated));
-            return text;
-        }
-        finally
-        {
-            gate.Release();
-        }
+        var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
+        Publish(new ConversationResetEvent(conversationId));
+        Publish(new ConversationChangedEvent(updated));
+        return text;
     }
 
     public async Task<Conversation> ForkFromUserMessageAsync(string conversationId, int userMessageSeq, CancellationToken cancellationToken = default)
     {
-        var gate = await AcquireEditGateAsync(conversationId, cancellationToken);
-        try
-        {
-            var source = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-            var messages = conversations.GetMessages(conversationId);
-            var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
-                         ?? throw new InvalidOperationException("找不到要分叉的用户消息。");
+        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
+        var source = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var messages = conversations.GetMessages(conversationId);
+        var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
+                     ?? throw new InvalidOperationException("找不到要分叉的用户消息。");
 
-            var includedMessages = messages.Where(item => item.Seq <= userMessageSeq || IsAssistantReplyOf(item, userMessageSeq, messages)).ToList();
-            var maxIncludedSeq = includedMessages.Count == 0 ? target.Seq : includedMessages.Max(m => m.Seq);
-            var includedTurns = conversations.GetTurnsUpTo(conversationId, userMessageSeq);
-            var lastSnapshot = includedTurns.Count > 0 ? includedTurns[^1].SnapshotJson : null;
+        var includedMessages = messages.Where(item => item.Seq <= userMessageSeq || IsAssistantReplyOf(item, userMessageSeq, messages)).ToList();
+        var maxIncludedSeq = includedMessages.Count == 0 ? target.Seq : includedMessages.Max(m => m.Seq);
+        var includedTurns = conversations.GetTurnsUpTo(conversationId, userMessageSeq);
+        var lastSnapshot = includedTurns.Count > 0 ? includedTurns[^1].SnapshotJson : null;
 
-            var fork = conversations.Create(
-                $"{source.Title}（分叉）",
-                source.Mode,
-                ConversationOrigin.Main,
-                source.WorkspaceId,
-                source.ProviderId,
-                source.EnabledToolGroups);
+        var forkId = NewId();
+        var copiedPaths = CopyAttachmentFiles(source.Id, forkId, includedMessages.Where(m => m.Seq <= maxIncludedSeq).ToList());
+        var fork = conversations.CreateFork(
+            source,
+            $"{source.Title}（分叉）",
+            includedMessages,
+            includedTurns,
+            lastSnapshot,
+            msg => RemapAttachmentPaths(CloneBlocks(msg.Blocks), copiedPaths),
+            forkId);
 
-            foreach (var msg in includedMessages)
-            {
-                conversations.AppendMessage(fork.Id, msg.Role, msg.Status, CloneBlocks(msg.Blocks), msg.ProviderId);
-            }
-
-            foreach (var turn in includedTurns)
-            {
-                conversations.SaveTurn(fork.Id, turn.UserSeq, turn.SnapshotJson);
-            }
-
-            var updatedFork = fork with { SnapshotJson = lastSnapshot, UpdatedAt = SqliteUtil.NowMs() };
-            conversations.Update(updatedFork);
-            CopyAttachmentFiles(source.Id, fork.Id, includedMessages.Where(m => m.Seq <= maxIncludedSeq).ToList());
-            Publish(new ConversationChangedEvent(updatedFork));
-            return updatedFork;
-        }
-        finally
-        {
-            gate.Release();
-        }
+        Publish(new ConversationChangedEvent(fork));
+        return fork;
     }
 
     public async Task RegenerateFromUserMessageAsync(
@@ -85,36 +61,41 @@ public sealed partial class SessionEngine
         string? providerId = null,
         CancellationToken cancellationToken = default)
     {
-        var gate = await AcquireEditGateAsync(conversationId, cancellationToken);
-        try
+        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
+        var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var resolved = ResolveProvider(conv, providerId);
+        var messages = conversations.GetMessages(conversationId);
+        var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
+                     ?? throw new InvalidOperationException("找不到要重新生成的用户消息。");
+
+        var text = string.Join("\n", target.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
+        var references = target.Blocks
+            .Where(block => block.Kind == BlockKind.Reference && !string.IsNullOrEmpty(block.RefKind) && !string.IsNullOrEmpty(block.RefId))
+            .Select(block => new MessageReference(block.RefKind!, block.RefId!, block.Text ?? block.RefId!))
+            .ToList();
+        var attachments = FindAttachments(conversationId, target.Blocks);
+
+        var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
+        conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
+
+        var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
+        Publish(new ConversationResetEvent(conversationId));
+        Publish(new ConversationChangedEvent(updated));
+
+        await RunTurnCoreAsync(updated, text, resolved.Profile, resolved.ApiKey, references, attachments, cancellationToken);
+    }
+
+    private static List<MessageBlock> RemapAttachmentPaths(List<MessageBlock> blocks, Dictionary<string, string> copiedPaths)
+    {
+        foreach (var block in blocks.Where(b => b.Kind == BlockKind.Attachment && !string.IsNullOrEmpty(b.AttachmentId)))
         {
-            var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-            var resolved = ResolveProvider(conv, providerId);
-            var messages = conversations.GetMessages(conversationId);
-            var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
-                         ?? throw new InvalidOperationException("找不到要重新生成的用户消息。");
-
-            var text = string.Join("\n", target.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
-            var references = target.Blocks
-                .Where(block => block.Kind == BlockKind.Reference && !string.IsNullOrEmpty(block.RefKind) && !string.IsNullOrEmpty(block.RefId))
-                .Select(block => new MessageReference(block.RefKind!, block.RefId!, block.Text ?? block.RefId!))
-                .ToList();
-            var attachments = FindAttachments(conversationId, target.Blocks);
-
-            var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
-            conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
-
-            var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
-            conversations.Update(updated);
-            Publish(new ConversationResetEvent(conversationId));
-            Publish(new ConversationChangedEvent(updated));
-
-            await RunTurnCoreAsync(updated, text, resolved.Profile, resolved.ApiKey, references, attachments, cancellationToken);
+            if (copiedPaths.TryGetValue(block.AttachmentId!, out var targetPath))
+            {
+                block.StoredPath = targetPath;
+            }
         }
-        finally
-        {
-            gate.Release();
-        }
+
+        return blocks;
     }
 
     private static bool IsAssistantReplyOf(MessageEntry candidate, int userSeq, List<MessageEntry> all)
@@ -157,14 +138,15 @@ public sealed partial class SessionEngine
         return result;
     }
 
-    private void CopyAttachmentFiles(string sourceConversationId, string targetConversationId, IReadOnlyList<MessageEntry> messages)
+    private Dictionary<string, string> CopyAttachmentFiles(string sourceConversationId, string targetConversationId, IReadOnlyList<MessageEntry> messages)
     {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             var sourceDir = AppPaths.ConversationAttachmentsDirectory(dataRoot, sourceConversationId);
             if (!Directory.Exists(sourceDir))
             {
-                return;
+                return map;
             }
 
             var targetDir = AppPaths.ConversationAttachmentsDirectory(dataRoot, targetConversationId);
@@ -173,13 +155,18 @@ public sealed partial class SessionEngine
                 foreach (var file in Directory.EnumerateFiles(sourceDir, attachmentId + ".*"))
                 {
                     Directory.CreateDirectory(targetDir);
-                    File.Copy(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+                    var dest = Path.Combine(targetDir, Path.GetFileName(file));
+                    File.Copy(file, dest, overwrite: true);
+                    map[attachmentId] = dest;
                 }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            logger?.LogWarning(ex, "分叉对话复制附件失败：{Source} -> {Target}", sourceConversationId, targetConversationId);
         }
+
+        return map;
     }
 
     private void CleanupRemovedAttachments(string conversationId, IEnumerable<MessageEntry> remainingMessages)

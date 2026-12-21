@@ -41,7 +41,7 @@ public sealed class Database
         using var connection = Open();
         using (var mode = connection.CreateCommand())
         {
-            mode.CommandText = "PRAGMA journal_mode = WAL;";
+            mode.CommandText = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;";
             mode.ExecuteNonQuery();
         }
 
@@ -63,7 +63,9 @@ public sealed class Database
         try
         {
             using var connection = Open();
+            connection.DefaultTimeout = 60;
             using var command = connection.CreateCommand();
+            command.CommandTimeout = 60;
             command.CommandText = "VACUUM INTO $path";
             command.Parameters.AddWithValue("$path", tempPath);
             command.ExecuteNonQuery();

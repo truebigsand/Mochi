@@ -1,5 +1,6 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Tools;
 
@@ -87,8 +88,9 @@ public static class AgentBuilder
 
                 client = overrideClient;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                context.Logger?.LogWarning(ex, "子代理 {TemplateName} 的独立模型构建失败，已回退至主模型。", template.Name);
                 client = fallbackClient;
             }
         }

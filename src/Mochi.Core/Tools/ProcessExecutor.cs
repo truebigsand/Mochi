@@ -135,8 +135,21 @@ public static class ProcessExecutor
     {
         try
         {
-            var completed = await Task.WhenAny(task, Task.Delay(PostKillWaitTimeout)).ConfigureAwait(false);
-            return completed == task ? await task.ConfigureAwait(false) : "";
+            using var delayCts = new CancellationTokenSource();
+            var delay = Task.Delay(PostKillWaitTimeout, delayCts.Token);
+            var completed = await Task.WhenAny(task, delay).ConfigureAwait(false);
+            if (completed == task)
+            {
+                delayCts.Cancel();
+                return await task.ConfigureAwait(false);
+            }
+
+            _ = task.ContinueWith(
+                static t => _ = t.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return "";
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {

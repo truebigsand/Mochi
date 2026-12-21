@@ -313,6 +313,85 @@ public sealed class ConversationRepository(Database db, AttachmentStore attachme
         transaction.Commit();
     }
 
+    public Conversation CreateFork(
+        Conversation source,
+        string forkTitle,
+        IReadOnlyList<MessageEntry> includedMessages,
+        IReadOnlyList<TurnSnapshot> includedTurns,
+        string? snapshotJson,
+        Func<MessageEntry, List<MessageBlock>> cloneBlocks,
+        string? forcedId = null)
+    {
+        var now = SqliteUtil.NowMs();
+        var forkId = forcedId ?? Guid.NewGuid().ToString("N");
+        var toolGroupsJson = source.EnabledToolGroups is null
+            ? null
+            : JsonSerializer.Serialize(source.EnabledToolGroups, JsonDefaults.Options);
+        var fork = new Conversation(
+            forkId,
+            forkTitle,
+            source.Mode,
+            ConversationOrigin.Main,
+            source.WorkspaceId,
+            source.ProviderId,
+            Pinned: false,
+            snapshotJson,
+            source.EnabledToolGroups,
+            now,
+            now);
+
+        SqliteExecutor.InTransaction(db, (connection, transaction) =>
+        {
+            using (var insertConv = connection.CreateCommand())
+            {
+                insertConv.Transaction = transaction;
+                insertConv.CommandText = """
+                    INSERT INTO conversations (id, title, mode, origin, workspace_id, provider_id, pinned, snapshot_json, enabled_tool_groups_json, created_at, updated_at)
+                    VALUES ($id, $title, $mode, $origin, $ws, $prov, 0, $snap, $groups, $created, $updated)
+                    """;
+                insertConv.Parameters.AddWithValue("$id", fork.Id);
+                insertConv.Parameters.AddWithValue("$title", fork.Title);
+                insertConv.Parameters.AddWithValue("$mode", fork.Mode.ToString());
+                insertConv.Parameters.AddWithValue("$origin", fork.Origin.ToString());
+                insertConv.Parameters.AddWithValue("$ws", (object?)fork.WorkspaceId ?? DBNull.Value);
+                insertConv.Parameters.AddWithValue("$prov", (object?)fork.ProviderId ?? DBNull.Value);
+                insertConv.Parameters.AddWithValue("$snap", (object?)fork.SnapshotJson ?? DBNull.Value);
+                insertConv.Parameters.AddWithValue("$groups", (object?)toolGroupsJson ?? DBNull.Value);
+                insertConv.Parameters.AddWithValue("$created", fork.CreatedAt);
+                insertConv.Parameters.AddWithValue("$updated", fork.UpdatedAt);
+                insertConv.ExecuteNonQuery();
+            }
+
+            var seqMap = new Dictionary<int, int>();
+            var nextSeq = 1;
+            foreach (var msg in includedMessages)
+            {
+                seqMap[msg.Seq] = nextSeq;
+                var newMsg = new MessageEntry(
+                    Guid.NewGuid().ToString("N"),
+                    fork.Id,
+                    nextSeq,
+                    msg.Role,
+                    msg.Status,
+                    cloneBlocks(msg),
+                    msg.ProviderId,
+                    msg.CreatedAt);
+                InsertMessage(connection, transaction, newMsg);
+                nextSeq++;
+            }
+
+            foreach (var turn in includedTurns)
+            {
+                if (seqMap.TryGetValue(turn.UserSeq, out var mappedSeq))
+                {
+                    UpsertTurn(connection, transaction, fork.Id, mappedSeq, turn.SnapshotJson, turn.CompletedAt);
+                }
+            }
+        });
+
+        return fork;
+    }
+
     public int RecoverStreamingMessages()
     {
         using var connection = db.Open();
@@ -445,6 +524,8 @@ public sealed class ConversationRepository(Database db, AttachmentStore attachme
             }
             catch (JsonException)
             {
+                // 避免损坏的工具组 JSON 意外恢复全部默认工具组，降级为空集合。
+                toolGroups = [];
             }
         }
 

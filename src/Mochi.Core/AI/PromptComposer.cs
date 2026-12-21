@@ -2,12 +2,14 @@ using System.Text;
 using Microsoft.Extensions.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
+using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
 
 namespace Mochi.Core.AI;
 
 internal sealed class PromptComposer(
+    string dataRoot,
     CaptureRepository captures,
     NoteRepository notes,
     TodoRepository todos,
@@ -62,9 +64,17 @@ internal sealed class PromptComposer(
             builder.AppendLine();
         }
 
+        var attachmentsRoot = PathGuard.Normalize(AppPaths.AttachmentsRoot(dataRoot));
         var extraContents = new List<AIContent>();
         foreach (var attachment in attachments)
         {
+            if (string.IsNullOrWhiteSpace(attachment.StoredPath)
+                || !IsSafeAttachmentPath(attachment.StoredPath, attachmentsRoot))
+            {
+                builder.AppendLine($"[附件 {attachment.FileName} 路径不在受管附件目录内，已跳过读取]").AppendLine();
+                continue;
+            }
+
             if (attachment.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -199,6 +209,19 @@ internal sealed class PromptComposer(
 
             default:
                 return $"【引用：{reference.Title}】";
+        }
+    }
+
+    private static bool IsSafeAttachmentPath(string storedPath, string attachmentsRoot)
+    {
+        try
+        {
+            var normalized = PathGuard.Normalize(storedPath);
+            return PathGuard.IsWithin(normalized, attachmentsRoot);
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

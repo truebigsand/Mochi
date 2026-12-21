@@ -84,8 +84,52 @@ public static class NetworkGuard
                 return true;
             }
 
-            // IPv6 ULA fc00::/7
-            return (bytes[0] & 0xFE) == 0xFC;
+            // IPv6 ULA fc00::/7、NAT64 64:ff9b::/96 & 64:ff9b:1::/48、6to4 2002::/16、文档 2001:db8::/32、discard 100::/64
+            if ((bytes[0] & 0xFE) == 0xFC)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B)
+            {
+                if (bytes[4] == 0x00 && bytes[5] == 0x01)
+                {
+                    return true;
+                }
+
+                var isWellKnownPrefix = true;
+                for (var i = 4; i < 12; i++)
+                {
+                    if (bytes[i] != 0)
+                    {
+                        isWellKnownPrefix = false;
+                        break;
+                    }
+                }
+
+                if (isWellKnownPrefix)
+                {
+                    return true;
+                }
+            }
+
+            if (bytes[0] == 0x20 && bytes[1] == 0x02)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0D && bytes[3] == 0xB8)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 0x01 && bytes[1] == 0x00
+                && bytes[2] == 0 && bytes[3] == 0 && bytes[4] == 0 && bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 0)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         return true;

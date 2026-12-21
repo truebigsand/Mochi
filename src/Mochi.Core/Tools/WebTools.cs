@@ -117,6 +117,7 @@ public sealed class WebTools(bool allowPrivateNetwork = false)
             MaxAutomaticRedirections = 5,
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromSeconds(10),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
         };
         if (!allowPrivate)
         {

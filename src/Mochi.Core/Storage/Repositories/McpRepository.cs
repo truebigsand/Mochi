@@ -58,9 +58,9 @@ public sealed class McpRepository(Database db, SecretBox secrets)
             Guid.NewGuid().ToString("N"),
             trimmedName,
             normalizedTransport,
-            normalizedTransport == "stdio" ? NormalizeOptional(command) : null,
+            normalizedTransport == "stdio" ? SqliteUtil.NormalizeOptional(command) : null,
             normalizedTransport == "stdio" ? SerializeList(args) : "[]",
-            normalizedTransport == "http" ? NormalizeOptional(url) : null,
+            normalizedTransport == "http" ? SqliteUtil.NormalizeOptional(url) : null,
             normalizedTransport == "http" ? ProtectDictionary(headers) : null,
             normalizedTransport == "stdio" ? ProtectDictionary(env) : null,
             SerializeList(autoAllowTools),
@@ -98,9 +98,9 @@ public sealed class McpRepository(Database db, SecretBox secrets)
             id,
             trimmedName,
             normalizedTransport,
-            normalizedTransport == "stdio" ? NormalizeOptional(command) : null,
+            normalizedTransport == "stdio" ? SqliteUtil.NormalizeOptional(command) : null,
             normalizedTransport == "stdio" ? SerializeList(args) : "[]",
-            normalizedTransport == "http" ? NormalizeOptional(url) : null,
+            normalizedTransport == "http" ? SqliteUtil.NormalizeOptional(url) : null,
             normalizedTransport == "http" ? ProtectDictionary(headers) : null,
             normalizedTransport == "stdio" ? ProtectDictionary(env) : null,
             SerializeList(autoAllowTools),
@@ -141,33 +141,53 @@ public sealed class McpRepository(Database db, SecretBox secrets)
             record.Name,
             record.Transport,
             record.Command,
-            DeserializeList(record.ArgsJson),
+            DeserializeList(record.ArgsJson, "启动参数", warnings),
             record.Url,
             headers,
             env,
             record.Enabled,
-            DeserializeList(record.AutoAllowToolsJson),
+            DeserializeList(record.AutoAllowToolsJson, "自动允许工具", warnings),
             warnings.Count == 0 ? null : warnings);
     }
 
     public List<McpServerRecord> ImportMany(IEnumerable<McpImportEntry> entries)
     {
-        var added = new List<McpServerRecord>();
-        foreach (var entry in entries)
+        var entryList = entries.ToList();
+        return SqliteExecutor.InTransaction(db, (connection, transaction) =>
         {
-            added.Add(Add(
-                entry.Name,
-                entry.Transport,
-                entry.Command,
-                entry.Args,
-                entry.Url,
-                entry.Headers,
-                entry.Env,
-                entry.Enabled,
-                entry.AutoAllowTools));
-        }
+            var added = new List<McpServerRecord>(entryList.Count);
+            foreach (var entry in entryList)
+            {
+                var normalizedTransport = Validate(entry.Name, entry.Transport, entry.Command, entry.Url);
+                var trimmedName = entry.Name.Trim();
+                EnsureUniqueName(connection, transaction, trimmedName, null);
 
-        return added;
+                var record = new McpServerRecord(
+                    Guid.NewGuid().ToString("N"),
+                    trimmedName,
+                    normalizedTransport,
+                    normalizedTransport == "stdio" ? SqliteUtil.NormalizeOptional(entry.Command) : null,
+                    normalizedTransport == "stdio" ? SerializeList(entry.Args) : "[]",
+                    normalizedTransport == "http" ? SqliteUtil.NormalizeOptional(entry.Url) : null,
+                    normalizedTransport == "http" ? ProtectDictionary(entry.Headers) : null,
+                    normalizedTransport == "stdio" ? ProtectDictionary(entry.Env) : null,
+                    SerializeList(entry.AutoAllowTools),
+                    entry.Enabled,
+                    SqliteUtil.NowMs());
+
+                using var insert = connection.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = """
+                    INSERT INTO mcp_servers (id, name, transport, command, args_json, url, headers_enc, env_enc, auto_allow_json, enabled, created_at)
+                    VALUES ($id, $name, $transport, $command, $args, $url, $headers, $env, $auto, $enabled, $created)
+                    """;
+                Bind(insert, record);
+                insert.ExecuteNonQuery();
+                added.Add(record);
+            }
+
+            return added;
+        });
     }
 
     private string? ProtectDictionary(IReadOnlyDictionary<string, string>? values)
@@ -245,9 +265,10 @@ public sealed class McpRepository(Database db, SecretBox secrets)
         }
     }
 
-    private static void EnsureUniqueName(SqliteConnection connection, string trimmedName, string? excludingId)
+    private static void EnsureUniqueName(SqliteConnection connection, SqliteTransaction? transaction, string trimmedName, string? excludingId)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         if (excludingId is null)
         {
             command.CommandText = "SELECT 1 FROM mcp_servers WHERE name = $name COLLATE NOCASE LIMIT 1";
@@ -265,13 +286,16 @@ public sealed class McpRepository(Database db, SecretBox secrets)
         }
     }
 
+    private static void EnsureUniqueName(SqliteConnection connection, string trimmedName, string? excludingId)
+        => EnsureUniqueName(connection, null, trimmedName, excludingId);
+
     private static string SerializeList(IEnumerable<string>? items)
     {
         var list = items?.Where(item => !string.IsNullOrWhiteSpace(item)).Select(item => item.Trim()).ToList() ?? [];
         return JsonSerializer.Serialize(list, JsonDefaults.Options);
     }
 
-    private static List<string> DeserializeList(string? json)
+    private static List<string> DeserializeList(string? json, string label, List<string> warnings)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -284,12 +308,10 @@ public sealed class McpRepository(Database db, SecretBox secrets)
         }
         catch (JsonException)
         {
+            warnings.Add($"{label}格式损坏，请重新保存。");
             return [];
         }
     }
-
-    private static string? NormalizeOptional(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static void Bind(SqliteCommand command, McpServerRecord record)
     {

@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Mochi.Core.Domain;
@@ -34,12 +33,7 @@ public sealed class CardAnswer
 
 public static class CardSpecCodec
 {
-    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        WriteIndented = false,
-        PropertyNameCaseInsensitive = true,
-    };
+    internal static readonly JsonSerializerOptions Options = JsonDefaults.Options;
 
     public static CardSpec Normalize(string? title, IEnumerable<CardQuestion>? questions)
     {

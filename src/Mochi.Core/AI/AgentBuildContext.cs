@@ -1,4 +1,5 @@
 using Microsoft.Agents.AI;
+using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage.Repositories;
@@ -19,7 +20,7 @@ public sealed class AgentBuildContext
     public required NoteRepository Notes { get; init; }
     public required TodoRepository Todos { get; init; }
     public required ConversationRepository Conversations { get; init; }
-    public required ClipboardAdapter Clipboard { get; init; }
+    public required IClipboardService Clipboard { get; init; }
     public required SecretBox Secrets { get; init; }
     public SearchConfig? SearchConfig { get; init; }
     public McpHost? Mcp { get; init; }
@@ -33,4 +34,5 @@ public sealed class AgentBuildContext
     public Func<string, string, CancellationToken, Task<string>>? RequestCardAsync { get; init; }
     public Action<string>? NotifyDataChanged { get; init; }
     public Action<IDisposable>? RegisterDisposable { get; init; }
+    public ILogger? Logger { get; init; }
 }

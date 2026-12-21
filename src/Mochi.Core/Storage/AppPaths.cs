@@ -9,6 +9,7 @@ public static class AppPaths
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Mochi");
 
     public static string DatabasePath(string dataRoot) => Path.Combine(dataRoot, "mochi.db");
+    public static string LogFilePath(string dataRoot) => Path.Combine(dataRoot, "mochi.log");
     public static string AttachmentsRoot(string dataRoot) => Path.Combine(dataRoot, "attachments");
     public static string ConversationAttachmentsDirectory(string dataRoot, string conversationId) => Path.Combine(AttachmentsRoot(dataRoot), conversationId);
     public static string SkillsDirectory(string dataRoot) => Path.Combine(dataRoot, "skills");

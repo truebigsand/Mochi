@@ -88,24 +88,63 @@ public sealed class ProviderRepository(Database db, SecretBox secrets)
 
     public void SetDefault(string id)
     {
-        using var connection = db.Open();
-        using var transaction = connection.BeginTransaction();
-        ClearDefault(connection, transaction);
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "UPDATE providers SET is_default = 1 WHERE id = $id";
-        command.Parameters.AddWithValue("$id", id);
-        command.ExecuteNonQuery();
-        transaction.Commit();
+        SqliteExecutor.InTransaction(db, (connection, transaction) =>
+        {
+            using (var check = connection.CreateCommand())
+            {
+                check.Transaction = transaction;
+                check.CommandText = "SELECT 1 FROM providers WHERE id = $id LIMIT 1";
+                check.Parameters.AddWithValue("$id", id);
+                if (check.ExecuteScalar() is null)
+                {
+                    throw new InvalidOperationException("找不到指定的模型配置。");
+                }
+            }
+
+            ClearDefault(connection, transaction);
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "UPDATE providers SET is_default = 1 WHERE id = $id";
+            command.Parameters.AddWithValue("$id", id);
+            command.ExecuteNonQuery();
+        });
     }
 
     public void Delete(string id)
     {
-        using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM providers WHERE id = $id";
-        command.Parameters.AddWithValue("$id", id);
-        command.ExecuteNonQuery();
+        SqliteExecutor.InTransaction(db, (connection, transaction) =>
+        {
+            var wasDefault = false;
+            using (var check = connection.CreateCommand())
+            {
+                check.Transaction = transaction;
+                check.CommandText = "SELECT is_default FROM providers WHERE id = $id LIMIT 1";
+                check.Parameters.AddWithValue("$id", id);
+                if (check.ExecuteScalar() is long flag)
+                {
+                    wasDefault = flag != 0;
+                }
+            }
+
+            using (var del = connection.CreateCommand())
+            {
+                del.Transaction = transaction;
+                del.CommandText = "DELETE FROM providers WHERE id = $id";
+                del.Parameters.AddWithValue("$id", id);
+                del.ExecuteNonQuery();
+            }
+
+            if (wasDefault)
+            {
+                using var promote = connection.CreateCommand();
+                promote.Transaction = transaction;
+                promote.CommandText = """
+                    UPDATE providers SET is_default = 1
+                    WHERE id = (SELECT id FROM providers ORDER BY created_at ASC LIMIT 1)
+                    """;
+                promote.ExecuteNonQuery();
+            }
+        });
     }
 
     public List<ProviderProfile> List()

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
@@ -22,16 +23,18 @@ public sealed partial class SessionEngine(
     TodoRepository todos,
     AttachmentStore attachmentStore,
     SecretBox secrets,
-    ClipboardAdapter clipboard,
+    IClipboardService clipboard,
     ToolPolicyEngine toolPolicies,
     AppEventBus events,
     Func<AgentBuildContext, AIAgent> agentBuilder,
     McpHost? mcp = null,
-    AgentTemplateRepository? templates = null)
+    AgentTemplateRepository? templates = null,
+    ILogger<SessionEngine>? logger = null)
 {
     private const int MaxToolResultChars = 32_000;
-    private readonly PromptComposer _composer = new(captures, notes, todos, conversations);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
+    private readonly PromptComposer _composer = new(dataRoot, captures, notes, todos, conversations);
+    private readonly Dictionary<string, GateEntry> _locks = new(StringComparer.Ordinal);
+    private readonly object _locksGuard = new();
     private readonly ConcurrentDictionary<string, object> _messageLocks = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _active = new();
     private readonly ConcurrentDictionary<string, MessageEntry> _currentAssistants = new();
@@ -48,10 +51,6 @@ public sealed partial class SessionEngine(
 
         _currentAssistants.TryRemove(conversationId, out _);
         _sessionAllow.TryRemove(conversationId, out _);
-        if (_locks.TryGetValue(conversationId, out var gate) && gate.CurrentCount > 0)
-        {
-            _locks.TryRemove(conversationId, out _);
-        }
     }
 
     public Conversation UpdateToolGroups(string conversationId, IReadOnlyCollection<string> groups)
@@ -125,17 +124,10 @@ public sealed partial class SessionEngine(
         IReadOnlyList<AttachmentInput>? attachments = null,
         CancellationToken cancellationToken = default)
     {
-        var gate = await AcquireEditGateAsync(conversationId, cancellationToken);
-        try
-        {
-            var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-            var resolved = ResolveProvider(conv, providerId);
-            await RunTurnCoreAsync(conv, text, resolved.Profile, resolved.ApiKey, references ?? [], attachments ?? [], cancellationToken);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
+        var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var resolved = ResolveProvider(conv, providerId);
+        await RunTurnCoreAsync(conv, text, resolved.Profile, resolved.ApiKey, references ?? [], attachments ?? [], cancellationToken);
     }
 
     public async Task ResolveApprovalAsync(
@@ -146,7 +138,9 @@ public sealed partial class SessionEngine(
         string? reason = null,
         CancellationToken cancellationToken = default)
     {
-        var gate = await AcquireRunGateAsync(conversationId, cancellationToken);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var lease = await AcquireRunGateAsync(conversationId, cancellationToken);
+        RegisterActive(conversationId, linked);
         try
         {
             var approval = approvals.GetByRequestId(conversationId, requestId);
@@ -178,8 +172,6 @@ public sealed partial class SessionEngine(
                 _ => request.CreateResponse(decision == ApprovalDecision.Approved, reason),
             };
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            RegisterActive(conversationId, linked);
             var disposables = new List<IDisposable>();
             BuiltAgent built;
             try
@@ -188,21 +180,20 @@ public sealed partial class SessionEngine(
             }
             catch (OperationCanceledException)
             {
-                UnregisterActive(conversationId, linked);
                 DisposeAll(disposables);
-                FailOrInterruptMessage(assistant, conv, null, canceled: true);
+                FailOrInterruptMessage(assistant, null, canceled: true);
                 return;
             }
             catch (Exception ex)
             {
-                UnregisterActive(conversationId, linked);
                 DisposeAll(disposables);
-                FailOrInterruptMessage(assistant, conv, ex, canceled: false);
+                FailOrInterruptMessage(assistant, ex, canceled: false);
                 return;
             }
 
             try
             {
+                // 先确认 Agent 构建成功，再持久化 Always/Session 授权规则。
                 if (decision == ApprovalDecision.Approved)
                 {
                     if (effectiveScope == ApprovalScope.Always)
@@ -241,39 +232,16 @@ public sealed partial class SessionEngine(
                     PublishMessage(assistant);
                 }
 
-                var state = new TurnState(conv, assistant, built.Agent, built.AgentSession, built.TodoProvider, built.ModeProvider, assistant.Seq - 1, resolved.Profile.Id);
-                if (built.SnapshotReset)
-                {
-                    AddNotice(state, "提示：历史会话快照与当前模型不兼容，已重置上下文。");
-                }
-
-                if (conv.Mode == AppMode.Work)
-                {
-                    await PublishHarnessStateAsync(state);
-                }
-
-                try
-                {
-                    await DriveAsync(state, new ChatMessage(ChatRole.User, [responseContent]), linked.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    RollBackTurn(state, null, canceled: true);
-                }
-                catch (Exception ex)
-                {
-                    RollBackTurn(state, ex, canceled: false);
-                }
+                await RunBuiltTurnAsync(conv, assistant, built, assistant.Seq - 1, new ChatMessage(ChatRole.User, [responseContent]), linked.Token);
             }
             finally
             {
-                UnregisterActive(conversationId, linked);
                 DisposeAll(disposables);
             }
         }
         finally
         {
-            gate.Release();
+            UnregisterActive(conversationId, linked);
         }
     }
 
@@ -302,55 +270,45 @@ public sealed partial class SessionEngine(
             }
         }
 
-        var gate = _locks.GetOrAdd(conversationId, _ => new SemaphoreSlim(1, 1));
-        if (!await gate.WaitAsync(0))
+        using var lease = await TryAcquireGateAsync(conversationId);
+        if (lease is null)
         {
             return;
         }
 
-        try
+        var pendingApprovals = approvals.ListPending(conversationId);
+        if (pendingApprovals.Count == 0)
         {
-            var pending = approvals.ListPending(conversationId);
-            if (pending.Count == 0)
-            {
-                return;
-            }
+            return;
+        }
 
-            foreach (var item in pending)
-            {
-                approvals.RecordDecision(item.Id, ApprovalDecision.Denied, ApprovalScope.Once, "用户取消");
-            }
+        approvals.RecordDecisions(pendingApprovals.Select(p => p.Id), ApprovalDecision.Denied, ApprovalScope.Once, "用户取消");
 
-            var messages = conversations.GetMessages(conversationId);
-            var assistant = messages.FirstOrDefault(m => m.Id == pending[0].MessageId);
-            if (assistant is not null)
+        var messageIds = pendingApprovals.Select(p => p.MessageId).Distinct(StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        var messages = conversations.GetMessages(conversationId);
+        foreach (var msg in messages.Where(m => messageIds.Contains(m.Id)))
+        {
+            lock (GetMessageLock(msg.Id))
             {
-                lock (GetMessageLock(assistant.Id))
+                foreach (var block in msg.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.Decision == "pending"))
                 {
-                    foreach (var block in assistant.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.Decision == "pending"))
-                    {
-                        block.Decision = "expired";
-                    }
-
-                    assistant = assistant with { Status = MessageStatus.Interrupted };
-                    conversations.UpdateMessage(assistant);
-                    PublishMessage(assistant);
+                    block.Decision = "expired";
                 }
-            }
 
-            var conv = conversations.Get(conversationId);
-            if (conv is not null)
-            {
-                var latest = conversations.GetLatestSnapshotBefore(conversationId, int.MaxValue);
-                conversations.Update(conv with { SnapshotJson = latest, UpdatedAt = SqliteUtil.NowMs() });
+                var updatedMsg = msg with { Status = MessageStatus.Interrupted };
+                conversations.UpdateMessage(updatedMsg);
+                PublishMessage(updatedMsg);
             }
-
-            Publish(new AuditChangedEvent(conversationId));
         }
-        finally
+
+        var conv = conversations.Get(conversationId);
+        if (conv is not null)
         {
-            gate.Release();
+            var latest = conversations.GetLatestSnapshotBefore(conversationId, int.MaxValue);
+            conversations.Update(conv with { SnapshotJson = latest, UpdatedAt = SqliteUtil.NowMs() });
         }
+
+        Publish(new AuditChangedEvent(conversationId));
     }
 
     private async Task RunTurnCoreAsync(
@@ -408,43 +366,59 @@ public sealed partial class SessionEngine(
             }
             catch (OperationCanceledException)
             {
-                FailOrInterruptMessage(assistant, conv, null, canceled: true);
+                FailOrInterruptMessage(assistant, null, canceled: true);
                 return;
             }
             catch (Exception ex)
             {
-                FailOrInterruptMessage(assistant, conv, ex, canceled: false);
+                FailOrInterruptMessage(assistant, ex, canceled: false);
                 return;
             }
 
-            var state = new TurnState(conv, assistant, built.Agent, built.AgentSession, built.TodoProvider, built.ModeProvider, userSeq, profile.Id);
-            if (built.SnapshotReset)
-            {
-                AddNotice(state, "提示：历史会话快照与当前模型不兼容，已重置上下文。");
-            }
-
-            if (conv.Mode == AppMode.Work)
-            {
-                await PublishHarnessStateAsync(state);
-            }
-
-            try
-            {
-                await DriveAsync(state, userChatMessage, linked.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                RollBackTurn(state, null, canceled: true);
-            }
-            catch (Exception ex)
-            {
-                RollBackTurn(state, ex, canceled: false);
-            }
+            await RunBuiltTurnAsync(conv, assistant, built, userSeq, userChatMessage, linked.Token);
         }
         finally
         {
             UnregisterActive(conv.Id, linked);
             DisposeAll(disposables);
+            _messageLocks.TryRemove(assistant.Id, out _);
+        }
+    }
+
+    private async Task RunBuiltTurnAsync(
+        Conversation conv,
+        MessageEntry assistant,
+        BuiltAgent built,
+        int userSeq,
+        ChatMessage input,
+        CancellationToken cancellationToken)
+    {
+        var state = new TurnState(conv, assistant, built.Agent, built.AgentSession, built.TodoProvider, built.ModeProvider, userSeq);
+        if (built.SnapshotReset)
+        {
+            AddNotice(state, "提示：历史会话快照与当前模型不兼容，已重置上下文。");
+        }
+
+        if (conv.Mode == AppMode.Work)
+        {
+            await PublishHarnessStateAsync(state, cancellationToken);
+        }
+
+        try
+        {
+            await DriveAsync(state, input, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            RollBackTurn(state, null, canceled: true);
+        }
+        catch (Exception ex)
+        {
+            RollBackTurn(state, ex, canceled: false);
+        }
+        finally
+        {
+            _messageLocks.TryRemove(state.Assistant.Id, out _);
         }
     }
 
@@ -493,6 +467,7 @@ public sealed partial class SessionEngine(
             RequestCardAsync = (title, json, ct) => RequestCardAsync(conv.Id, title, json, ct),
             NotifyDataChanged = kind => Publish(new DataChangedEvent(kind)),
             RegisterDisposable = d => disposables.Add(d),
+            Logger = logger,
         };
 
         var agent = agentBuilder(context);
@@ -512,6 +487,7 @@ public sealed partial class SessionEngine(
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested && ex is JsonException or InvalidOperationException or NotSupportedException or ArgumentException)
             {
+                logger?.LogWarning(ex, "对话 {ConversationId} 快照反序列化失败，已重置会话上下文。", conv.Id);
                 agentSession = await agent.CreateSessionAsync(cancellationToken);
                 snapshotReset = true;
             }
@@ -639,7 +615,7 @@ public sealed partial class SessionEngine(
 
         if (state.Conversation.Mode == AppMode.Work)
         {
-            await PublishHarnessStateAsync(state);
+            await PublishHarnessStateAsync(state, cancellationToken);
         }
 
         Publish(new AuditChangedEvent(state.Conversation.Id));
@@ -658,7 +634,7 @@ public sealed partial class SessionEngine(
 
         if (state.Conversation.Mode == AppMode.Work)
         {
-            await PublishHarnessStateAsync(state);
+            await PublishHarnessStateAsync(state, cancellationToken);
         }
     }
 
@@ -685,7 +661,7 @@ public sealed partial class SessionEngine(
         Publish(new AuditChangedEvent(state.Conversation.Id));
     }
 
-    private void FailOrInterruptMessage(MessageEntry assistant, Conversation conv, Exception? error, bool canceled)
+    private void FailOrInterruptMessage(MessageEntry assistant, Exception? error, bool canceled)
     {
         lock (GetMessageLock(assistant.Id))
         {
@@ -700,38 +676,6 @@ public sealed partial class SessionEngine(
         }
     }
 
-    public async Task<HarnessState> GetHarnessStateAsync(string conversationId, CancellationToken cancellationToken = default)
-    {
-        var gate = _locks.GetOrAdd(conversationId, _ => new SemaphoreSlim(1, 1));
-        if (!await gate.WaitAsync(0, cancellationToken))
-        {
-            return new HarnessState("plan", []);
-        }
-
-        var disposables = new List<IDisposable>();
-        try
-        {
-            var conv = conversations.Get(conversationId);
-            if (conv is null || conv.Mode != AppMode.Work)
-            {
-                return new HarnessState("plan", []);
-            }
-
-            var resolved = ResolveProvider(conv, null);
-            var built = await BuildAgentAsync(conv, resolved.Profile, resolved.ApiKey, disposables, cancellationToken);
-            return await ReadHarnessStateAsync(built.AgentSession, built.TodoProvider, built.ModeProvider, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return new HarnessState("plan", []);
-        }
-        finally
-        {
-            DisposeAll(disposables);
-            gate.Release();
-        }
-    }
-
     private static async Task<HarnessState> ReadHarnessStateAsync(
         AgentSession agentSession,
         TodoProvider todoProvider,
@@ -743,7 +687,7 @@ public sealed partial class SessionEngine(
         return new HarnessState(string.IsNullOrWhiteSpace(mode) ? "plan" : mode, todos);
     }
 
-    private async Task PublishHarnessStateAsync(TurnState state)
+    private async Task PublishHarnessStateAsync(TurnState state, CancellationToken cancellationToken)
     {
         if (state.Conversation.Mode != AppMode.Work)
         {
@@ -752,11 +696,15 @@ public sealed partial class SessionEngine(
 
         try
         {
-            var harness = await ReadHarnessStateAsync(state.AgentSession, state.TodoProvider, state.ModeProvider, CancellationToken.None);
+            var harness = await ReadHarnessStateAsync(state.AgentSession, state.TodoProvider, state.ModeProvider, cancellationToken);
             Publish(new HarnessStateEvent(state.Conversation.Id, harness.Mode, harness.Todos));
         }
-        catch (Exception)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (Exception ex)
+        {
+            logger?.LogDebug(ex, "读取对话 {ConversationId} 的 Harness 状态失败。", state.Conversation.Id);
         }
     }
 
@@ -891,9 +839,13 @@ public sealed partial class SessionEngine(
                 continue;
             }
 
-            if (providers.TryGetApiKey(profile.Id, out var key, out _))
+            if (providers.TryGetApiKey(profile.Id, out var key, out var keyErr))
             {
                 map[profile.Id] = (profile, key);
+            }
+            else if (!string.IsNullOrWhiteSpace(keyErr))
+            {
+                logger?.LogWarning("加载子代理提供方 {ProviderName} 的密钥失败：{Error}", profile.Name, keyErr);
             }
         }
 
@@ -973,7 +925,10 @@ public sealed partial class SessionEngine(
                 }
 
                 var normalized = PathGuard.Normalize(candidate);
-                if (PathGuard.IsDiskRoot(normalized) || PathGuard.IsWithin(normalized, dataRoot) || PathGuard.IsWithin(dataRoot, normalized))
+                var normalizedDataRoot = PathGuard.Normalize(dataRoot);
+                if (PathGuard.IsDiskRoot(normalized)
+                    || PathGuard.IsWithin(normalized, normalizedDataRoot)
+                    || PathGuard.IsWithin(normalizedDataRoot, normalized))
                 {
                     continue;
                 }
@@ -981,32 +936,94 @@ public sealed partial class SessionEngine(
                 settings.AddWhitelistDirectory(normalized);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger?.LogWarning(ex, "自动加入只读白名单失败：{ToolName}", approval.ToolName);
         }
     }
 
-    private async Task<SemaphoreSlim> AcquireRunGateAsync(string conversationId, CancellationToken cancellationToken)
+    private async Task<GateLease> AcquireRunGateAsync(string conversationId, CancellationToken cancellationToken)
     {
-        var gate = _locks.GetOrAdd(conversationId, _ => new SemaphoreSlim(1, 1));
-        if (!await gate.WaitAsync(0, cancellationToken))
+        var entry = RentGate(conversationId);
+        var entered = false;
+        try
         {
-            throw new InvalidOperationException("该对话正在运行，请等待当前回合结束。");
-        }
+            entered = await entry.Semaphore.WaitAsync(0, cancellationToken);
+            if (!entered)
+            {
+                throw new InvalidOperationException("该对话正在运行，请等待当前回合结束。");
+            }
 
-        return gate;
+            return new GateLease(this, conversationId, entry);
+        }
+        catch
+        {
+            if (entered)
+            {
+                entry.Semaphore.Release();
+            }
+
+            ReturnGate(conversationId, entry);
+            throw;
+        }
     }
 
-    private async Task<SemaphoreSlim> AcquireEditGateAsync(string conversationId, CancellationToken cancellationToken)
+    private async Task<GateLease?> TryAcquireGateAsync(string conversationId)
     {
-        var gate = await AcquireRunGateAsync(conversationId, cancellationToken);
+        var entry = RentGate(conversationId);
+        if (!await entry.Semaphore.WaitAsync(0))
+        {
+            ReturnGate(conversationId, entry);
+            return null;
+        }
+
+        return new GateLease(this, conversationId, entry);
+    }
+
+    private async Task<GateLease> AcquireEditGateAsync(string conversationId, CancellationToken cancellationToken)
+    {
+        var lease = await AcquireRunGateAsync(conversationId, cancellationToken);
         if (approvals.ListPending(conversationId).Count > 0)
         {
-            gate.Release();
+            lease.Dispose();
             throw new InvalidOperationException("该对话有待审批的操作，请先允许或拒绝。");
         }
 
-        return gate;
+        return lease;
+    }
+
+    private GateEntry RentGate(string conversationId)
+    {
+        lock (_locksGuard)
+        {
+            if (!_locks.TryGetValue(conversationId, out var entry))
+            {
+                entry = new GateEntry();
+                _locks[conversationId] = entry;
+            }
+
+            entry.RefCount++;
+            return entry;
+        }
+    }
+
+    private void ReturnGate(string conversationId, GateEntry entry)
+    {
+        var dispose = false;
+        lock (_locksGuard)
+        {
+            entry.RefCount--;
+            if (entry.RefCount == 0 && _locks.TryGetValue(conversationId, out var current) && ReferenceEquals(current, entry))
+            {
+                _locks.Remove(conversationId);
+                dispose = true;
+            }
+        }
+
+        if (dispose)
+        {
+            entry.Semaphore.Dispose();
+        }
     }
 
     private void RegisterActive(string conversationId, CancellationTokenSource cts)
@@ -1034,7 +1051,7 @@ public sealed partial class SessionEngine(
 
     private void PublishMessage(MessageEntry source) => events.Publish(new MessageUpsertedEvent(CloneMessage(source)));
 
-    private static void DisposeAll(List<IDisposable> disposables)
+    private void DisposeAll(List<IDisposable> disposables)
     {
         foreach (var disposable in disposables)
         {
@@ -1042,8 +1059,9 @@ public sealed partial class SessionEngine(
             {
                 disposable.Dispose();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                logger?.LogDebug(ex, "释放回合资源失败。");
             }
         }
 
@@ -1106,6 +1124,26 @@ public sealed partial class SessionEngine(
         AgentModeProvider ModeProvider,
         bool SnapshotReset);
 
+    private sealed class GateEntry
+    {
+        public SemaphoreSlim Semaphore { get; } = new(1, 1);
+        public int RefCount { get; set; }
+    }
+
+    private sealed class GateLease(SessionEngine owner, string conversationId, GateEntry entry) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                entry.Semaphore.Release();
+                owner.ReturnGate(conversationId, entry);
+            }
+        }
+    }
+
     private sealed class TurnState(
         Conversation conversation,
         MessageEntry assistant,
@@ -1113,8 +1151,7 @@ public sealed partial class SessionEngine(
         AgentSession agentSession,
         TodoProvider todoProvider,
         AgentModeProvider modeProvider,
-        int userMessageSeq,
-        string profileId)
+        int userMessageSeq)
     {
         public Conversation Conversation { get; } = conversation;
         public MessageEntry Assistant { get; set; } = assistant;
@@ -1123,7 +1160,6 @@ public sealed partial class SessionEngine(
         public TodoProvider TodoProvider { get; } = todoProvider;
         public AgentModeProvider ModeProvider { get; } = modeProvider;
         public int UserMessageSeq { get; } = userMessageSeq;
-        public string ProfileId { get; } = profileId;
         public List<ToolApprovalRequestContent> PendingApprovals { get; } = [];
         public DateTime LastEmitUtc { get; set; } = DateTime.MinValue;
         public bool TextDirty { get; set; }

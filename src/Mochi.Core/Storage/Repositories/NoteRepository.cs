@@ -12,8 +12,8 @@ public sealed class NoteRepository(Database db)
             Guid.NewGuid().ToString("N"),
             string.IsNullOrWhiteSpace(title) ? "无标题笔记" : title.Trim(),
             bodyMd,
-            NormalizeOptional(tags),
-            NormalizeOptional(sourceConversationId),
+            SqliteUtil.NormalizeOptional(tags),
+            SqliteUtil.NormalizeOptional(sourceConversationId),
             now,
             now);
 
@@ -46,7 +46,7 @@ public sealed class NoteRepository(Database db)
             """;
         command.Parameters.AddWithValue("$title", string.IsNullOrWhiteSpace(item.Title) ? "无标题笔记" : item.Title.Trim());
         command.Parameters.AddWithValue("$body", item.BodyMd);
-        command.Parameters.AddWithValue("$tags", (object?)NormalizeOptional(item.Tags) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$tags", (object?)SqliteUtil.NormalizeOptional(item.Tags) ?? DBNull.Value);
         command.Parameters.AddWithValue("$updated", now);
         command.Parameters.AddWithValue("$id", item.Id);
         command.ExecuteNonQuery();
@@ -131,9 +131,6 @@ public sealed class NoteRepository(Database db)
         command.CommandText = "SELECT COUNT(*) FROM notes";
         return Convert.ToInt32(command.ExecuteScalar());
     }
-
-    private static string? NormalizeOptional(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static NoteItem Map(SqliteDataReader reader) => new(
         reader.GetString(0),

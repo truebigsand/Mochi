@@ -22,11 +22,11 @@ public sealed class TodoRepository(Database db)
         var item = new TodoItemRecord(
             Guid.NewGuid().ToString("N"),
             trimmedTitle,
-            NormalizeOptional(details),
+            SqliteUtil.NormalizeOptional(details),
             TodoStatuses.Open,
             dueAt,
-            NormalizeOptional(tags),
-            NormalizeOptional(sourceConversationId),
+            SqliteUtil.NormalizeOptional(tags),
+            SqliteUtil.NormalizeOptional(sourceConversationId),
             now,
             null);
 
@@ -70,10 +70,10 @@ public sealed class TodoRepository(Database db)
             WHERE id = $id
             """;
         command.Parameters.AddWithValue("$title", trimmedTitle);
-        command.Parameters.AddWithValue("$details", (object?)NormalizeOptional(item.Details) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$details", (object?)SqliteUtil.NormalizeOptional(item.Details) ?? DBNull.Value);
         command.Parameters.AddWithValue("$status", normalizedStatus);
         command.Parameters.AddWithValue("$due", (object?)item.DueAt ?? DBNull.Value);
-        command.Parameters.AddWithValue("$tags", (object?)NormalizeOptional(item.Tags) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$tags", (object?)SqliteUtil.NormalizeOptional(item.Tags) ?? DBNull.Value);
         command.Parameters.AddWithValue("$completed", (object?)completedAt ?? DBNull.Value);
         command.Parameters.AddWithValue("$id", item.Id);
         command.ExecuteNonQuery();
@@ -201,9 +201,6 @@ public sealed class TodoRepository(Database db)
 
         throw new ArgumentException($"不支持的待办状态：{status}，仅支持 open 或 done。", nameof(status));
     }
-
-    private static string? NormalizeOptional(string? value)
-        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static TodoItemRecord Map(SqliteDataReader reader) => new(
         reader.GetString(0),

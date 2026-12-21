@@ -89,9 +89,12 @@ public sealed class SettingsRepository(Database db, string dataRoot)
     public bool AddWhitelistDirectory(string path)
     {
         var normalized = PathGuard.Normalize(path);
-        if (PathGuard.IsDiskRoot(normalized) || PathGuard.IsWithin(normalized, dataRoot) && string.Equals(Path.TrimEndingDirectorySeparator(normalized), Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot)), StringComparison.OrdinalIgnoreCase))
+        var normalizedDataRoot = PathGuard.Normalize(dataRoot);
+        if (PathGuard.IsDiskRoot(normalized)
+            || PathGuard.IsWithin(normalized, normalizedDataRoot)
+            || PathGuard.IsWithin(normalizedDataRoot, normalized))
         {
-            throw new InvalidOperationException("不允许将磁盘根目录或应用数据根目录加入白名单。");
+            throw new InvalidOperationException("不允许将磁盘根目录、应用数据目录或其上级/子目录加入白名单。");
         }
 
         lock (_whitelistLock)

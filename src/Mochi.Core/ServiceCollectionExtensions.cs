@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Mochi.Core.AI;
+using Mochi.Core.Diagnostics;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
@@ -12,10 +14,17 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddMochiCore(this IServiceCollection services, string dataRoot)
     {
+        services.AddLogging(builder =>
+        {
+            builder.ClearProviders();
+            builder.SetMinimumLevel(LogLevel.Information);
+            builder.AddProvider(new RollingFileLoggerProvider(AppPaths.LogFilePath(dataRoot)));
+        });
+
         services.AddSingleton(new Database(AppPaths.DatabasePath(dataRoot)));
         services.AddSingleton<SecretBox>();
         services.AddSingleton(new AttachmentStore(dataRoot));
-        services.AddSingleton<AppEventBus>();
+        services.AddSingleton(sp => new AppEventBus(sp.GetService<ILogger<AppEventBus>>()));
 
         services.AddSingleton(sp => new SettingsRepository(sp.GetRequiredService<Database>(), dataRoot));
         services.AddSingleton<ProviderRepository>();
@@ -32,8 +41,8 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ToolPolicyEngine>();
         services.AddSingleton<ClipboardAdapter>();
-        services.AddSingleton<McpHost>();
-        services.AddSingleton<TelemetryHost>();
+        services.AddSingleton(sp => new McpHost(sp.GetService<ILogger<McpHost>>()));
+        services.AddSingleton(sp => new TelemetryHost(sp.GetRequiredService<SettingsRepository>(), sp.GetService<ILogger<TelemetryHost>>()));
         services.AddSingleton(sp => new SessionEngine(
             dataRoot,
             sp.GetRequiredService<ConversationRepository>(),
@@ -51,7 +60,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<AppEventBus>(),
             AgentBuilder.Create,
             sp.GetRequiredService<McpHost>(),
-            sp.GetRequiredService<AgentTemplateRepository>()));
+            sp.GetRequiredService<AgentTemplateRepository>(),
+            sp.GetService<ILogger<SessionEngine>>()));
 
         return services;
     }

@@ -100,7 +100,7 @@ public sealed class FileTools(AgentBuildContext context)
         }
     }
 
-    public string Glob([Description("通配符模式，支持 *、**、?，例如 **/*.cs")] string pattern, [Description("搜索起始目录")] string path = ".")
+    public string Glob([Description("通配符模式，支持 *、**、?，例如 **/*.cs")] string pattern, [Description("搜索起始目录")] string path = ".", CancellationToken cancellationToken = default)
     {
         try
         {
@@ -121,6 +121,7 @@ public sealed class FileTools(AgentBuildContext context)
             var results = new List<string>();
             foreach (var file in EnumerateWorkspaceFiles(root))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 var candidate = hasSlash ? relative : Path.GetFileName(file);
                 if (!regex.IsMatch(candidate))
@@ -213,6 +214,11 @@ public sealed class FileTools(AgentBuildContext context)
                     foreach (var line in File.ReadLines(file))
                     {
                         lineNo++;
+                        if ((lineNo & 0x3FF) == 0)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+
                         if (regex.IsMatch(line))
                         {
                             matches.Add($"{relative}:{lineNo}: {ToolText.Truncate(line.Trim(), 240)}");
@@ -370,8 +376,8 @@ public sealed class FileTools(AgentBuildContext context)
                 return "错误：不支持替换超大文件或二进制文件。";
             }
 
-            var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-            var original = File.ReadAllText(full, encoding);
+            var encoding = DetectTextEncoding(full);
+            var original = ReadTextWithExactEncoding(full, encoding);
             var index = original.IndexOf(oldText, StringComparison.Ordinal);
             if (index < 0)
             {
@@ -385,7 +391,7 @@ public sealed class FileTools(AgentBuildContext context)
             }
 
             var updated = original[..index] + newText + original[(index + oldText.Length)..];
-            WriteAllBytesAtomic(full, encoding.GetBytes(updated));
+            WriteAllBytesAtomic(full, EncodeWithExactPreamble(updated, encoding));
             return $"已更新：{full}";
         }
         catch (Exception ex)
@@ -542,6 +548,66 @@ public sealed class FileTools(AgentBuildContext context)
         }
 
         return false;
+    }
+
+    private static Encoding DetectTextEncoding(string path)
+    {
+        Span<byte> bom = stackalloc byte[4];
+        int read;
+        using (var stream = File.OpenRead(path))
+        {
+            read = stream.Read(bom);
+        }
+
+        if (read >= 4 && bom[0] == 0xFF && bom[1] == 0xFE && bom[2] == 0x00 && bom[3] == 0x00)
+        {
+            return new UTF32Encoding(bigEndian: false, byteOrderMark: true);
+        }
+
+        if (read >= 4 && bom[0] == 0x00 && bom[1] == 0x00 && bom[2] == 0xFE && bom[3] == 0xFF)
+        {
+            return new UTF32Encoding(bigEndian: true, byteOrderMark: true);
+        }
+
+        if (read >= 3 && bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF)
+        {
+            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+        }
+
+        if (read >= 2 && bom[0] == 0xFF && bom[1] == 0xFE)
+        {
+            return new UnicodeEncoding(bigEndian: false, byteOrderMark: true);
+        }
+
+        if (read >= 2 && bom[0] == 0xFE && bom[1] == 0xFF)
+        {
+            return new UnicodeEncoding(bigEndian: true, byteOrderMark: true);
+        }
+
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    }
+
+    private static string ReadTextWithExactEncoding(string path, Encoding encoding)
+    {
+        var bytes = File.ReadAllBytes(path);
+        var preamble = encoding.GetPreamble();
+        var offset = preamble.Length > 0 && bytes.AsSpan().StartsWith(preamble) ? preamble.Length : 0;
+        return encoding.GetString(bytes, offset, bytes.Length - offset);
+    }
+
+    private static byte[] EncodeWithExactPreamble(string text, Encoding encoding)
+    {
+        var preamble = encoding.GetPreamble();
+        var body = encoding.GetBytes(text);
+        if (preamble.Length == 0)
+        {
+            return body;
+        }
+
+        var combined = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, combined, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, combined, preamble.Length, body.Length);
+        return combined;
     }
 
     private static bool HasUnicodeBom(byte[] buffer, int length)

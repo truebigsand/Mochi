@@ -45,35 +45,13 @@ public sealed partial class SessionEngine
 
     public Task AnswerCardAsync(string conversationId, string requestId, string answerJson)
     {
-        if (string.IsNullOrWhiteSpace(requestId) || !_pendingCards.TryGetValue(requestId, out var pending))
-        {
-            throw new InvalidOperationException("卡片不存在或已处理。");
-        }
-
-        if (pending.ConversationId != conversationId)
-        {
-            throw new InvalidOperationException("卡片不属于当前对话。");
-        }
-
-        if (!IsValidCardAnswerJson(answerJson))
+        var pending = ValidatePendingCard(conversationId, requestId);
+        if (!IsValidCardAnswerJson(answerJson, pending.Block.CardJson))
         {
             throw new ArgumentException("卡片答案格式无效。", nameof(answerJson));
         }
 
-        if (!pending.Completion.TrySetResult(answerJson))
-        {
-            throw new InvalidOperationException("卡片已处理。");
-        }
-
-        lock (GetMessageLock(pending.Assistant.Id))
-        {
-            pending.Block.Decision = "answered";
-            pending.Block.Result = answerJson;
-            pending.Block.Status = "done";
-            conversations.UpdateMessage(pending.Assistant);
-            PublishMessage(pending.Assistant);
-        }
-
+        CompleteCard(pending, "answered", answerJson, throwIfAlreadyHandled: true);
         return Task.CompletedTask;
     }
 
@@ -89,25 +67,63 @@ public sealed partial class SessionEngine
             throw new InvalidOperationException("卡片不属于当前对话。");
         }
 
-        var answer = CardSpecCodec.SerializeAnswers([]);
-        if (!pending.Completion.TrySetResult(answer))
-        {
-            return Task.CompletedTask;
-        }
-
-        lock (GetMessageLock(pending.Assistant.Id))
-        {
-            pending.Block.Decision = "cancelled";
-            pending.Block.Result = answer;
-            pending.Block.Status = "done";
-            conversations.UpdateMessage(pending.Assistant);
-            PublishMessage(pending.Assistant);
-        }
-
+        CompleteCard(pending, "cancelled", CardSpecCodec.SerializeAnswers([]), throwIfAlreadyHandled: false);
         return Task.CompletedTask;
     }
 
-    private static bool IsValidCardAnswerJson(string answerJson)
+    private PendingCard ValidatePendingCard(string conversationId, string requestId)
+    {
+        if (string.IsNullOrWhiteSpace(requestId) || !_pendingCards.TryGetValue(requestId, out var pending))
+        {
+            throw new InvalidOperationException("卡片不存在或已处理。");
+        }
+
+        if (pending.ConversationId != conversationId)
+        {
+            throw new InvalidOperationException("卡片不属于当前对话。");
+        }
+
+        return pending;
+    }
+
+    private void CompleteCard(PendingCard pending, string decision, string answerJson, bool throwIfAlreadyHandled)
+    {
+        // 先持消息锁写入最新状态并落库，再释放等待者，防止回合续体先完成后被旧 Streaming 对象覆写。
+        bool transitioned;
+        lock (GetMessageLock(pending.Assistant.Id))
+        {
+            if (pending.Completion.Task.IsCompleted || pending.Block.Decision != "pending")
+            {
+                transitioned = false;
+            }
+            else
+            {
+                pending.Block.Decision = decision;
+                pending.Block.Result = answerJson;
+                pending.Block.Status = "done";
+
+                var current = _currentAssistants.TryGetValue(pending.ConversationId, out var live) && live.Id == pending.Assistant.Id
+                    ? live
+                    : pending.Assistant;
+                var latestInDb = conversations.GetMessages(pending.ConversationId).FirstOrDefault(m => m.Id == pending.Assistant.Id);
+                var statusToKeep = latestInDb is not null && latestInDb.Status != MessageStatus.Streaming
+                    ? latestInDb.Status
+                    : current.Status;
+
+                var updated = current with { Status = statusToKeep };
+                conversations.UpdateMessage(updated);
+                PublishMessage(updated);
+                transitioned = pending.Completion.TrySetResult(answerJson);
+            }
+        }
+
+        if (!transitioned && throwIfAlreadyHandled)
+        {
+            throw new InvalidOperationException("卡片已处理。");
+        }
+    }
+
+    private static bool IsValidCardAnswerJson(string answerJson, string? cardJson)
     {
         if (string.IsNullOrWhiteSpace(answerJson))
         {
@@ -117,9 +133,63 @@ public sealed partial class SessionEngine
         try
         {
             using var document = JsonDocument.Parse(answerJson);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                   && document.RootElement.TryGetProperty("answers", out var answers)
-                   && answers.ValueKind == JsonValueKind.Array;
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("answers", out var answers)
+                || answers.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            var answeredIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in answers.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object)
+                {
+                    return false;
+                }
+
+                if (!entry.TryGetProperty("questionId", out var idEl)
+                    && !entry.TryGetProperty("id", out idEl))
+                {
+                    return false;
+                }
+
+                var qid = idEl.GetString();
+                if (string.IsNullOrWhiteSpace(qid))
+                {
+                    return false;
+                }
+
+                var hasValue = entry.TryGetProperty("value", out var v) && v.ValueKind != JsonValueKind.Null;
+                var hasValues = entry.TryGetProperty("values", out var vs) && vs.ValueKind == JsonValueKind.Array;
+                if (hasValue || hasValues)
+                {
+                    var nonEmpty = hasValues
+                        ? vs.GetArrayLength() > 0
+                        : v.ValueKind != JsonValueKind.String || !string.IsNullOrWhiteSpace(v.GetString());
+                    if (nonEmpty)
+                    {
+                        answeredIds.Add(qid);
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(cardJson))
+            {
+                var spec = CardSpecCodec.TryParse(cardJson);
+                if (spec is not null)
+                {
+                    foreach (var q in spec.Questions.Where(q => q.Required && !string.IsNullOrWhiteSpace(q.Id)))
+                    {
+                        if (!answeredIds.Contains(q.Id!))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
         }
         catch (JsonException)
         {
