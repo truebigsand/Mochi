@@ -20,6 +20,8 @@
                 PointerPressed="OnBadgePointerPressed"
                 PointerMoved="OnBadgePointerMoved"
                 PointerReleased="OnBadgePointerReleased"
+                PointerCanceled="OnBadgePointerCanceled"
+                PointerCaptureLost="OnBadgePointerCanceled"
                 RightTapped="OnBadgeRightTapped"
                 ToolTipService.ToolTip="左键展开 · 拖动移动 · 拖入保存速记"
                 AutomationProperties.Name="Mochi 悬浮图标">
@@ -64,6 +66,8 @@
                       PointerPressed="OnHeaderPointerPressed"
                       PointerMoved="OnHeaderPointerMoved"
                       PointerReleased="OnHeaderPointerReleased"
+                      PointerCanceled="OnHeaderPointerCanceled"
+                      PointerCaptureLost="OnHeaderPointerCanceled"
                       RightTapped="OnBadgeRightTapped">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -165,7 +169,7 @@
                 </Grid>
 
                 <!-- 速记标签内容 -->
-                <Grid x:Name="CapturePane" Grid.Row="1" Padding="10" RowSpacing="8" Visibility="Collapsed">
+                <Grid x:Name="CapturePane" Grid.Row="1" Padding="10" RowSpacing="10" Visibility="Collapsed">
                     <Grid.ChildrenTransitions>
                         <TransitionCollection>
                             <EntranceThemeTransition FromVerticalOffset="8" />
@@ -177,35 +181,89 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <TextBox x:Name="CaptureInputBox"
-                             Grid.Row="0"
-                             PlaceholderText="随手记一条想法、链接或待办…"
-                             AcceptsReturn="True"
-                             TextWrapping="Wrap"
-                             Height="96"
-                             FontSize="13"
-                             BorderBrush="{StaticResource MochiBorderBrush}"
-                             CornerRadius="8" />
+                    <!-- 输入卡片（内嵌 Ctrl+Enter 与保存按钮） -->
+                    <Border Grid.Row="0"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="8,6">
+                        <Grid RowSpacing="6">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBox x:Name="CaptureInputBox"
+                                     Grid.Row="0"
+                                     PlaceholderText="记下想法、链接或待办（Ctrl+Enter）"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     MinHeight="68"
+                                     MaxHeight="128"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     Padding="2,2"
+                                     FontSize="13"
+                                     TextChanged="OnCaptureInputTextChanged"
+                                     KeyDown="OnCaptureInputKeyDown">
+                                <TextBox.Resources>
+                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                </TextBox.Resources>
+                            </TextBox>
+                            <Grid Grid.Row="1" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CaptureHintText"
+                                           Text="支持拖入文本或文件"
+                                           FontSize="11.5"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <Button x:Name="SaveCaptureButton"
+                                        Grid.Column="1"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Height="28"
+                                        Padding="12,0"
+                                        FontSize="12"
+                                        Content="保存"
+                                        IsEnabled="False"
+                                        Click="OnSaveCaptureClicked"
+                                        AutomationProperties.Name="保存速记" />
+                            </Grid>
+                        </Grid>
+                    </Border>
 
-                    <Grid Grid.Row="1" ColumnSpacing="6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="CaptureHintText"
-                                   Text=""
-                                   FontSize="12"
-                                   Foreground="{StaticResource MochiSuccessBrush}"
-                                   VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Height="32"
-                                Padding="12,0"
-                                FontSize="12"
-                                Content="保存速记"
-                                Click="OnSaveCaptureClicked" />
+                    <!-- 最近速记标题与入口 -->
+                    <Grid Grid.Row="1" Padding="2,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="最近速记"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="CaptureCountText"
+                                       Text=""
+                                       FontSize="11.5"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Style="{StaticResource MiniActionButtonStyle}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Content="查看全部"
+                                Click="OnOpenCapturesClicked"
+                                ToolTipService.ToolTip="在主窗口中打开全部速记"
+                                AutomationProperties.Name="查看全部速记" />
                     </Grid>
 
+                    <!-- 最近速记列表 / 空状态 -->
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="RecentCapturesPanel" Spacing="6" />
                     </ScrollViewer>

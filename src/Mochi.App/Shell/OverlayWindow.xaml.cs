@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,6 +12,7 @@ using Mochi.Core.Storage;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
+using Windows.UI.Core;
 using WinRT.Interop;
 
 namespace Mochi.App.Shell;
@@ -20,11 +22,12 @@ public sealed partial class OverlayWindow : Window
     private const int CollapsedSizeDip = 64;
     private const int ExpandedWidthDip = 328;
     private const int ExpandedHeightDip = 452;
-    private const int SnapThresholdDip = 18;
+    private const int SnapThresholdDip = 64;
 
     private readonly AppHost _host;
     private readonly Action _showMain;
     private readonly bool _acrylicSupported;
+    private readonly DispatcherTimer _hintTimer;
     private bool _expanded;
     private bool _askTab = true;
     private bool _suppressTabSelection;
@@ -44,6 +47,9 @@ public sealed partial class OverlayWindow : Window
         _host = host;
         _showMain = showMain;
         InitializeComponent();
+
+        _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+        _hintTimer.Tick += (_, _) => ResetCaptureHint();
 
         ConfigureWindow();
         _acrylicSupported = CheckAcrylicSupported();
@@ -101,6 +107,7 @@ public sealed partial class OverlayWindow : Window
     public void ForceClose()
     {
         _forceClose = true;
+        _hintTimer.Stop();
         _host.Theme.ThemeChanged -= OnThemeChanged;
         _host.Events.Published -= OnAppEvent;
         Close();
@@ -227,8 +234,9 @@ public sealed partial class OverlayWindow : Window
         var defaultY = work.Y + work.Height - collapsedPx - Scale(72, scale);
         var x = _host.Settings.Get(SettingKeys.OverlayX, defaultX);
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
-        var targetWork = GetWorkArea(new PointInt32(x, y));
+        var targetWork = GetWorkArea(new PointInt32(x + (collapsedPx / 2), y + (collapsedPx / 2)));
         _collapsedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
+        _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, targetWork);
         _collapsedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
         AppWindow.Move(new PointInt32(_collapsedX, _collapsedY));
     }
@@ -449,16 +457,120 @@ public sealed partial class OverlayWindow : Window
     private void RefreshRecentCaptures()
     {
         RecentCapturesPanel.Children.Clear();
-        var items = _host.Captures.List(limit: 5);
+        var total = _host.Captures.Count();
+        CaptureCountText.Text = total > 0 ? $"· {total} 条" : "";
+
+        var items = _host.Captures.List(limit: 8);
+        if (items.Count == 0)
+        {
+            RecentCapturesPanel.Children.Add(new StackPanel
+            {
+                Spacing = 6,
+                Margin = new Thickness(8, 28, 8, 12),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Children =
+                {
+                    new FontIcon
+                    {
+                        Glyph = "\uE8A5",
+                        FontSize = 20,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    },
+                    new TextBlock
+                    {
+                        Text = "暂无速记",
+                        FontSize = 13,
+                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Foreground = _host.Theme.Brush("MochiTextSecondaryBrush"),
+                    },
+                    new TextBlock
+                    {
+                        Text = "输入内容，或拖入文本、文件快速保存",
+                        FontSize = 11.5,
+                        TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center,
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    },
+                },
+            });
+            return;
+        }
+
+        var iconButtonStyle = Application.Current.Resources.TryGetValue("IconButtonStyle", out var styleObj)
+            ? styleObj as Style
+            : null;
+
         foreach (var item in items)
         {
+            var captured = item;
+            var metaRow = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+            metaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            metaRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var metaText = new TextBlock
+            {
+                Text = $"{AppUtilities.CaptureSourceLabel(captured.Source)} · {AppUtilities.FormatRelativeTime(captured.CreatedAt)}",
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+            };
+            metaRow.Children.Add(metaText);
+
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 2,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            var copyBtn = new Button
+            {
+                Style = iconButtonStyle,
+                Width = 24,
+                Height = 24,
+                Content = new FontIcon { Glyph = "\uE8C8", FontSize = 11 },
+            };
+            ToolTipService.SetToolTip(copyBtn, "复制内容");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyBtn, "复制速记");
+            copyBtn.Click += (_, _) =>
+            {
+                var data = new DataPackage();
+                data.SetText(captured.Text);
+                Clipboard.SetContent(data);
+                ShowCaptureHint("已复制");
+            };
+
+            var deleteBtn = new Button
+            {
+                Style = iconButtonStyle,
+                Width = 24,
+                Height = 24,
+                Content = new FontIcon { Glyph = "\uE74D", FontSize = 11 },
+            };
+            ToolTipService.SetToolTip(deleteBtn, "删除");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(deleteBtn, "删除速记");
+            deleteBtn.Click += (_, _) =>
+            {
+                _host.Captures.Delete(captured.Id);
+                _host.Events.Publish(new DataChangedEvent("captures"));
+                ShowCaptureHint("已删除");
+                RefreshRecentCaptures();
+            };
+
+            actions.Children.Add(copyBtn);
+            actions.Children.Add(deleteBtn);
+            Grid.SetColumn(actions, 1);
+            metaRow.Children.Add(actions);
+
             RecentCapturesPanel.Children.Add(new Border
             {
                 Background = _host.Theme.Brush("MochiSurfaceAltBrush"),
                 BorderBrush = _host.Theme.Brush("MochiBorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8, 6, 8, 6),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 8, 10, 6),
                 Child = new StackPanel
                 {
                     Spacing = 2,
@@ -466,23 +578,34 @@ public sealed partial class OverlayWindow : Window
                     {
                         new TextBlock
                         {
-                            Text = item.Text,
-                            FontSize = 12,
-                            MaxLines = 2,
+                            Text = captured.Text,
+                            FontSize = 12.5,
+                            MaxLines = 3,
                             TextWrapping = TextWrapping.Wrap,
                             TextTrimming = TextTrimming.CharacterEllipsis,
+                            IsTextSelectionEnabled = true,
                             Foreground = _host.Theme.Brush("MochiTextBrush"),
                         },
-                        new TextBlock
-                        {
-                            Text = $"{AppUtilities.CaptureSourceLabel(item.Source)} · {AppUtilities.FormatRelativeTime(item.CreatedAt)}",
-                            FontSize = 11,
-                            Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                        },
+                        metaRow,
                     },
                 },
             });
         }
+    }
+
+    private void ShowCaptureHint(string text, string brushKey = "MochiSuccessBrush")
+    {
+        CaptureHintText.Text = text;
+        CaptureHintText.Foreground = _host.Theme.Brush(brushKey);
+        _hintTimer.Stop();
+        _hintTimer.Start();
+    }
+
+    private void ResetCaptureHint()
+    {
+        _hintTimer.Stop();
+        CaptureHintText.Text = "支持拖入文本或文件";
+        CaptureHintText.Foreground = _host.Theme.Brush("MochiTextMutedBrush");
     }
 
     private void OnBadgePointerPressed(object sender, PointerRoutedEventArgs e)
@@ -502,7 +625,29 @@ public sealed partial class OverlayWindow : Window
             return;
         }
 
+        // 不捕获 SelectorBar / 按钮内部的指针事件，确保「快问 / 速记」切换和顶栏按钮可正常点击。
+        if (IsInteractiveHeaderSource(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
         BeginDrag(sender as UIElement, e);
+    }
+
+    private bool IsInteractiveHeaderSource(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null && !ReferenceEquals(current, PanelHeader))
+        {
+            if (current is SelectorBar or SelectorBarItem or ButtonBase)
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     private void BeginDrag(UIElement? element, PointerRoutedEventArgs e)
@@ -561,19 +706,47 @@ public sealed partial class OverlayWindow : Window
 
     private void OnHeaderPointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag(sender as UIElement, e);
 
+    private void OnBadgePointerCanceled(object sender, PointerRoutedEventArgs e) => CancelDrag();
+    private void OnHeaderPointerCanceled(object sender, PointerRoutedEventArgs e) => CancelDrag();
+
+    private void CancelDrag()
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        var moved = _movedDuringDrag;
+        _dragging = false;
+        if (moved)
+        {
+            ApplyEdgeSnapAndSave();
+        }
+    }
+
     private void EndDrag(UIElement? element, PointerRoutedEventArgs e)
     {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        var moved = _movedDuringDrag;
         _dragging = false;
         element?.ReleasePointerCapture(e.Pointer);
-        ApplyEdgeSnapAndSave();
+        if (moved)
+        {
+            ApplyEdgeSnapAndSave();
+        }
     }
 
     private void ApplyEdgeSnapAndSave()
     {
         var pos = AppWindow.Position;
         var size = AppWindow.Size;
-        var work = GetWorkArea(pos);
-        var targetX = SnapXIfClose(pos.X, size.Width, work);
+        var work = GetWorkArea(new PointInt32(pos.X + (size.Width / 2), pos.Y + (size.Height / 2)));
+        var clampedX = Math.Clamp(pos.X, work.X, Math.Max(work.X, work.X + work.Width - size.Width));
+        var targetX = SnapXIfClose(clampedX, size.Width, work);
         var targetY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
 
         AppWindow.Move(new PointInt32(targetX, targetY));
@@ -679,10 +852,12 @@ public sealed partial class OverlayWindow : Window
         if (_askTab)
         {
             RenderAskMessages();
+            DispatcherQueue.TryEnqueue(() => AskInputBox.Focus(FocusState.Programmatic));
         }
         else
         {
             RefreshRecentCaptures();
+            DispatcherQueue.TryEnqueue(() => CaptureInputBox.Focus(FocusState.Programmatic));
         }
     }
 
@@ -742,7 +917,27 @@ public sealed partial class OverlayWindow : Window
         }
     }
 
-    private void OnSaveCaptureClicked(object sender, RoutedEventArgs e)
+    private void OnCaptureInputTextChanged(object sender, TextChangedEventArgs e)
+        => SaveCaptureButton.IsEnabled = !string.IsNullOrWhiteSpace(CaptureInputBox.Text);
+
+    private void OnCaptureInputKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter)
+        {
+            return;
+        }
+
+        var ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
+        if ((ctrl & CoreVirtualKeyStates.Down) == CoreVirtualKeyStates.Down)
+        {
+            e.Handled = true;
+            SaveCapture();
+        }
+    }
+
+    private void OnSaveCaptureClicked(object sender, RoutedEventArgs e) => SaveCapture();
+
+    private void SaveCapture()
     {
         var text = CaptureInputBox.Text.Trim();
         if (text.Length == 0)
@@ -753,8 +948,14 @@ public sealed partial class OverlayWindow : Window
         _host.Captures.Add(text, CaptureSource.Overlay);
         _host.Events.Publish(new DataChangedEvent("captures"));
         CaptureInputBox.Text = "";
-        CaptureHintText.Text = "已保存";
+        ShowCaptureHint("已保存");
         RefreshRecentCaptures();
+    }
+
+    private void OnOpenCapturesClicked(object sender, RoutedEventArgs e)
+    {
+        _showMain();
+        _host.Navigation.OpenDailySection("captures");
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -776,7 +977,7 @@ public sealed partial class OverlayWindow : Window
                 {
                     _host.Captures.Add(text.Trim(), CaptureSource.Drop);
                     _host.Events.Publish(new DataChangedEvent("captures"));
-                    CaptureHintText.Text = "已保存拖入文本";
+                    ShowCaptureHint("已保存拖入文本");
                     RefreshRecentCaptures();
                 }
             }
@@ -789,7 +990,7 @@ public sealed partial class OverlayWindow : Window
                 }
 
                 _host.Events.Publish(new DataChangedEvent("captures"));
-                CaptureHintText.Text = $"已保存 {items.Count} 个文件";
+                ShowCaptureHint($"已保存 {items.Count} 个文件");
                 RefreshRecentCaptures();
             }
         }
@@ -803,6 +1004,11 @@ public sealed partial class OverlayWindow : Window
         {
             ApplyBadgeAppearance();
             UpdateTabStyles();
+            if (!_hintTimer.IsEnabled)
+            {
+                ResetCaptureHint();
+            }
+
             if (_expanded)
             {
                 RenderAskMessages();

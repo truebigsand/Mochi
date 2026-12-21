@@ -53,15 +53,15 @@
 
     <LinearGradientBrush x:Key="MochiWindowGradientBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#00000000" Offset="0" />
-        <GradientStop Color="#00000000" Offset="0.52" />
+        <GradientStop Color="#00000000" Offset="0.5" />
         <GradientStop Color="#00000000" Offset="1" />
     </LinearGradientBrush>
-    <RadialGradientBrush x:Key="MochiWindowGlowPrimaryBrush" Center="0.14,0.03" GradientOrigin="0.14,0.03" RadiusX="0.62" RadiusY="0.72">
+    <RadialGradientBrush x:Key="MochiWindowGlowPrimaryBrush" Center="0.08,0.06" GradientOrigin="0.08,0.06" RadiusX="0.72" RadiusY="0.82">
         <GradientStop Color="#00000000" Offset="0" />
-        <GradientStop Color="#00000000" Offset="0.48" />
+        <GradientStop Color="#00000000" Offset="0.46" />
         <GradientStop Color="#00000000" Offset="1" />
     </RadialGradientBrush>
-    <RadialGradientBrush x:Key="MochiWindowGlowSecondaryBrush" Center="0.92,0.92" GradientOrigin="0.92,0.92" RadiusX="0.55" RadiusY="0.62">
+    <RadialGradientBrush x:Key="MochiWindowGlowSecondaryBrush" Center="0.90,0.88" GradientOrigin="0.90,0.88" RadiusX="0.68" RadiusY="0.75">
         <GradientStop Color="#00000000" Offset="0" />
         <GradientStop Color="#00000000" Offset="1" />
     </RadialGradientBrush>

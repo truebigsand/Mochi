@@ -33,9 +33,10 @@
                 </StackPanel>
             </Button>
 
-            <!-- 独立主导航：仅包含 4 个功能入口 -->
+            <!-- 独立主导航：仅包含 4 个功能入口（清空内嵌面板背景，避免与外层侧栏底色叠加） -->
             <NavigationView x:Name="PrimaryNavView"
                             Grid.Row="1"
+                            Background="Transparent"
                             PaneDisplayMode="Left"
                             IsPaneOpen="True"
                             OpenPaneLength="240"
@@ -45,6 +46,14 @@
                             CompactModeThresholdWidth="0"
                             ExpandedModeThresholdWidth="0"
                             SelectionChanged="OnPrimaryNavSelectionChanged">
+                <NavigationView.Resources>
+                    <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewTopPaneBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                    <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+                </NavigationView.Resources>
                 <NavigationView.MenuItems>
                     <NavigationViewItem x:Name="NavChatItem"
                                         Tag="chat"

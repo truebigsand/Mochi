@@ -318,11 +318,11 @@ public static class PaletteDefinitions
 
     public static readonly PaletteColors MochiLight = new(
         WindowBg: Hex("#FAF5F3"),
-        WindowBgMica: Hex("#1FFBF6F4"),
+        WindowBgMica: Hex("#14FFF7F8"),
         SidebarBg: Hex("#F4ECEF"),
-        SidebarBgMica: Hex("#6EF5EDEE"),
+        SidebarBgMica: Hex("#4DFFF4F7"),
         Surface: Hex("#FFFFFF"),
-        SurfaceMica: Hex("#D4FFFFFF"),
+        SurfaceMica: Hex("#CCFFFFFF"),
         SurfaceAlt: Hex("#F6EEF0"),
         SurfaceHover: Hex("#ECE0E4"),
         SurfacePressed: Hex("#E2D2D7"),
@@ -358,22 +358,22 @@ public static class PaletteDefinitions
         BrandMarkStart: Hex("#FCE7EA"),
         BrandMarkEnd: Hex("#F2A3BA"),
         BrandMarkText: Hex("#4A2430"),
-        GradientStart: Hex("#ADFFF2F5"),
-        GradientMid: Hex("#8CFBE8EE"),
-        GradientEnd: Hex("#7DF3E0E9"),
-        GlowPrimaryStart: Hex("#55C54A6E"),
-        GlowPrimaryMid: Hex("#24C54A6E"),
-        GlowPrimaryEnd: Hex("#00C54A6E"),
-        GlowSecondaryStart: Hex("#3FF2A3BA"),
-        GlowSecondaryEnd: Hex("#00F2A3BA"));
+        GradientStart: Hex("#D8FFE0EB"),
+        GradientMid: Hex("#C4FCEFF4"),
+        GradientEnd: Hex("#CCE6DCF8"),
+        GlowPrimaryStart: Hex("#85FF99B8"),
+        GlowPrimaryMid: Hex("#3DFFB8CE"),
+        GlowPrimaryEnd: Hex("#00FFB8CE"),
+        GlowSecondaryStart: Hex("#70BEA0F4"),
+        GlowSecondaryEnd: Hex("#00BEA0F4"));
 
     public static readonly PaletteColors MochiDark = new(
         WindowBg: Hex("#181316"),
-        WindowBgMica: Hex("#24181216"),
+        WindowBgMica: Hex("#18141016"),
         SidebarBg: Hex("#1E171B"),
-        SidebarBgMica: Hex("#661E171C"),
+        SidebarBgMica: Hex("#4D201621"),
         Surface: Hex("#251E22"),
-        SurfaceMica: Hex("#BF21191E"),
+        SurfaceMica: Hex("#BA221920"),
         SurfaceAlt: Hex("#2D2429"),
         SurfaceHover: Hex("#382D33"),
         SurfacePressed: Hex("#44373E"),
@@ -409,14 +409,14 @@ public static class PaletteDefinitions
         BrandMarkStart: Hex("#FCE7EA"),
         BrandMarkEnd: Hex("#F2A3BA"),
         BrandMarkText: Hex("#4A2430"),
-        GradientStart: Hex("#BC3B1C2B"),
-        GradientMid: Hex("#A81E1319"),
-        GradientEnd: Hex("#A41B1424"),
-        GlowPrimaryStart: Hex("#5CF2A9BB"),
-        GlowPrimaryMid: Hex("#24F2A9BB"),
-        GlowPrimaryEnd: Hex("#00F2A9BB"),
-        GlowSecondaryStart: Hex("#3DC54A6E"),
-        GlowSecondaryEnd: Hex("#00C54A6E"));
+        GradientStart: Hex("#D4542339"),
+        GradientMid: Hex("#C2291926"),
+        GradientEnd: Hex("#CE231B3E"),
+        GlowPrimaryStart: Hex("#70DF658E"),
+        GlowPrimaryMid: Hex("#30B84870"),
+        GlowPrimaryEnd: Hex("#00B84870"),
+        GlowSecondaryStart: Hex("#7A7355A8"),
+        GlowSecondaryEnd: Hex("#007355A8"));
 
     private static Color Hex(string value)
     {
