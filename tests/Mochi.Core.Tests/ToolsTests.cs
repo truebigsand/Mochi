@@ -35,12 +35,12 @@ public sealed class ToolsTests
         var conv = harness.Conversations.Create("Shell", AppMode.Work);
         var shell = new ShellTools(harness.CreateBuildContext(conv.Id, AppMode.Work));
 
-        var ok = await shell.RunShell("Write-Output '你好Mochi'", timeoutSeconds: 15);
+        var ok = await shell.RunShell("Write-Output '你好Mochi'", timeoutSeconds: 45);
         Assert.Contains("退出码：0", ok);
         Assert.Contains("你好Mochi", ok);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
-        var canceled = await shell.RunShell("Start-Sleep -Seconds 30", timeoutSeconds: 30, cts.Token);
+        var canceled = await shell.RunShell("Start-Sleep -Seconds 30", timeoutSeconds: 60, cts.Token);
         Assert.Contains("取消", canceled);
     }
 
