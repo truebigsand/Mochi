@@ -16,9 +16,9 @@ Mochi 是一款基于 .NET 10 与 WinUI 3 的 Windows 桌面 AI 助手，提供�
 | --- | --- |
 | ![工作模式与审计日志](docs/images/work.png) | ![外观与设置](docs/images/settings.png) |
 
-| 悬浮窗（快问与速记） | |
-| --- | --- |
-| ![悬浮窗快问与速记](docs/images/overlay.png) | |
+### 悬浮窗（快问与速记）
+
+![悬浮窗快问与速记](docs/images/overlay.png)
 
 ## 主要功能
 
