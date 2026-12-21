@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using Microsoft.Extensions.AI;
 using Mochi.Core.AI;
 using Mochi.Core.Domain;
@@ -101,5 +103,81 @@ public sealed class ProviderAndAgentTests
         {
             d.Dispose();
         }
+    }
+
+    [Fact]
+    public void ProviderPresetsMatchExactAndDefaultUrls()
+    {
+        Assert.True(ProviderPresets.All.Count >= 10);
+        Assert.Equal("deepseek", ProviderPresets.Match(ProviderKind.OpenAICompatible, "https://api.deepseek.com/v1/")?.Id);
+        Assert.Equal("anthropic", ProviderPresets.Match(ProviderKind.Anthropic, "")?.Id);
+        Assert.Equal("gemini", ProviderPresets.Match(ProviderKind.Gemini, "https://generativelanguage.googleapis.com")?.Id);
+        Assert.Equal("ollama", ProviderPresets.Match(ProviderKind.Ollama, "http://localhost:11434")?.Id);
+        Assert.Null(ProviderPresets.Match(ProviderKind.OpenAICompatible, "https://custom.example.com/v1"));
+    }
+
+    [Fact]
+    public async Task ProviderModelFetcherParsesAllSupportedProtocols()
+    {
+        var requests = new List<(string Url, HttpRequestMessage Req)>();
+        using var openAiHttp = new HttpClient(new StubHandler(req =>
+        {
+            requests.Add((req.RequestUri!.ToString(), req));
+            if (req.RequestUri.AbsolutePath == "/models")
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return JsonResponse("""{"data":[{"id":"gpt-4o-mini"},{"id":"gpt-4o"},{"id":"gpt-4o"}]}""");
+        }));
+
+        var openAiModels = await ProviderModelFetcher.FetchModelsAsync(ProviderKind.OpenAICompatible, "https://proxy.example", "sk-test", openAiHttp);
+        Assert.Equal(["gpt-4o", "gpt-4o-mini"], openAiModels);
+        Assert.Equal("Bearer", requests[^1].Req.Headers.Authorization?.Scheme);
+        Assert.Equal("sk-test", requests[^1].Req.Headers.Authorization?.Parameter);
+
+        using var anthropicHttp = new HttpClient(new StubHandler(req =>
+        {
+            Assert.Equal("https://api.anthropic.com/v1/models", req.RequestUri!.ToString());
+            Assert.Equal("sk-ant", req.Headers.GetValues("x-api-key").Single());
+            Assert.Equal("2023-06-01", req.Headers.GetValues("anthropic-version").Single());
+            return JsonResponse("""{"data":[{"id":"claude-sonnet-4-20250514"}]}""");
+        }));
+        var claudeModels = await ProviderModelFetcher.FetchModelsAsync(ProviderKind.Anthropic, "", "sk-ant", anthropicHttp);
+        Assert.Equal(["claude-sonnet-4-20250514"], claudeModels);
+
+        using var geminiHttp = new HttpClient(new StubHandler(req =>
+        {
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models", req.RequestUri!.ToString());
+            Assert.Equal("g-key", req.Headers.GetValues("x-goog-api-key").Single());
+            return JsonResponse("""
+                {"models":[
+                  {"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},
+                  {"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]}
+                ]}
+                """);
+        }));
+        var geminiModels = await ProviderModelFetcher.FetchModelsAsync(ProviderKind.Gemini, "", "g-key", geminiHttp);
+        Assert.Equal(["gemini-2.5-flash"], geminiModels);
+
+        using var ollamaHttp = new HttpClient(new StubHandler(req =>
+        {
+            Assert.Equal("http://localhost:11434/api/tags", req.RequestUri!.ToString());
+            return JsonResponse("""{"models":[{"name":"qwen2.5:7b"},{"name":"llama3.2"}]}""");
+        }));
+        var ollamaModels = await ProviderModelFetcher.FetchModelsAsync(ProviderKind.Ollama, "http://localhost:11434", "", ollamaHttp);
+        Assert.Equal(["llama3.2", "qwen2.5:7b"], ollamaModels);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            ProviderModelFetcher.FetchModelsAsync(ProviderKind.AzureOpenAI, "https://x.openai.azure.com", "k"));
+    }
+
+    private static HttpResponseMessage JsonResponse(string json)
+        => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(responder(request));
     }
 }
