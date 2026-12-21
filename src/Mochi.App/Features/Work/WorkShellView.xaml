@@ -12,34 +12,8 @@
                     IsSettingsVisible="False"
                     CompactModeThresholdWidth="0"
                     ExpandedModeThresholdWidth="0"
-                    MenuItemsSource="{x:Bind ViewModel.ConversationsList, Mode=OneWay}"
                     SelectionChanged="OnNavSelectionChanged"
-                    RightTapped="OnNavRightTapped"
                     Loaded="OnNavLoaded">
-        <NavigationView.MenuItemTemplate>
-            <DataTemplate x:DataType="domain:Conversation">
-                <NavigationViewItem AutomationProperties.Name="{x:Bind Title}">
-                    <NavigationViewItem.Content>
-                        <Grid ColumnSpacing="6" Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE718;"
-                                      FontSize="11"
-                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                      VerticalAlignment="Center"
-                                      Visibility="{x:Bind Pinned}" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{x:Bind Title}"
-                                       FontSize="13"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-            </DataTemplate>
-        </NavigationView.MenuItemTemplate>
 
         <NavigationView.PaneHeader>
             <StackPanel Spacing="8" Margin="16,8,16,8">

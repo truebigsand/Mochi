@@ -86,7 +86,6 @@
                        Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
             <ListView x:Name="TodoListView"
                       SelectionMode="None"
-                      MaxWidth="960"
                       HorizontalAlignment="Stretch"
                       ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
                       ContainerContentChanging="OnContainerContentChanging">

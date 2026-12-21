@@ -43,11 +43,11 @@ public sealed partial class DataPageViewModel(
             var captureCount = captures.Count();
             var noteCount = notes.Count();
             var todoCount = todos.Count();
-            var orphanCount = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
+            var (orphanCount, orphanBytes) = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
             return $"数据库大小：{AppUtilities.FormatBytes(dbBytes)}\n"
                  + $"对话：{convCount} · 消息：{msgCount}\n"
                  + $"速记：{captureCount} · 笔记：{noteCount} · 待办：{todoCount}\n"
-                 + $"孤儿附件目录：{orphanCount}";
+                 + $"孤儿附件目录：{orphanCount}（{AppUtilities.FormatBytes(orphanBytes)}）";
         });
         StatsText = summary;
     }

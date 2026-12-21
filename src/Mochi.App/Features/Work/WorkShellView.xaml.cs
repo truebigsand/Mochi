@@ -49,7 +49,7 @@ public sealed partial class WorkShellView : UserControl
 
         ChatHost.Content = _chatView;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
-        _vm.ConversationsReloaded += UpdateNavSelection;
+        _vm.ConversationsReloaded += SyncNavItems;
         _vm.ModelStatusChanged += ApplyModelStatus;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
@@ -93,8 +93,15 @@ public sealed partial class WorkShellView : UserControl
         _chatView.LoadConversation(conv);
         _auditPanel.SetConversation(conv.Id);
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
-        _vm.ReloadConversations();
-        UpdateNavSelection();
+        if (!_vm.ConversationsList.Any(c => c.Id == conv.Id))
+        {
+            _vm.ReloadConversations();
+        }
+        else
+        {
+            UpdateNavSelection();
+        }
+
         _vm.UpdateCanCreateNewChat();
     }
 
@@ -133,9 +140,16 @@ public sealed partial class WorkShellView : UserControl
         _disposed = true;
         _searchDebouncer.Dispose();
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
-        _vm.ConversationsReloaded -= UpdateNavSelection;
+        _vm.ConversationsReloaded -= SyncNavItems;
         _vm.ModelStatusChanged -= ApplyModelStatus;
         _host.Theme.ThemeChanged -= OnThemeChanged;
+        foreach (var obj in NavView.MenuItems)
+        {
+            if (obj is NavigationViewItem navItem)
+            {
+                navItem.RightTapped -= OnNavItemRightTapped;
+            }
+        }
         _chatView.DisposeSubscriptions();
         _filesPanel.DisposeSubscriptions();
         _auditPanel.DisposeSubscriptions();
@@ -185,11 +199,70 @@ public sealed partial class WorkShellView : UserControl
         ToolTipService.SetToolTip(NewChatButton, _vm.CanCreateNewChat ? "新建工作对话" : "当前已是新对话");
     }
 
+    private void SyncNavItems()
+    {
+        _suppressNavSelection = true;
+        try
+        {
+            var items = _vm.ConversationsList;
+            if (items.Count == 0)
+            {
+                NavView.MenuItems.Clear();
+                return;
+            }
+
+            while (NavView.MenuItems.Count > items.Count)
+            {
+                NavView.MenuItems.RemoveAt(NavView.MenuItems.Count - 1);
+            }
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var conv = items[i];
+                if (i < NavView.MenuItems.Count && NavView.MenuItems[i] is NavigationViewItem existing)
+                {
+                    existing.Tag = conv;
+                    existing.Content = conv.Title;
+                    existing.Icon = conv.Pinned ? new FontIcon { Glyph = "\uE718", FontSize = 12 } : null;
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(existing, conv.Title);
+                }
+                else
+                {
+                    var navItem = new NavigationViewItem
+                    {
+                        Tag = conv,
+                        Content = conv.Title,
+                        Icon = conv.Pinned ? new FontIcon { Glyph = "\uE718", FontSize = 12 } : null,
+                    };
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navItem, conv.Title);
+                    navItem.RightTapped += OnNavItemRightTapped;
+                    NavView.MenuItems.Add(navItem);
+                }
+            }
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+
+        UpdateNavSelection();
+    }
+
     private void UpdateNavSelection()
     {
-        var target = _vm.ActiveConversationId is { } id
-            ? _vm.ConversationsList.FirstOrDefault(c => c.Id == id)
-            : null;
+        NavigationViewItem? target = null;
+        if (_vm.ActiveConversationId is { } id)
+        {
+            foreach (var obj in NavView.MenuItems)
+            {
+                if (obj is NavigationViewItem item && item.Tag is Conversation c && c.Id == id)
+                {
+                    target = item;
+                    break;
+                }
+            }
+        }
+
         if (ReferenceEquals(NavView.SelectedItem, target))
         {
             return;
@@ -206,15 +279,15 @@ public sealed partial class WorkShellView : UserControl
         }
     }
 
-    private void OnNavRightTapped(object sender, RightTappedRoutedEventArgs e)
+    private void OnNavItemRightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if (e.OriginalSource is not FrameworkElement { DataContext: Conversation conv } fe)
+        if (sender is not NavigationViewItem { Tag: Conversation conv } item)
         {
             return;
         }
 
         var menu = BuildConversationMenu(conv);
-        menu.ShowAt(fe, e.GetPosition(fe));
+        menu.ShowAt(item, e.GetPosition(item));
         e.Handled = true;
     }
 
@@ -311,7 +384,7 @@ public sealed partial class WorkShellView : UserControl
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_suppressNavSelection || args.SelectedItem is not Conversation conv)
+        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not Conversation conv)
         {
             return;
         }
