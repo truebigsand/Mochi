@@ -20,6 +20,16 @@ public sealed partial class WorkShellView : UserControl
     private BrowserPanel? _browserPanel;
     private bool _suppressWorkspaceChange;
 
+    public event Action<bool>? RightPanelVisibilityChanged;
+
+    public bool IsRightPanelOpen => _vm.RightPanelOpen;
+
+    public void ToggleRightPanel()
+    {
+        _vm.RightPanelOpen = !_vm.RightPanelOpen;
+        ApplyRightPanelVisibility();
+    }
+
     public WorkShellView(AppHost host, Window ownerWindow)
     {
         _host = host;
@@ -97,7 +107,7 @@ public sealed partial class WorkShellView : UserControl
         PanelSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         SplitterCol.Width = open ? new GridLength(6) : new GridLength(0);
         RightPanelCol.Width = open ? new GridLength(_vm.RightPanelWidth) : new GridLength(0);
-        ToggleRightPanelBtn.Content = open ? "隐藏右侧面板" : "显示右侧面板";
+        RightPanelVisibilityChanged?.Invoke(open);
     }
 
     private void RefreshWorkspaces()
@@ -289,12 +299,6 @@ public sealed partial class WorkShellView : UserControl
     {
         RightPanelCol.Width = new GridLength(360);
         _vm.RightPanelWidth = 360;
-    }
-
-    private void OnToggleRightPanelClicked(object sender, RoutedEventArgs e)
-    {
-        _vm.RightPanelOpen = !_vm.RightPanelOpen;
-        ApplyRightPanelVisibility();
     }
 
     private void OnRightTabClicked(object sender, RoutedEventArgs e)

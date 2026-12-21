@@ -141,6 +141,16 @@
                         Spacing="4"
                         Margin="0,0,6,0"
                         VerticalAlignment="Center">
+                <Button x:Name="RightPanelToggleButton"
+                        Visibility="Collapsed"
+                        Style="{StaticResource IconButtonStyle}"
+                        Width="34"
+                        Height="34"
+                        Click="OnRightPanelToggleClicked"
+                        ToolTipService.ToolTip="隐藏右侧面板"
+                        AutomationProperties.Name="切换右侧面板">
+                    <FontIcon Glyph="&#xE90D;" FontSize="14" />
+                </Button>
                 <Button x:Name="OverlayToggleButton"
                         Style="{StaticResource IconButtonStyle}"
                         Width="34"

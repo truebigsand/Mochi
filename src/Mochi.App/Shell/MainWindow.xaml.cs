@@ -104,7 +104,13 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            _workView ??= new WorkShellView(_host, this);
+            if (_workView is null)
+            {
+                _workView = new WorkShellView(_host, this);
+                _workView.RightPanelVisibilityChanged += _ =>
+                    UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
+            }
+
             ContentHost.Content = _workView;
         }
 
@@ -269,6 +275,10 @@ public sealed partial class MainWindow : Window
         DailyTabButton.Style = Application.Current.Resources[dailyActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
         WorkTabButton.Style = Application.Current.Resources[workActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
         SettingsButton.Style = Application.Current.Resources[inSettings ? "IconButtonActiveStyle" : "IconButtonStyle"] as Style;
+        RightPanelToggleButton.Visibility = workActive ? Visibility.Visible : Visibility.Collapsed;
+        var rightOpen = _workView?.IsRightPanelOpen ?? true;
+        RightPanelToggleButton.Style = Application.Current.Resources[rightOpen ? "IconButtonActiveStyle" : "IconButtonStyle"] as Style;
+        ToolTipService.SetToolTip(RightPanelToggleButton, rightOpen ? "隐藏右侧面板" : "显示右侧面板");
     }
 
     private void UpdateBrandBadge()
@@ -377,6 +387,7 @@ public sealed partial class MainWindow : Window
     private void OnDailyClicked(object sender, RoutedEventArgs e) => ShowMode(AppMode.Daily);
     private void OnWorkClicked(object sender, RoutedEventArgs e) => ShowMode(AppMode.Work);
     private void OnSearchPillClicked(object sender, RoutedEventArgs e) => ShowCommandPalette();
+    private void OnRightPanelToggleClicked(object sender, RoutedEventArgs e) => _workView?.ToggleRightPanel();
     private void OnOverlayToggleClicked(object sender, RoutedEventArgs e) => _host.Navigation.RequestOverlayToggle();
     private void OnSettingsClicked(object sender, RoutedEventArgs e) => ShowSettings();
 
