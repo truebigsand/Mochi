@@ -2,7 +2,7 @@ using System.Text.Json;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 
-namespace Mochi.Core.Storage;
+namespace Mochi.Core.Mcp;
 
 public static class McpJsonImporter
 {

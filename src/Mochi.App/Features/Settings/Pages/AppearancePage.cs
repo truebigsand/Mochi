@@ -2,7 +2,6 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Mochi.App.Services;
 using Mochi.App.Theme;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;

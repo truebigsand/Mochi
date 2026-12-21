@@ -1,9 +1,10 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.AI;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Tools;
+using Mochi.Core.Providers;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tests;
 

@@ -1,8 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
+using Mochi.App.Common;
 
 namespace Mochi.App.Features.Daily;
 

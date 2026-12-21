@@ -4,7 +4,7 @@ using Mochi.App.Theme;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace Mochi.App.Services;
+namespace Mochi.App.Platform;
 
 public sealed class DialogService(ThemeService theme)
 {

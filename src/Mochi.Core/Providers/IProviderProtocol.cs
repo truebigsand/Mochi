@@ -15,7 +15,7 @@ using Mochi.Core.Security;
 using OllamaSharp;
 using OpenAI;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Providers;
 
 public interface IProviderProtocol
 {

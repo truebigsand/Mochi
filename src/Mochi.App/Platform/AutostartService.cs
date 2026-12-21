@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-namespace Mochi.App.Services;
+namespace Mochi.App.Platform;
 
 public static class AutostartService
 {

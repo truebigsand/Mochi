@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Mochi.Core.AI;
 using Mochi.Core.Diagnostics;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
+using Mochi.Core.Mcp;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core;
 

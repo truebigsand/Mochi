@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Mochi.Core.Domain;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 public sealed partial class SessionEngine
 {

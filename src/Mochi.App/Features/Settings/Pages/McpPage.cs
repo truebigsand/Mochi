@@ -1,9 +1,9 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
+using Mochi.Core.Mcp;
 
 namespace Mochi.App.Features.Settings.Pages;
 

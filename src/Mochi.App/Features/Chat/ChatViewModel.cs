@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Agents.AI;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 
 namespace Mochi.App.Features.Chat;

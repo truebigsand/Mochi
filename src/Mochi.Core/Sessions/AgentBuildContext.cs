@@ -4,8 +4,9 @@ using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
+using Mochi.Core.Mcp;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 public sealed class AgentBuildContext
 {

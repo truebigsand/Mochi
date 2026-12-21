@@ -6,7 +6,7 @@ using Mochi.Core.Security;
 using Mochi.Core.Storage.Repositories;
 using ModelContextProtocol.Client;
 
-namespace Mochi.Core.Tools;
+namespace Mochi.Core.Mcp;
 
 public sealed class McpHost(ILogger<McpHost>? logger = null) : IAsyncDisposable
 {

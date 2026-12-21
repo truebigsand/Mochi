@@ -1,6 +1,6 @@
 using Mochi.Core.Domain;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Tools;
 
 public static class ToolCatalog
 {

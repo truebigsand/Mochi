@@ -1,10 +1,10 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.App.Services;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
+using Mochi.App.Common;
+using Mochi.Core.Providers;
 
 namespace Mochi.App.Features.Settings.Pages;
 

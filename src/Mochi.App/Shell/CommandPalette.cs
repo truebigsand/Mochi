@@ -2,9 +2,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 using Windows.System;
+using Mochi.App.Common;
 
 namespace Mochi.App.Shell;
 

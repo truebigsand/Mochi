@@ -3,12 +3,13 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Mochi.Core;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
+using Mochi.Core.Mcp;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tests;
 

@@ -6,7 +6,7 @@ using OpenTelemetry;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Diagnostics;
 
 public sealed class TelemetryHost(SettingsRepository settings, ILogger<TelemetryHost>? logger = null) : IDisposable
 {

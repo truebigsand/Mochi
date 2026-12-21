@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using Mochi.Core.Domain;
 using Mochi.Core.Tools;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tests;
 
@@ -73,7 +74,7 @@ public sealed class ToolsTests
         var conv = harness.Conversations.Create("Data", AppMode.Daily);
         var dataChanged = new List<string>();
         var ctx = harness.CreateBuildContext(conv.Id, AppMode.Daily, requestCard: (_, json, _) => Task.FromResult(json));
-        var tools = new InternalDataTools(new Mochi.Core.AI.AgentBuildContext
+        var tools = new InternalDataTools(new Mochi.Core.Sessions.AgentBuildContext
         {
             ConversationId = ctx.ConversationId,
             Mode = ctx.Mode,

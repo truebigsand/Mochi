@@ -1,6 +1,6 @@
 using Mochi.Core.Domain;
 
-namespace Mochi.App.Services;
+namespace Mochi.App.Shell;
 
 public sealed class NavigationService
 {

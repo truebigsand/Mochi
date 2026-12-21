@@ -2,9 +2,9 @@ using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tools;
 

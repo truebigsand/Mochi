@@ -1,6 +1,6 @@
 using Mochi.Core.Domain;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Providers;
 
 public sealed record ProviderPreset(
     string Id,

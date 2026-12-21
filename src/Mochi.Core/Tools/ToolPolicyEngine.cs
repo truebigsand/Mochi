@@ -3,7 +3,7 @@ using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage.Repositories;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Tools;
 
 public sealed class ToolPolicyEngine(ToolRuleRepository rules)
 {

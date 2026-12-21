@@ -6,7 +6,6 @@ using Microsoft.UI.Xaml.Media;
 using Mochi.App.Features.Daily;
 using Mochi.App.Features.Settings;
 using Mochi.App.Features.Work;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 using Windows.Graphics;

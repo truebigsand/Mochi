@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Storage;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 public sealed partial class SessionEngine
 {

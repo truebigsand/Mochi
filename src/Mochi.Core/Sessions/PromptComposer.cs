@@ -6,7 +6,7 @@ using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 internal sealed class PromptComposer(
     string dataRoot,

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Mochi.App.Services;
+namespace Mochi.App.Platform;
 
 public sealed class TrayService : IDisposable
 {

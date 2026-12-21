@@ -3,8 +3,8 @@ using System.IO.Enumeration;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
-using Mochi.Core.AI;
 using Mochi.Core.Security;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tools;
 

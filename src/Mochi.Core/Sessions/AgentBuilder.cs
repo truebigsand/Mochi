@@ -3,8 +3,9 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Mochi.Core.Domain;
 using Mochi.Core.Tools;
+using Mochi.Core.Providers;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 public static class AgentBuilder
 {

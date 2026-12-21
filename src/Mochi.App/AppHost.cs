@@ -1,14 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mochi.App.Theme;
 using Mochi.Core;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
+using Mochi.App.Platform;
+using Mochi.App.Shell;
+using Mochi.Core.Diagnostics;
+using Mochi.Core.Mcp;
+using Mochi.Core.Sessions;
 
-namespace Mochi.App.Services;
+namespace Mochi.App;
 
 public sealed class AppHost : IAsyncDisposable
 {

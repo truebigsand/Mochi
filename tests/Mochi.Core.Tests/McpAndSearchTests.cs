@@ -2,6 +2,7 @@ using Mochi.Core.Domain;
 using Mochi.Core.Security;
 using Mochi.Core.Storage;
 using Mochi.Core.Tools;
+using Mochi.Core.Mcp;
 
 namespace Mochi.Core.Tests;
 

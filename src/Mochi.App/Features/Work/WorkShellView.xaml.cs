@@ -1,9 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mochi.App.Features.Chat;
-using Mochi.App.Services;
-using Mochi.Core.AI;
 using Mochi.Core.Domain;
+using Mochi.Core.Sessions;
 
 namespace Mochi.App.Features.Work;
 

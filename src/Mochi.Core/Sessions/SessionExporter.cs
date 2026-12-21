@@ -1,7 +1,7 @@
 using System.Text;
 using Mochi.Core.Domain;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Sessions;
 
 public static class SessionExporter
 {

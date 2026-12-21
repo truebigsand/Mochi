@@ -1,7 +1,7 @@
 using Microsoft.Extensions.AI;
 using Mochi.Core.Domain;
 
-namespace Mochi.Core.AI;
+namespace Mochi.Core.Providers;
 
 public static class ProviderClientFactory
 {

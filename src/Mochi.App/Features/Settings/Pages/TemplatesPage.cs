@@ -1,7 +1,6 @@
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Mochi.App.Services;
 using Mochi.Core.Domain;
 
 namespace Mochi.App.Features.Settings.Pages;

@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using Microsoft.Extensions.AI;
-using Mochi.Core.AI;
+using Mochi.Core.Sessions;
 
 namespace Mochi.Core.Tools;
 
