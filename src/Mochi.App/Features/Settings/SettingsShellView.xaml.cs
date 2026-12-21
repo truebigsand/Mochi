@@ -40,6 +40,7 @@ public sealed partial class SettingsShellView : UserControl
         _ownerWindow = ownerWindow;
         InitializeComponent();
         BuildNav();
+        ApplyChrome();
         _host.Theme.ThemeChanged += OnThemeChanged;
         SelectSection(_host.Settings.Get(Mochi.Core.Storage.SettingKeys.SettingsSection, "appearance"));
     }
@@ -118,8 +119,17 @@ public sealed partial class SettingsShellView : UserControl
 
     private void OnBackClicked(object sender, RoutedEventArgs e) => _host.Navigation.CloseSettings();
 
+    private void ApplyChrome()
+    {
+        var fluent = _host.Theme.Palette == Mochi.Core.Domain.ThemePalette.Fluent;
+        SidebarPane.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 1, 0);
+        ContentFrame.CornerRadius = fluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
+        ContentFrame.BorderThickness = fluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
+    }
+
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
+        ApplyChrome();
         UpdateNavStyles();
         // 仅外观页在切换主题后刷新选中边框，其余设置页依靠画刷原地换色保留表单输入。
         if (_activeSection == "appearance")

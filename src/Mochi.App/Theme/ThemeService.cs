@@ -192,12 +192,32 @@ public sealed class ThemeService(SettingsRepository settings)
         SetBrush(resources, "MochiOverlayBadgeFgBrush", c.OverlayBadgeFg);
         SetBrush(resources, "MochiAcrylicPanelBrush", c.AcrylicPanelBg);
 
-        // 品牌徽标与麻薯主题渐变层（Neutral 下渐变层全透明以完全露出 Mica）
+        // 品牌徽标与麻薯主题渐变层（Neutral / Fluent 下渐变层全透明以完全露出 Mica）
         SetBrush(resources, "MochiBrandMarkTextBrush", c.BrandMarkText);
         SetGradientStops(resources, "MochiBrandMarkBrush", c.BrandMarkStart, c.BrandMarkEnd);
         SetGradientStops(resources, "MochiWindowGradientBrush", c.GradientStart, c.GradientMid, c.GradientEnd);
         SetGradientStops(resources, "MochiWindowGlowPrimaryBrush", c.GlowPrimaryStart, c.GlowPrimaryMid, c.GlowPrimaryEnd);
         SetGradientStops(resources, "MochiWindowGlowSecondaryBrush", c.GlowSecondaryStart, c.GlowSecondaryEnd);
+
+        // NavigationView / SelectorBar / ContentFrame（Fluent 下启用 Win11 左侧竖线、底部指示线与层级内容框）
+        var isFluent = Palette == ThemePalette.Fluent;
+        var navActiveBg = isFluent
+            ? Color.FromArgb(IsDark ? (byte)0x10 : (byte)0x0D, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00)
+            : c.SurfaceHover;
+        SetBrush(resources, "MochiNavActiveBgBrush", navActiveBg);
+        SetBrush(resources, "MochiNavActiveBorderBrush", isFluent ? Colors.Transparent : c.Border);
+        SetBrush(resources, "MochiNavIndicatorBrush", isFluent ? c.Accent : Colors.Transparent);
+        SetBrush(resources, "MochiSegmentTrackBgBrush", isFluent ? Colors.Transparent : c.SurfaceAlt);
+        SetBrush(resources, "MochiSegmentTrackBorderBrush", isFluent ? Colors.Transparent : c.Border);
+        SetBrush(resources, "MochiSegmentActiveBgBrush", isFluent ? Colors.Transparent : c.Surface);
+        SetBrush(resources, "MochiSegmentActiveBorderBrush", isFluent ? Colors.Transparent : c.Border);
+        SetBrush(resources, "MochiSegmentIndicatorBrush", isFluent ? c.Accent : Colors.Transparent);
+        SetBrush(resources, "MochiContentPaneBgBrush", isFluent
+            ? (IsDark ? Color.FromArgb(0x0B, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF))
+            : Colors.Transparent);
+        SetBrush(resources, "MochiContentPaneBorderBrush", isFluent
+            ? (IsDark ? Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0x00, 0x00, 0x00))
+            : Colors.Transparent);
 
         // 通用文本与系统强调色（不污染未定制模板的 ButtonForeground / ButtonBackground）
         SetOrCreateBrush(resources, "TextFillColorPrimaryBrush", c.TextPrimary);

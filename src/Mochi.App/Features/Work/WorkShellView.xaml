@@ -11,7 +11,8 @@
         </Grid.ColumnDefinitions>
 
         <!-- 236px 工作区 + 对话栏 -->
-        <Grid Grid.Column="0"
+        <Grid x:Name="SidebarPane"
+              Grid.Column="0"
               Background="{StaticResource MochiSidebarMicaBrush}"
               BorderBrush="{StaticResource MochiBorderBrush}"
               BorderThickness="0,0,1,0"
@@ -117,6 +118,15 @@
             </StackPanel>
         </Grid>
 
+        <!-- 中央聊天区 + 右侧面板容器 -->
+        <Border x:Name="ContentFrame"
+                Grid.Column="1"
+                Grid.ColumnSpan="3"
+                Background="{StaticResource MochiContentPaneBgBrush}"
+                BorderBrush="{StaticResource MochiContentPaneBorderBrush}"
+                BorderThickness="0"
+                IsHitTestVisible="False" />
+
         <!-- 中央聊天区 -->
         <ContentControl x:Name="ChatHost"
                         Grid.Column="1"
@@ -148,8 +158,8 @@
                     BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="8,0">
-                <Border Background="{StaticResource MochiSurfaceAltBrush}"
-                        BorderBrush="{StaticResource MochiBorderBrush}"
+                <Border Background="{StaticResource MochiSegmentTrackBgBrush}"
+                        BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="2"

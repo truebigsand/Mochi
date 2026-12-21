@@ -40,6 +40,18 @@
     <SolidColorBrush x:Key="MochiOverlayBadgeFgBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#ADF7F7F5" />
 
+    <!-- NavigationView / SelectorBar / ContentFrame 语义令牌（Fluent 主题启用蓝色竖线与层级内容框） -->
+    <SolidColorBrush x:Key="MochiNavActiveBgBrush" Color="#E4E4DF" />
+    <SolidColorBrush x:Key="MochiNavActiveBorderBrush" Color="#DCDCD6" />
+    <SolidColorBrush x:Key="MochiNavIndicatorBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="MochiSegmentTrackBgBrush" Color="#F0F0EC" />
+    <SolidColorBrush x:Key="MochiSegmentTrackBorderBrush" Color="#DCDCD6" />
+    <SolidColorBrush x:Key="MochiSegmentActiveBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="MochiSegmentActiveBorderBrush" Color="#DCDCD6" />
+    <SolidColorBrush x:Key="MochiSegmentIndicatorBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="MochiContentPaneBgBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="MochiContentPaneBorderBrush" Color="#00000000" />
+
     <!-- 品牌徽标与麻薯主题渐变层 -->
     <LinearGradientBrush x:Key="MochiBrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#1D1F24" Offset="0" />

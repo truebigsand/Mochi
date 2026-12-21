@@ -37,6 +37,7 @@ public sealed partial class WorkShellView : UserControl
         _host.Events.Published += OnAppEvent;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
+        ApplyChrome();
         RefreshWorkspaces();
         RefreshModelStatus();
         RefreshConversationList();
@@ -321,8 +322,17 @@ public sealed partial class WorkShellView : UserControl
         }
     }
 
+    private void ApplyChrome()
+    {
+        var fluent = _host.Theme.Palette == ThemePalette.Fluent;
+        SidebarPane.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 1, 0);
+        ContentFrame.CornerRadius = fluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
+        ContentFrame.BorderThickness = fluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
+    }
+
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
+        ApplyChrome();
         UpdateRightTabStyles();
         PanelSplitter.RefreshVisual();
         RefreshConversationList();

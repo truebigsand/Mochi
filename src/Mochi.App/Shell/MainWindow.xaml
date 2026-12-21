@@ -69,10 +69,10 @@
                            VerticalAlignment="Center" />
             </StackPanel>
 
-            <!-- 日常 / 工作 分段切换 -->
+            <!-- 日常 / 工作 分段切换（Fluent 下为无框 SelectorBar 底部指示线风格） -->
             <Border Grid.Column="1"
-                    Background="{StaticResource MochiSurfaceAltBrush}"
-                    BorderBrush="{StaticResource MochiBorderBrush}"
+                    Background="{StaticResource MochiSegmentTrackBgBrush}"
+                    BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="2"

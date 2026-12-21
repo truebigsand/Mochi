@@ -73,8 +73,8 @@
 
                     <!-- 双标签：快问 / 速记（统一分段槽） -->
                     <Border Grid.Column="0"
-                            Background="{StaticResource MochiSurfaceAltBrush}"
-                            BorderBrush="{StaticResource MochiBorderBrush}"
+                            Background="{StaticResource MochiSegmentTrackBgBrush}"
+                            BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
                             Padding="2"

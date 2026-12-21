@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
         ConfigureWindowChrome();
         TryEnableMica();
         RestoreWindowBounds();
+        UpdateThemeChrome();
 
         Activated += (_, e) =>
         {
@@ -303,11 +304,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void UpdateThemeChrome()
+    {
+        var fluent = _host.Theme.Palette == ThemePalette.Fluent;
+        AppBarGrid.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 0, 1);
+    }
+
     private void OnThemeChanged()
     {
         DispatcherQueue.TryEnqueue(() =>
         {
             UpdateBrandBadge();
+            UpdateThemeChrome();
             UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
         });
     }
