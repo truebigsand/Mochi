@@ -10,16 +10,19 @@
 )
 
 $ErrorActionPreference = "Stop"
-if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Version = (& git -C (Split-Path -Parent $PSScriptRoot) describe --tags --always 2>$null)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Version)) { $Version = "dev" }
+$displayVersion = $Version
+if ([string]::IsNullOrWhiteSpace($displayVersion)) {
+    $displayVersion = (& git -C (Split-Path -Parent $PSScriptRoot) describe --tags --always 2>$null)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($displayVersion)) { $displayVersion = "1.0.0.0" }
 }
 
-Write-Host "Mochi 发布构建 $Version"
+$packageVersion = if ($displayVersion.Trim() -match '^v?\d+\.\d+\.\d+(?:\.\d+)?$') { $displayVersion.Trim() } else { "" }
+
+Write-Host "Mochi 发布构建 $displayVersion"
 $arguments = @{
     OutputDir          = $OutputDir
     CertificateSubject = $CertificateSubject
-    Version            = $Version
+    Version            = $packageVersion
 }
 if (-not [string]::IsNullOrWhiteSpace($CertificatePath)) { $arguments.CertificatePath = $CertificatePath }
 if (-not [string]::IsNullOrWhiteSpace($CertificatePassword)) { $arguments.CertificatePassword = $CertificatePassword }
@@ -29,5 +32,15 @@ if ($SkipMsix) { $arguments.SkipMsix = $true }
 
 & (Join-Path $PSScriptRoot "package.ps1") @arguments
 $outFull = [System.IO.Path]::GetFullPath($OutputDir)
-Set-Content -Path (Join-Path $outFull "VERSION.txt") -Value $Version
+if ([string]::IsNullOrWhiteSpace($packageVersion)) {
+    $versionPath = Join-Path $outFull "VERSION.txt"
+    Set-Content -Path $versionPath -Value $displayVersion -Encoding ascii
+    $shaPath = Join-Path $outFull "SHA256SUMS.txt"
+    if (Test-Path $shaPath) {
+        $existing = @(Get-Content $shaPath | Where-Object { $_ -notmatch '\s+VERSION\.txt$' })
+        $hash = (Get-FileHash -Algorithm SHA256 -Path $versionPath).Hash.ToLowerInvariant()
+        $existing += "$hash  VERSION.txt"
+        Set-Content -Path $shaPath -Value $existing -Encoding ascii
+    }
+}
 Write-Host "发布产物位于 $outFull"
