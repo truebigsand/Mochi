@@ -224,8 +224,9 @@ public sealed class ThemeService(SettingsRepository settings)
         SetOrCreateBrush(resources, "TextControlButtonForegroundPressed", c.TextPrimary);
         SetOrCreateBrush(resources, "TextControlButtonBackgroundPointerOver", c.SurfaceHover);
         SetOrCreateBrush(resources, "TextControlButtonBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "TextControlSelectionHighlightColor", c.Accent);
-        SetOrCreateBrush(resources, "TextControlSelectionHighlightColorInInputBox", c.Accent);
+        SetOrCreateBrush(resources, "TextControlSelectionHighlightColor", c.SelectionBg);
+        SetOrCreateBrush(resources, "TextControlSelectionHighlightColorInInputBox", c.SelectionBg);
+        SetOrCreateBrush(resources, "AccentFillColorSelectedTextBackgroundBrush", c.SelectionBg);
 
         // ComboBox & ComboBoxItem 全状态
         SetOrCreateBrush(resources, "ComboBoxBackground", c.Surface);
@@ -329,6 +330,45 @@ public sealed class ThemeService(SettingsRepository settings)
 
         SetOrCreateBrush(resources, "FlyoutPresenterBackground", c.Surface);
         SetOrCreateBrush(resources, "FlyoutBorderThemeBrush", c.BorderStrong);
+
+        // TextCommandBarFlyout / CommandBarFlyout / AppBarButton 全状态（避免运行时深浅切换后菜单白底白字）
+        SetOrCreateBrush(resources, "CommandBarFlyoutBackground", c.Surface);
+        SetOrCreateBrush(resources, "CommandBarFlyoutForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(resources, "CommandBarOverflowPresenterBackground", c.Surface);
+        SetOrCreateBrush(resources, "CommandBarOverflowPresenterBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackground", Colors.Transparent);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForeground", c.TextMuted);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPointerOver", c.TextSecondary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPressed", c.TextSecondary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronPointerOverForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronPressedForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronDisabledForeground", c.TextMuted);
+        SetOrCreateBrush(resources, "AppBarButtonBackground", Colors.Transparent);
+        SetOrCreateBrush(resources, "AppBarButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "AppBarButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "AppBarButtonBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(resources, "AppBarButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(resources, "AppBarButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "AppBarButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "AppBarButtonForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForeground", c.TextMuted);
+        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundPointerOver", c.TextSecondary);
+        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundPressed", c.TextSecondary);
+        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "AppBarSeparatorForeground", c.Border);
 
         SetOrCreateBrush(resources, "ToolTipBackground", c.Surface);
         SetOrCreateBrush(resources, "ToolTipBorderBrush", c.BorderStrong);
