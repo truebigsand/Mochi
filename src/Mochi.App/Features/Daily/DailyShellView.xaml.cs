@@ -10,15 +10,14 @@ namespace Mochi.App.Features.Daily;
 
 public sealed partial class DailyShellView : UserControl
 {
-    private const int FixedMenuCount = 6; // 4 个入口 + 分隔线 + 分组标题
-
     private readonly AppHost _host;
     private readonly Window _ownerWindow;
     private readonly DailyShellViewModel _vm;
     private readonly ChatView _chatView;
-    private readonly Dictionary<string, NavigationViewItem> _convItems = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ListViewItem> _convItems = new(StringComparer.Ordinal);
     private string _renderedListKey = "";
-    private bool _suppressNavSelection;
+    private bool _suppressPrimaryNav;
+    private bool _suppressConvNav;
     private CapturesView? _capturesView;
     private NotesView? _notesView;
     private TodosView? _todosView;
@@ -35,6 +34,7 @@ public sealed partial class DailyShellView : UserControl
         _host.Events.Published += OnAppEvent;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
+        ApplyChrome();
         RefreshCounts();
         RefreshModelStatus();
         RefreshConversationList();
@@ -141,20 +141,16 @@ public sealed partial class DailyShellView : UserControl
             return;
         }
 
-        _suppressNavSelection = true;
+        _suppressConvNav = true;
         try
         {
             _renderedListKey = listKey;
-            while (NavView.MenuItems.Count > FixedMenuCount)
-            {
-                NavView.MenuItems.RemoveAt(NavView.MenuItems.Count - 1);
-            }
-
+            ConversationListView.Items.Clear();
             _convItems.Clear();
 
             if (conversations.Count == 0)
             {
-                NavView.MenuItems.Add(new NavigationViewItem
+                ConversationListView.Items.Add(new ListViewItem
                 {
                     Content = new TextBlock
                     {
@@ -163,7 +159,6 @@ public sealed partial class DailyShellView : UserControl
                         Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
                     },
                     IsEnabled = false,
-                    SelectsOnInvoked = false,
                 });
                 return;
             }
@@ -197,48 +192,66 @@ public sealed partial class DailyShellView : UserControl
                 Grid.SetColumn(titleText, 1);
                 row.Children.Add(titleText);
 
-                var item = new NavigationViewItem
+                var item = new ListViewItem
                 {
-                    Tag = "conv:" + captured.Id,
+                    Tag = captured.Id,
                     Content = row,
+                    MinHeight = 36,
+                    Padding = new Thickness(12, 6, 12, 6),
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     ContextFlyout = BuildConversationMenu(captured),
                 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, captured.Title);
                 _convItems[captured.Id] = item;
-                NavView.MenuItems.Add(item);
+                ConversationListView.Items.Add(item);
             }
         }
         finally
         {
-            _suppressNavSelection = false;
+            _suppressConvNav = false;
         }
     }
 
     private void UpdateNavSelection()
     {
-        NavigationViewItem? target = _vm.ActiveSection switch
+        var primaryTarget = _vm.ActiveSection switch
         {
             "captures" => NavCapturesItem,
             "notes" => NavNotesItem,
             "todos" => NavTodosItem,
-            _ => _vm.ActiveConversationId is { } id && _convItems.TryGetValue(id, out var convItem)
-                ? convItem
-                : NavChatItem,
+            _ => NavChatItem,
         };
 
-        if (ReferenceEquals(NavView.SelectedItem, target))
+        if (!ReferenceEquals(PrimaryNavView.SelectedItem, primaryTarget))
         {
-            return;
+            _suppressPrimaryNav = true;
+            try
+            {
+                PrimaryNavView.SelectedItem = primaryTarget;
+            }
+            finally
+            {
+                _suppressPrimaryNav = false;
+            }
         }
 
-        _suppressNavSelection = true;
-        try
+        ListViewItem? convTarget = _vm.ActiveSection == "chat"
+                                   && _vm.ActiveConversationId is { } id
+                                   && _convItems.TryGetValue(id, out var found)
+            ? found
+            : null;
+
+        if (!ReferenceEquals(ConversationListView.SelectedItem, convTarget))
         {
-            NavView.SelectedItem = target;
-        }
-        finally
-        {
-            _suppressNavSelection = false;
+            _suppressConvNav = true;
+            try
+            {
+                ConversationListView.SelectedItem = convTarget;
+            }
+            finally
+            {
+                _suppressConvNav = false;
+            }
         }
     }
 
@@ -303,26 +316,24 @@ public sealed partial class DailyShellView : UserControl
         return menu;
     }
 
-    private void OnNavLoaded(object sender, RoutedEventArgs e)
+    private void OnPrimaryNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        _host.Theme.ApplyNavigationChrome(NavView);
-        UpdateNavSelection();
+        if (_suppressPrimaryNav || args.SelectedItemContainer?.Tag is not string section)
+        {
+            return;
+        }
+
+        SelectSection(section);
     }
 
-    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void OnConversationSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not string tag)
+        if (_suppressConvNav || ConversationListView.SelectedItem is not ListViewItem item || item.Tag is not string convId)
         {
             return;
         }
 
-        if (tag.StartsWith("conv:", StringComparison.Ordinal))
-        {
-            OpenConversation(tag["conv:".Length..]);
-            return;
-        }
-
-        SelectSection(tag);
+        OpenConversation(convId);
     }
 
     private void OnNewChatClicked(object sender, RoutedEventArgs e) => CreateNewConversation();
@@ -354,9 +365,16 @@ public sealed partial class DailyShellView : UserControl
         });
     }
 
+    private void ApplyChrome()
+    {
+        var isFluent = _host.Theme.Palette == ThemePalette.Fluent;
+        ContentFrame.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+        ContentFrame.CornerRadius = isFluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
+    }
+
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        _host.Theme.ApplyNavigationChrome(NavView);
+        ApplyChrome();
         RefreshConversationList(force: true);
         UpdateNavSelection();
         RefreshModelStatus();

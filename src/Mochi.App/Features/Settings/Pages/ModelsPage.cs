@@ -12,8 +12,10 @@ public sealed class ModelsPage : UserControl
 {
     private readonly AppHost _host;
     private readonly StackPanel _listPanel = new() { Spacing = 8 };
-    private readonly Button _builtinTabBtn;
-    private readonly Button _customTabBtn;
+    private readonly SelectorBar _modeSelectorBar = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly SelectorBarItem _builtinItem = new() { Text = "内置平台" };
+    private readonly SelectorBarItem _customItem = new() { Text = "自定义" };
+    private bool _suppressModeSelection;
     private readonly ComboBox _presetCombo = new() { Width = 280 };
     private readonly TextBlock _presetInfoText;
     private readonly FrameworkElement _presetSection;
@@ -43,29 +45,16 @@ public sealed class ModelsPage : UserControl
         var theme = host.Theme;
         _statusText = SettingsUi.MakeStatus(theme);
 
-        // 模式分段切换：内置平台 / 自定义
-        _builtinTabBtn = new Button { Content = "内置平台", Height = 26, Padding = new Thickness(12, 0, 12, 0), FontSize = 12 };
-        _customTabBtn = new Button { Content = "自定义", Height = 26, Padding = new Thickness(12, 0, 12, 0), FontSize = 12 };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_builtinTabBtn, "内置平台");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_customTabBtn, "自定义");
-        _builtinTabBtn.Click += (_, _) => SetMode(builtin: true, applyPresetDefaults: _editingId is null);
-        _customTabBtn.Click += (_, _) => SetMode(builtin: false, applyPresetDefaults: false);
-
-        var modeSwitch = new Border
+        // 模式切换：原生 WinUI 3 SelectorBar（内置平台 / 自定义）
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_builtinItem, "内置平台");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_customItem, "自定义");
+        _modeSelectorBar.Items.Add(_builtinItem);
+        _modeSelectorBar.Items.Add(_customItem);
+        _modeSelectorBar.SelectionChanged += (_, _) =>
         {
-            Background = theme.Brush("MochiSurfaceAltBrush"),
-            BorderBrush = theme.Brush("MochiBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(2),
-            Height = 32,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 2,
-                Children = { _builtinTabBtn, _customTabBtn },
-            },
+            if (_suppressModeSelection || _modeSelectorBar.SelectedItem is null) return;
+            var isBuiltin = ReferenceEquals(_modeSelectorBar.SelectedItem, _builtinItem);
+            SetMode(isBuiltin, applyPresetDefaults: isBuiltin && _editingId is null);
         };
 
         // 内置平台选择区
@@ -172,7 +161,7 @@ public sealed class ModelsPage : UserControl
         var nameField = new StackPanel { Spacing = 4, Children = { _nameLabel, _nameBox } };
 
         var form = new StackPanel { Spacing = 10 };
-        form.Children.Add(modeSwitch);
+        form.Children.Add(_modeSelectorBar);
         form.Children.Add(_presetSection);
         form.Children.Add(_customSection);
         form.Children.Add(new StackPanel
@@ -211,8 +200,20 @@ public sealed class ModelsPage : UserControl
     private void SetMode(bool builtin, bool applyPresetDefaults)
     {
         _isBuiltinMode = builtin;
-        _builtinTabBtn.Style = Application.Current.Resources[builtin ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        _customTabBtn.Style = Application.Current.Resources[!builtin ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        var target = builtin ? _builtinItem : _customItem;
+        if (!ReferenceEquals(_modeSelectorBar.SelectedItem, target))
+        {
+            _suppressModeSelection = true;
+            try
+            {
+                _modeSelectorBar.SelectedItem = target;
+            }
+            finally
+            {
+                _suppressModeSelection = false;
+            }
+        }
+
         _presetSection.Visibility = builtin ? Visibility.Visible : Visibility.Collapsed;
         _customSection.Visibility = builtin ? Visibility.Collapsed : Visibility.Visible;
 

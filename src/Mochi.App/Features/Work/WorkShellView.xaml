@@ -39,7 +39,8 @@
                     </Button>
                 </Grid>
 
-                <Button Style="{StaticResource PrimaryButtonStyle}"
+                <Button x:Name="NewChatButton"
+                        Style="{StaticResource PrimaryButtonStyle}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Click="OnNewChatClicked"

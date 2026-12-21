@@ -70,11 +70,4 @@
 
     <FontFamily x:Key="MochiFontFamily">Microsoft YaHei UI, Segoe UI Variable, Segoe UI</FontFamily>
     <FontFamily x:Key="MochiMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>
-    <FontFamily x:Key="ContentControlThemeFontFamily">Microsoft YaHei UI, Segoe UI Variable, Segoe UI</FontFamily>
-
-    <!-- 全局统一圆角令牌（覆盖 WinUI 默认 TextBox/ComboBox/Flyout/Dialog） -->
-    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
-    <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
-    <CornerRadius x:Key="ComboBoxCornerRadius">8</CornerRadius>
-    <CornerRadius x:Key="TextControlCornerRadius">8</CornerRadius>
 </ResourceDictionary>

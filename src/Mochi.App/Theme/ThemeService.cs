@@ -13,9 +13,14 @@ public sealed class ThemeService(SettingsRepository settings)
 {
     private readonly List<Window> _windows = [];
     private readonly UISettings _uiSettings = new();
+    private readonly ResourceDictionary _customSystemOverrides = new();
     private readonly Dictionary<string, SolidColorBrush> _ownedSystemBrushes = new(StringComparer.Ordinal);
+    private ResourceDictionary? _activeStyleDict;
+    private bool _usingFluentStyles;
+    private bool _initialized;
 
     public event Action? ThemeChanged;
+    public event Action? StyleDictionaryChanged;
 
     public ThemePalette Palette { get; private set; } = ThemePalette.Neutral;
     public ThemeMode Mode { get; private set; } = ThemeMode.System;
@@ -35,6 +40,7 @@ public sealed class ThemeService(SettingsRepository settings)
             }
         };
         Apply(Palette, Mode, persist: false);
+        _initialized = true;
     }
 
     public void RegisterWindow(Window window)
@@ -80,8 +86,15 @@ public sealed class ThemeService(SettingsRepository settings)
             _ => IsSystemDark(),
         };
 
+        var wantsFluent = palette == ThemePalette.Fluent;
+        var styleChanged = _activeStyleDict is null || wantsFluent != _usingFluentStyles;
+        if (styleChanged)
+        {
+            ApplyStyleDictionary(wantsFluent);
+        }
+
         CurrentColors = ResolveCurrentPalette(palette, IsDark);
-        MutateResources(CurrentColors);
+        MutateResources(CurrentColors, wantsFluent);
 
         foreach (var window in _windows.ToList())
         {
@@ -94,7 +107,37 @@ public sealed class ThemeService(SettingsRepository settings)
             settings.SetThemeMode(mode);
         }
 
+        if (_initialized && styleChanged)
+        {
+            StyleDictionaryChanged?.Invoke();
+            return;
+        }
+
         ThemeChanged?.Invoke();
+    }
+
+    private void ApplyStyleDictionary(bool wantsFluent)
+    {
+        var merged = Application.Current.Resources.MergedDictionaries;
+        if (_activeStyleDict is not null)
+        {
+            merged.Remove(_activeStyleDict);
+        }
+
+        var uri = new Uri(wantsFluent ? "ms-appx:///Theme/Styles.Fluent.xaml" : "ms-appx:///Theme/Styles.xaml");
+        _activeStyleDict = new ResourceDictionary { Source = uri };
+        merged.Add(_activeStyleDict);
+
+        if (wantsFluent)
+        {
+            merged.Remove(_customSystemOverrides);
+        }
+        else if (!merged.Contains(_customSystemOverrides))
+        {
+            merged.Add(_customSystemOverrides);
+        }
+
+        _usingFluentStyles = wantsFluent;
     }
 
     public ElementTheme CurrentElementTheme => IsDark ? ElementTheme.Dark : ElementTheme.Light;
@@ -132,14 +175,28 @@ public sealed class ThemeService(SettingsRepository settings)
             var titleBar = window.AppWindow.TitleBar;
             if (AppWindowTitleBar.IsCustomizationSupported())
             {
-                titleBar.ButtonBackgroundColor = Colors.Transparent;
-                titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-                titleBar.ButtonForegroundColor = CurrentColors.TextSecondary;
-                titleBar.ButtonInactiveForegroundColor = CurrentColors.TextMuted;
-                titleBar.ButtonHoverBackgroundColor = CurrentColors.SurfaceHover;
-                titleBar.ButtonHoverForegroundColor = CurrentColors.TextPrimary;
-                titleBar.ButtonPressedBackgroundColor = CurrentColors.SurfacePressed;
-                titleBar.ButtonPressedForegroundColor = CurrentColors.TextPrimary;
+                if (Palette == ThemePalette.Fluent)
+                {
+                    titleBar.ButtonBackgroundColor = Colors.Transparent;
+                    titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+                    titleBar.ButtonForegroundColor = null;
+                    titleBar.ButtonInactiveForegroundColor = null;
+                    titleBar.ButtonHoverBackgroundColor = null;
+                    titleBar.ButtonHoverForegroundColor = null;
+                    titleBar.ButtonPressedBackgroundColor = null;
+                    titleBar.ButtonPressedForegroundColor = null;
+                }
+                else
+                {
+                    titleBar.ButtonBackgroundColor = Colors.Transparent;
+                    titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+                    titleBar.ButtonForegroundColor = CurrentColors.TextSecondary;
+                    titleBar.ButtonInactiveForegroundColor = CurrentColors.TextMuted;
+                    titleBar.ButtonHoverBackgroundColor = CurrentColors.SurfaceHover;
+                    titleBar.ButtonHoverForegroundColor = CurrentColors.TextPrimary;
+                    titleBar.ButtonPressedBackgroundColor = CurrentColors.SurfacePressed;
+                    titleBar.ButtonPressedForegroundColor = CurrentColors.TextPrimary;
+                }
             }
         }
         catch (Exception)
@@ -147,7 +204,7 @@ public sealed class ThemeService(SettingsRepository settings)
         }
     }
 
-    private void MutateResources(PaletteColors c)
+    private void MutateResources(PaletteColors c, bool isFluent)
     {
         var resources = Application.Current.Resources;
 
@@ -199,8 +256,7 @@ public sealed class ThemeService(SettingsRepository settings)
         SetGradientStops(resources, "MochiWindowGlowPrimaryBrush", c.GlowPrimaryStart, c.GlowPrimaryMid, c.GlowPrimaryEnd);
         SetGradientStops(resources, "MochiWindowGlowSecondaryBrush", c.GlowSecondaryStart, c.GlowSecondaryEnd);
 
-        // 原生 NavigationView / SelectorBar 与列表项选中态画刷
-        var isFluent = Palette == ThemePalette.Fluent;
+        // 自定义主题下写入语义画刷与系统控件覆盖；Fluent 主题直接保留 WinUI 3 generic.xaml 原生主题字典。
         var navActiveBg = isFluent
             ? Color.FromArgb(IsDark ? (byte)0x10 : (byte)0x0D, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00)
             : c.SurfaceHover;
@@ -217,261 +273,267 @@ public sealed class ThemeService(SettingsRepository settings)
         SetBrush(resources, "MochiContentPaneBgBrush", contentPaneBg);
         SetBrush(resources, "MochiContentPaneBorderBrush", isFluent ? contentPaneBorder : Colors.Transparent);
 
-        SetOrCreateBrush(resources, "NavigationViewExpandedPaneBackground", paneBg);
-        SetOrCreateBrush(resources, "NavigationViewDefaultPaneBackground", paneBg);
-        SetOrCreateBrush(resources, "NavigationViewTopPaneBackground", Colors.Transparent);
-        SetOrCreateBrush(resources, "NavigationViewContentBackground", contentPaneBg);
-        SetOrCreateBrush(resources, "NavigationViewContentGridBorderBrush", contentPaneBorder);
-        SetOrCreateBrush(resources, "NavigationViewSelectionIndicatorForeground", c.Accent);
-        SetOrCreateBrush(resources, "NavigationViewItemBackground", Colors.Transparent);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundDisabled", Colors.Transparent);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelected", navActiveBg);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedDisabled", navActiveBg);
-        SetOrCreateBrush(resources, "NavigationViewItemForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelected", c.TextPrimary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "NavigationViewItemHeaderForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "NavigationViewItemSeparatorForeground", c.Border);
+        if (isFluent)
+        {
+            return;
+        }
 
-        SetOrCreateBrush(resources, "SelectorBarItemPillFill", c.Accent);
-        SetOrCreateBrush(resources, "SelectorBarItemDisabledPillFill", c.BorderStrong);
-        SetOrCreateBrush(resources, "SelectorBarItemForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "SelectorBarItemForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "SelectorBarItemForegroundSelected", c.TextPrimary);
-        SetOrCreateBrush(resources, "SelectorBarItemForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "SelectorBarItemForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "SelectorBarItemBackground", Colors.Transparent);
-        SetOrCreateBrush(resources, "SelectorBarItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "SelectorBarItemBackgroundSelected", Colors.Transparent);
-        SetOrCreateBrush(resources, "SelectorBarItemBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "SelectorBarItemBackgroundDisabled", Colors.Transparent);
+        var sys = _customSystemOverrides;
+        SetOrCreateBrush(sys, "NavigationViewExpandedPaneBackground", paneBg);
+        SetOrCreateBrush(sys, "NavigationViewDefaultPaneBackground", paneBg);
+        SetOrCreateBrush(sys, "NavigationViewTopPaneBackground", Colors.Transparent);
+        SetOrCreateBrush(sys, "NavigationViewContentBackground", contentPaneBg);
+        SetOrCreateBrush(sys, "NavigationViewContentGridBorderBrush", contentPaneBorder);
+        SetOrCreateBrush(sys, "NavigationViewSelectionIndicatorForeground", c.Accent);
+        SetOrCreateBrush(sys, "NavigationViewItemBackground", Colors.Transparent);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundSelected", navActiveBg);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundSelectedPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "NavigationViewItemBackgroundSelectedDisabled", navActiveBg);
+        SetOrCreateBrush(sys, "NavigationViewItemForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundSelectedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundSelectedPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "NavigationViewItemForegroundSelectedDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "NavigationViewItemHeaderForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "NavigationViewItemSeparatorForeground", c.Border);
+
+        SetOrCreateBrush(sys, "SelectorBarItemPillFill", c.Accent);
+        SetOrCreateBrush(sys, "SelectorBarItemDisabledPillFill", c.BorderStrong);
+        SetOrCreateBrush(sys, "SelectorBarItemForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "SelectorBarItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "SelectorBarItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(sys, "SelectorBarItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "SelectorBarItemForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "SelectorBarItemBackground", Colors.Transparent);
+        SetOrCreateBrush(sys, "SelectorBarItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "SelectorBarItemBackgroundSelected", Colors.Transparent);
+        SetOrCreateBrush(sys, "SelectorBarItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "SelectorBarItemBackgroundDisabled", Colors.Transparent);
 
         // 通用文本与系统强调色（不污染未定制模板的 ButtonForeground / ButtonBackground）
-        SetOrCreateBrush(resources, "TextFillColorPrimaryBrush", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextFillColorSecondaryBrush", c.TextSecondary);
-        SetOrCreateBrush(resources, "TextFillColorTertiaryBrush", c.TextMuted);
-        SetOrCreateBrush(resources, "TextFillColorDisabledBrush", c.TextMuted);
-        SetOrCreateBrush(resources, "SystemControlForegroundBaseHighBrush", c.TextPrimary);
-        SetOrCreateBrush(resources, "SystemControlForegroundBaseMediumBrush", c.TextSecondary);
-        SetOrCreateBrush(resources, "SystemControlForegroundBaseMediumLowBrush", c.TextMuted);
-        SetOrCreateBrush(resources, "SystemControlForegroundBaseLowBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "ControlStrongStrokeColorDefaultBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "ControlStrokeColorDefaultBrush", c.Border);
+        SetOrCreateBrush(sys, "TextFillColorPrimaryBrush", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextFillColorSecondaryBrush", c.TextSecondary);
+        SetOrCreateBrush(sys, "TextFillColorTertiaryBrush", c.TextMuted);
+        SetOrCreateBrush(sys, "TextFillColorDisabledBrush", c.TextMuted);
+        SetOrCreateBrush(sys, "SystemControlForegroundBaseHighBrush", c.TextPrimary);
+        SetOrCreateBrush(sys, "SystemControlForegroundBaseMediumBrush", c.TextSecondary);
+        SetOrCreateBrush(sys, "SystemControlForegroundBaseMediumLowBrush", c.TextMuted);
+        SetOrCreateBrush(sys, "SystemControlForegroundBaseLowBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "ControlStrongStrokeColorDefaultBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "ControlStrokeColorDefaultBrush", c.Border);
 
-        SetOrCreateBrush(resources, "AccentFillColorDefaultBrush", c.Accent);
-        SetOrCreateBrush(resources, "AccentFillColorSecondaryBrush", c.AccentHover);
-        SetOrCreateBrush(resources, "AccentFillColorTertiaryBrush", c.AccentPressed);
-        SetOrCreateBrush(resources, "TextOnAccentFillColorPrimaryBrush", c.AccentText);
-        SetOrCreateBrush(resources, "TextOnAccentFillColorSecondaryBrush", c.AccentText);
-        SetOrCreateBrush(resources, "FocusStrokeColorOuterBrush", c.Accent);
-        SetOrCreateBrush(resources, "FocusStrokeColorInnerBrush", c.Surface);
+        SetOrCreateBrush(sys, "AccentFillColorDefaultBrush", c.Accent);
+        SetOrCreateBrush(sys, "AccentFillColorSecondaryBrush", c.AccentHover);
+        SetOrCreateBrush(sys, "AccentFillColorTertiaryBrush", c.AccentPressed);
+        SetOrCreateBrush(sys, "TextOnAccentFillColorPrimaryBrush", c.AccentText);
+        SetOrCreateBrush(sys, "TextOnAccentFillColorSecondaryBrush", c.AccentText);
+        SetOrCreateBrush(sys, "FocusStrokeColorOuterBrush", c.Accent);
+        SetOrCreateBrush(sys, "FocusStrokeColorInnerBrush", c.Surface);
 
         // TextBox / PasswordBox 全状态
-        SetOrCreateBrush(resources, "TextControlBackground", c.Surface);
-        SetOrCreateBrush(resources, "TextControlBackgroundPointerOver", c.Surface);
-        SetOrCreateBrush(resources, "TextControlBackgroundFocused", c.Surface);
-        SetOrCreateBrush(resources, "TextControlBackgroundDisabled", c.SurfaceAlt);
-        SetOrCreateBrush(resources, "TextControlForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextControlForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextControlForegroundFocused", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextControlForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "TextControlPlaceholderForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "TextControlPlaceholderForegroundPointerOver", c.TextMuted);
-        SetOrCreateBrush(resources, "TextControlPlaceholderForegroundFocused", c.TextMuted);
-        SetOrCreateBrush(resources, "TextControlPlaceholderForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "TextControlBorderBrush", c.Border);
-        SetOrCreateBrush(resources, "TextControlBorderBrushPointerOver", c.BorderStrong);
-        SetOrCreateBrush(resources, "TextControlBorderBrushFocused", c.Accent);
-        SetOrCreateBrush(resources, "TextControlBorderBrushDisabled", c.Border);
-        SetOrCreateBrush(resources, "TextControlButtonForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "TextControlButtonForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextControlButtonForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "TextControlButtonBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "TextControlButtonBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "TextControlSelectionHighlightColor", c.SelectionBg);
-        SetOrCreateBrush(resources, "TextControlSelectionHighlightColorInInputBox", c.SelectionBg);
-        SetOrCreateBrush(resources, "AccentFillColorSelectedTextBackgroundBrush", c.SelectionBg);
+        SetOrCreateBrush(sys, "TextControlBackground", c.Surface);
+        SetOrCreateBrush(sys, "TextControlBackgroundPointerOver", c.Surface);
+        SetOrCreateBrush(sys, "TextControlBackgroundFocused", c.Surface);
+        SetOrCreateBrush(sys, "TextControlBackgroundDisabled", c.SurfaceAlt);
+        SetOrCreateBrush(sys, "TextControlForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextControlForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextControlForegroundFocused", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextControlForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "TextControlPlaceholderForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "TextControlPlaceholderForegroundPointerOver", c.TextMuted);
+        SetOrCreateBrush(sys, "TextControlPlaceholderForegroundFocused", c.TextMuted);
+        SetOrCreateBrush(sys, "TextControlPlaceholderForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "TextControlBorderBrush", c.Border);
+        SetOrCreateBrush(sys, "TextControlBorderBrushPointerOver", c.BorderStrong);
+        SetOrCreateBrush(sys, "TextControlBorderBrushFocused", c.Accent);
+        SetOrCreateBrush(sys, "TextControlBorderBrushDisabled", c.Border);
+        SetOrCreateBrush(sys, "TextControlButtonForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "TextControlButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextControlButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "TextControlButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "TextControlButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "TextControlSelectionHighlightColor", c.SelectionBg);
+        SetOrCreateBrush(sys, "TextControlSelectionHighlightColorInInputBox", c.SelectionBg);
+        SetOrCreateBrush(sys, "AccentFillColorSelectedTextBackgroundBrush", c.SelectionBg);
 
         // ComboBox & ComboBoxItem 全状态
-        SetOrCreateBrush(resources, "ComboBoxBackground", c.Surface);
-        SetOrCreateBrush(resources, "ComboBoxBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "ComboBoxBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "ComboBoxBackgroundDisabled", c.SurfaceAlt);
-        SetOrCreateBrush(resources, "ComboBoxForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "ComboBoxPlaceHolderForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "ComboBoxPlaceHolderForegroundPointerOver", c.TextMuted);
-        SetOrCreateBrush(resources, "ComboBoxPlaceHolderForegroundPressed", c.TextMuted);
-        SetOrCreateBrush(resources, "ComboBoxDropDownGlyphForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "ComboBoxDropDownGlyphForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxDropDownGlyphForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxBorderBrush", c.Border);
-        SetOrCreateBrush(resources, "ComboBoxBorderBrushPointerOver", c.BorderStrong);
-        SetOrCreateBrush(resources, "ComboBoxBorderBrushPressed", c.BorderStrong);
-        SetOrCreateBrush(resources, "ComboBoxDropDownBackground", c.Surface);
-        SetOrCreateBrush(resources, "ComboBoxDropDownBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "ComboBoxItemForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundSelected", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundSelectedPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundSelectedPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemForegroundSelectedUnfocused", c.TextPrimary);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundSelected", c.AccentSoft);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundSelectedPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundSelectedPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "ComboBoxItemBackgroundSelectedUnfocused", c.AccentSoft);
-        SetOrCreateBrush(resources, "ComboBoxItemPillFillBrush", c.Accent);
+        SetOrCreateBrush(sys, "ComboBoxBackground", c.Surface);
+        SetOrCreateBrush(sys, "ComboBoxBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ComboBoxBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ComboBoxBackgroundDisabled", c.SurfaceAlt);
+        SetOrCreateBrush(sys, "ComboBoxForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "ComboBoxPlaceHolderForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "ComboBoxPlaceHolderForegroundPointerOver", c.TextMuted);
+        SetOrCreateBrush(sys, "ComboBoxPlaceHolderForegroundPressed", c.TextMuted);
+        SetOrCreateBrush(sys, "ComboBoxDropDownGlyphForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "ComboBoxDropDownGlyphForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxDropDownGlyphForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxBorderBrush", c.Border);
+        SetOrCreateBrush(sys, "ComboBoxBorderBrushPointerOver", c.BorderStrong);
+        SetOrCreateBrush(sys, "ComboBoxBorderBrushPressed", c.BorderStrong);
+        SetOrCreateBrush(sys, "ComboBoxDropDownBackground", c.Surface);
+        SetOrCreateBrush(sys, "ComboBoxDropDownBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "ComboBoxItemForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundSelectedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundSelectedPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemForegroundSelectedUnfocused", c.TextPrimary);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundSelected", c.AccentSoft);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundSelectedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundSelectedPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ComboBoxItemBackgroundSelectedUnfocused", c.AccentSoft);
+        SetOrCreateBrush(sys, "ComboBoxItemPillFillBrush", c.Accent);
 
         // CheckBox 全状态
-        SetOrCreateBrush(resources, "CheckBoxForegroundUnchecked", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundUncheckedPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundUncheckedPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundUncheckedDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "CheckBoxForegroundChecked", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundCheckedPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundCheckedPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundCheckedDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "CheckBoxForegroundIndeterminate", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundIndeterminatePointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxForegroundIndeterminatePressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillUnchecked", Colors.Transparent);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillUncheckedPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillUncheckedPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeUnchecked", c.BorderStrong);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeUncheckedPointerOver", c.TextSecondary);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeUncheckedPressed", c.Accent);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillChecked", c.Accent);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillCheckedPointerOver", c.AccentHover);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundFillCheckedPressed", c.AccentPressed);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeChecked", c.Accent);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeCheckedPointerOver", c.AccentHover);
-        SetOrCreateBrush(resources, "CheckBoxCheckBackgroundStrokeCheckedPressed", c.AccentPressed);
-        SetOrCreateBrush(resources, "CheckBoxCheckGlyphForegroundChecked", c.AccentText);
-        SetOrCreateBrush(resources, "CheckBoxCheckGlyphForegroundCheckedPointerOver", c.AccentText);
-        SetOrCreateBrush(resources, "CheckBoxCheckGlyphForegroundCheckedPressed", c.AccentText);
+        SetOrCreateBrush(sys, "CheckBoxForegroundUnchecked", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundUncheckedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundUncheckedPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundUncheckedDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "CheckBoxForegroundChecked", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundCheckedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundCheckedPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundCheckedDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "CheckBoxForegroundIndeterminate", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundIndeterminatePointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxForegroundIndeterminatePressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillUnchecked", Colors.Transparent);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillUncheckedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillUncheckedPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeUnchecked", c.BorderStrong);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeUncheckedPointerOver", c.TextSecondary);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeUncheckedPressed", c.Accent);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillChecked", c.Accent);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillCheckedPointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundFillCheckedPressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeChecked", c.Accent);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeCheckedPointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "CheckBoxCheckBackgroundStrokeCheckedPressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "CheckBoxCheckGlyphForegroundChecked", c.AccentText);
+        SetOrCreateBrush(sys, "CheckBoxCheckGlyphForegroundCheckedPointerOver", c.AccentText);
+        SetOrCreateBrush(sys, "CheckBoxCheckGlyphForegroundCheckedPressed", c.AccentText);
 
         // RadioButton 全状态
-        SetOrCreateBrush(resources, "RadioButtonForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "RadioButtonForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "RadioButtonForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "RadioButtonForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseStroke", c.BorderStrong);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseStrokePointerOver", c.TextSecondary);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseStrokePressed", c.Accent);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedStroke", c.Accent);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedStrokePointerOver", c.AccentHover);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedStrokePressed", c.AccentPressed);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedFill", c.Accent);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedFillPointerOver", c.AccentHover);
-        SetOrCreateBrush(resources, "RadioButtonOuterEllipseCheckedFillPressed", c.AccentPressed);
-        SetOrCreateBrush(resources, "RadioButtonCheckGlyphFill", c.AccentText);
-        SetOrCreateBrush(resources, "RadioButtonCheckGlyphFillPointerOver", c.AccentText);
-        SetOrCreateBrush(resources, "RadioButtonCheckGlyphFillPressed", c.AccentText);
+        SetOrCreateBrush(sys, "RadioButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "RadioButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "RadioButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "RadioButtonForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseStroke", c.BorderStrong);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseStrokePointerOver", c.TextSecondary);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseStrokePressed", c.Accent);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedStroke", c.Accent);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedStrokePointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedStrokePressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedFill", c.Accent);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedFillPointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "RadioButtonOuterEllipseCheckedFillPressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "RadioButtonCheckGlyphFill", c.AccentText);
+        SetOrCreateBrush(sys, "RadioButtonCheckGlyphFillPointerOver", c.AccentText);
+        SetOrCreateBrush(sys, "RadioButtonCheckGlyphFillPressed", c.AccentText);
 
         // ContentDialog / Flyout / MenuFlyout / ToolTip 全状态
-        SetOrCreateBrush(resources, "ContentDialogBackground", c.Surface);
-        SetOrCreateBrush(resources, "ContentDialogForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "ContentDialogBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "ContentDialogTopOverlay", c.Surface);
+        SetOrCreateBrush(sys, "ContentDialogBackground", c.Surface);
+        SetOrCreateBrush(sys, "ContentDialogForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ContentDialogBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "ContentDialogTopOverlay", c.Surface);
 
-        SetOrCreateBrush(resources, "MenuFlyoutPresenterBackground", c.Surface);
-        SetOrCreateBrush(resources, "MenuFlyoutPresenterBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "MenuFlyoutItemForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "MenuFlyoutItemForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "MenuFlyoutItemForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "MenuFlyoutItemForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "MenuFlyoutItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "MenuFlyoutItemBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "MenuFlyoutItemKeyboardAcceleratorTextForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "MenuFlyoutSubItemForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "MenuFlyoutSubItemChevronForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "MenuFlyoutSeparatorBackground", c.Border);
+        SetOrCreateBrush(sys, "MenuFlyoutPresenterBackground", c.Surface);
+        SetOrCreateBrush(sys, "MenuFlyoutPresenterBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "MenuFlyoutItemForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "MenuFlyoutItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "MenuFlyoutItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "MenuFlyoutItemForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "MenuFlyoutItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "MenuFlyoutItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "MenuFlyoutItemKeyboardAcceleratorTextForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "MenuFlyoutSubItemForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "MenuFlyoutSubItemChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "MenuFlyoutSeparatorBackground", c.Border);
 
-        SetOrCreateBrush(resources, "FlyoutPresenterBackground", c.Surface);
-        SetOrCreateBrush(resources, "FlyoutBorderThemeBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "FlyoutPresenterBackground", c.Surface);
+        SetOrCreateBrush(sys, "FlyoutBorderThemeBrush", c.BorderStrong);
 
         // TextCommandBarFlyout / CommandBarFlyout / AppBarButton 全状态（避免运行时深浅切换后菜单白底白字）
-        SetOrCreateBrush(resources, "CommandBarFlyoutBackground", c.Surface);
-        SetOrCreateBrush(resources, "CommandBarFlyoutForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "CommandBarOverflowPresenterBackground", c.Surface);
-        SetOrCreateBrush(resources, "CommandBarOverflowPresenterBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackground", Colors.Transparent);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonBackgroundDisabled", Colors.Transparent);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPointerOver", c.TextSecondary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPressed", c.TextSecondary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronPointerOverForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronPressedForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "CommandBarFlyoutAppBarButtonSubItemChevronDisabledForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "AppBarButtonBackground", Colors.Transparent);
-        SetOrCreateBrush(resources, "AppBarButtonBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "AppBarButtonBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "AppBarButtonBackgroundDisabled", Colors.Transparent);
-        SetOrCreateBrush(resources, "AppBarButtonForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "AppBarButtonForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "AppBarButtonForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "AppBarButtonForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForeground", c.TextMuted);
-        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundPointerOver", c.TextSecondary);
-        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundPressed", c.TextSecondary);
-        SetOrCreateBrush(resources, "AppBarButtonKeyboardAcceleratorTextForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "AppBarButtonSubItemChevronForegroundDisabled", c.TextMuted);
-        SetOrCreateBrush(resources, "AppBarSeparatorForeground", c.Border);
+        SetOrCreateBrush(sys, "CommandBarFlyoutBackground", c.Surface);
+        SetOrCreateBrush(sys, "CommandBarFlyoutForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "CommandBarOverflowPresenterBackground", c.Surface);
+        SetOrCreateBrush(sys, "CommandBarOverflowPresenterBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonBackground", Colors.Transparent);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPointerOver", c.TextSecondary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPressed", c.TextSecondary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonSubItemChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonSubItemChevronPointerOverForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonSubItemChevronPressedForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "CommandBarFlyoutAppBarButtonSubItemChevronDisabledForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "AppBarButtonBackground", Colors.Transparent);
+        SetOrCreateBrush(sys, "AppBarButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "AppBarButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "AppBarButtonBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "AppBarButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "AppBarButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "AppBarButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "AppBarButtonForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "AppBarButtonKeyboardAcceleratorTextForeground", c.TextMuted);
+        SetOrCreateBrush(sys, "AppBarButtonKeyboardAcceleratorTextForegroundPointerOver", c.TextSecondary);
+        SetOrCreateBrush(sys, "AppBarButtonKeyboardAcceleratorTextForegroundPressed", c.TextSecondary);
+        SetOrCreateBrush(sys, "AppBarButtonKeyboardAcceleratorTextForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "AppBarButtonSubItemChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "AppBarButtonSubItemChevronForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "AppBarButtonSubItemChevronForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "AppBarButtonSubItemChevronForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(sys, "AppBarSeparatorForeground", c.Border);
 
-        SetOrCreateBrush(resources, "ToolTipBackground", c.Surface);
-        SetOrCreateBrush(resources, "ToolTipBorderBrush", c.BorderStrong);
-        SetOrCreateBrush(resources, "ToolTipForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ToolTipBackground", c.Surface);
+        SetOrCreateBrush(sys, "ToolTipBorderBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "ToolTipForeground", c.TextPrimary);
 
         // Expander 全状态
-        SetOrCreateBrush(resources, "ExpanderHeaderBackground", c.SurfaceAlt);
-        SetOrCreateBrush(resources, "ExpanderHeaderBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "ExpanderHeaderBackgroundPressed", c.SurfacePressed);
-        SetOrCreateBrush(resources, "ExpanderHeaderForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "ExpanderHeaderForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ExpanderHeaderForegroundPressed", c.TextPrimary);
-        SetOrCreateBrush(resources, "ExpanderContentBackground", c.Surface);
-        SetOrCreateBrush(resources, "ExpanderHeaderBorderBrush", c.Border);
-        SetOrCreateBrush(resources, "ExpanderContentBorderBrush", c.Border);
-        SetOrCreateBrush(resources, "ExpanderChevronForeground", c.TextSecondary);
-        SetOrCreateBrush(resources, "ExpanderChevronForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ExpanderChevronForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ExpanderHeaderBackground", c.SurfaceAlt);
+        SetOrCreateBrush(sys, "ExpanderHeaderBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ExpanderHeaderBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ExpanderHeaderForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ExpanderHeaderForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ExpanderHeaderForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ExpanderContentBackground", c.Surface);
+        SetOrCreateBrush(sys, "ExpanderHeaderBorderBrush", c.Border);
+        SetOrCreateBrush(sys, "ExpanderContentBorderBrush", c.Border);
+        SetOrCreateBrush(sys, "ExpanderChevronForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "ExpanderChevronForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ExpanderChevronForegroundPressed", c.TextPrimary);
 
         // ListViewItem / Hyperlink
-        SetOrCreateBrush(resources, "ListViewItemForeground", c.TextPrimary);
-        SetOrCreateBrush(resources, "ListViewItemForegroundPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ListViewItemForegroundSelected", c.TextPrimary);
-        SetOrCreateBrush(resources, "ListViewItemForegroundSelectedPointerOver", c.TextPrimary);
-        SetOrCreateBrush(resources, "ListViewItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "ListViewItemBackgroundSelected", c.AccentSoft);
-        SetOrCreateBrush(resources, "ListViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(resources, "HyperlinkForeground", c.Info);
-        SetOrCreateBrush(resources, "HyperlinkForegroundPointerOver", c.Info);
-        SetOrCreateBrush(resources, "HyperlinkForegroundPressed", c.Accent);
+        SetOrCreateBrush(sys, "ListViewItemForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ListViewItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ListViewItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(sys, "ListViewItemForegroundSelectedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundSelected", c.AccentSoft);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "HyperlinkForeground", c.Info);
+        SetOrCreateBrush(sys, "HyperlinkForegroundPointerOver", c.Info);
+        SetOrCreateBrush(sys, "HyperlinkForegroundPressed", c.Accent);
     }
 
     private static void SetBrush(ResourceDictionary resources, string key, Color color)

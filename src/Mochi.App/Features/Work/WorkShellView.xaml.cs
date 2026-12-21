@@ -61,8 +61,35 @@ public sealed partial class WorkShellView : UserControl
 
     public void CreateNewConversation()
     {
+        if (IsActiveConversationEmptyInCurrentWorkspace())
+        {
+            UpdateNewChatEnabled();
+            _chatView.FocusInput();
+            return;
+        }
+
         var conv = _vm.CreateConversation();
         OpenConversation(conv.Id);
+    }
+
+    private bool IsActiveConversationEmptyInCurrentWorkspace()
+    {
+        if (_vm.ActiveConversationId is not { } activeId)
+        {
+            return false;
+        }
+
+        var conv = _host.Conversations.Get(activeId);
+        return conv is not null
+               && conv.WorkspaceId == _vm.ActiveWorkspaceId
+               && _host.Conversations.GetMessages(activeId).Count == 0;
+    }
+
+    private void UpdateNewChatEnabled()
+    {
+        var isEmpty = IsActiveConversationEmptyInCurrentWorkspace();
+        NewChatButton.IsEnabled = !isEmpty;
+        ToolTipService.SetToolTip(NewChatButton, isEmpty ? "当前已是新对话" : "新建工作对话");
     }
 
     public void OpenConversation(string conversationId)
@@ -75,6 +102,7 @@ public sealed partial class WorkShellView : UserControl
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     public void SelectRightTab(string tab)
@@ -357,6 +385,7 @@ public sealed partial class WorkShellView : UserControl
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     private async void OnAddWorkspaceClicked(object sender, RoutedEventArgs e)
@@ -369,6 +398,7 @@ public sealed partial class WorkShellView : UserControl
         _filesPanel.SetRoot(created.RootPath);
         RefreshConversationList();
         UpdateNavSelection();
+        UpdateNewChatEnabled();
     }
 
     private void OnSplitterDragDelta(double horizontalChange)
@@ -407,7 +437,12 @@ public sealed partial class WorkShellView : UserControl
             {
                 RefreshConversationList();
                 UpdateNavSelection();
+                UpdateNewChatEnabled();
             });
+        }
+        else if (appEvent is MessageUpsertedEvent msg && msg.Message.ConversationId == _vm.ActiveConversationId)
+        {
+            DispatcherQueue.TryEnqueue(UpdateNewChatEnabled);
         }
     }
 

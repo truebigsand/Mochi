@@ -93,6 +93,8 @@ public sealed partial class ChatView : UserControl
         RenderAllMessages(forceFull: true);
     }
 
+    public void FocusInput() => ComposerBox.Focus(FocusState.Programmatic);
+
     public void AppendDraftText(string text)
     {
         if (string.IsNullOrWhiteSpace(text))

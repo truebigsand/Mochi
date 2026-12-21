@@ -1,19 +1,26 @@
 <UserControl x:Class="Mochi.App.Features.Daily.DailyShellView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <NavigationView x:Name="NavView"
-                    PaneDisplayMode="Left"
-                    IsPaneOpen="True"
-                    OpenPaneLength="240"
-                    IsPaneToggleButtonVisible="False"
-                    IsBackButtonVisible="Collapsed"
-                    IsSettingsVisible="False"
-                    CompactModeThresholdWidth="0"
-                    ExpandedModeThresholdWidth="0"
-                    SelectionChanged="OnNavSelectionChanged"
-                    Loaded="OnNavLoaded">
-        <NavigationView.PaneHeader>
-            <Button Style="{StaticResource PrimaryButtonStyle}"
+    <Grid Background="Transparent">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 240px 左侧栏：主导航（NavigationView）与最近对话（ListView）分离，互不抢占选中态 -->
+        <Grid x:Name="SidebarPane"
+              Grid.Column="0"
+              Background="{ThemeResource NavigationViewExpandedPaneBackground}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Button Grid.Row="0"
+                    Style="{StaticResource PrimaryButtonStyle}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     Margin="16,8,16,8"
@@ -24,90 +31,115 @@
                     <TextBlock Text="新对话" FontSize="13" />
                 </StackPanel>
             </Button>
-        </NavigationView.PaneHeader>
 
-        <NavigationView.AutoSuggestBox>
-            <AutoSuggestBox x:Name="ConversationSearchBox"
-                            PlaceholderText="筛选对话…"
-                            QueryIcon="Find"
-                            TextChanged="OnSearchChanged"
-                            AutomationProperties.Name="筛选对话" />
-        </NavigationView.AutoSuggestBox>
+            <!-- 独立主导航：仅包含 4 个功能入口 -->
+            <NavigationView x:Name="PrimaryNavView"
+                            Grid.Row="1"
+                            PaneDisplayMode="Left"
+                            IsPaneOpen="True"
+                            OpenPaneLength="240"
+                            IsPaneToggleButtonVisible="False"
+                            IsBackButtonVisible="Collapsed"
+                            IsSettingsVisible="False"
+                            CompactModeThresholdWidth="0"
+                            ExpandedModeThresholdWidth="0"
+                            SelectionChanged="OnPrimaryNavSelectionChanged">
+                <NavigationView.MenuItems>
+                    <NavigationViewItem x:Name="NavChatItem"
+                                        Tag="chat"
+                                        Content="对话"
+                                        AutomationProperties.Name="日常对话">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE8BD;" FontSize="14" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                    <NavigationViewItem x:Name="NavCapturesItem"
+                                        Tag="captures"
+                                        AutomationProperties.Name="速记">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE8A5;" FontSize="14" />
+                        </NavigationViewItem.Icon>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="速记" VerticalAlignment="Center" />
+                            <TextBlock x:Name="CapturesCountText"
+                                       Grid.Column="1"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </NavigationViewItem>
+                    <NavigationViewItem x:Name="NavNotesItem"
+                                        Tag="notes"
+                                        AutomationProperties.Name="笔记">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE70B;" FontSize="14" />
+                        </NavigationViewItem.Icon>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="笔记" VerticalAlignment="Center" />
+                            <TextBlock x:Name="NotesCountText"
+                                       Grid.Column="1"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </NavigationViewItem>
+                    <NavigationViewItem x:Name="NavTodosItem"
+                                        Tag="todos"
+                                        AutomationProperties.Name="待办">
+                        <NavigationViewItem.Icon>
+                            <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                        </NavigationViewItem.Icon>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="待办" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TodosCountText"
+                                       Grid.Column="1"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </NavigationViewItem>
+                </NavigationView.MenuItems>
+            </NavigationView>
 
-        <NavigationView.MenuItems>
-            <NavigationViewItem x:Name="NavChatItem"
-                                Tag="chat"
-                                Content="对话"
-                                AutomationProperties.Name="日常对话">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE8BD;" FontSize="14" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-            <NavigationViewItem x:Name="NavCapturesItem"
-                                Tag="captures"
-                                AutomationProperties.Name="速记">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE8A5;" FontSize="14" />
-                </NavigationViewItem.Icon>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="速记" VerticalAlignment="Center" />
-                    <TextBlock x:Name="CapturesCountText"
-                               Grid.Column="1"
-                               FontSize="12"
-                               Foreground="{StaticResource MochiTextMutedBrush}"
-                               VerticalAlignment="Center" />
-                </Grid>
-            </NavigationViewItem>
-            <NavigationViewItem x:Name="NavNotesItem"
-                                Tag="notes"
-                                AutomationProperties.Name="笔记">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE70B;" FontSize="14" />
-                </NavigationViewItem.Icon>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="笔记" VerticalAlignment="Center" />
-                    <TextBlock x:Name="NotesCountText"
-                               Grid.Column="1"
-                               FontSize="12"
-                               Foreground="{StaticResource MochiTextMutedBrush}"
-                               VerticalAlignment="Center" />
-                </Grid>
-            </NavigationViewItem>
-            <NavigationViewItem x:Name="NavTodosItem"
-                                Tag="todos"
-                                AutomationProperties.Name="待办">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE73E;" FontSize="14" />
-                </NavigationViewItem.Icon>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="待办" VerticalAlignment="Center" />
-                    <TextBlock x:Name="TodosCountText"
-                               Grid.Column="1"
-                               FontSize="12"
-                               Foreground="{StaticResource MochiTextMutedBrush}"
-                               VerticalAlignment="Center" />
-                </Grid>
-            </NavigationViewItem>
-            <NavigationViewItemSeparator />
-            <NavigationViewItemHeader Content="最近对话" />
-        </NavigationView.MenuItems>
+            <!-- 分隔线 + 搜索框 + 标题 -->
+            <StackPanel Grid.Row="2" Spacing="8" Margin="16,6,16,4">
+                <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <AutoSuggestBox x:Name="ConversationSearchBox"
+                                PlaceholderText="筛选对话…"
+                                QueryIcon="Find"
+                                TextChanged="OnSearchChanged"
+                                AutomationProperties.Name="筛选对话" />
+                <TextBlock Text="最近对话"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Margin="2,2,0,0" />
+            </StackPanel>
 
-        <NavigationView.PaneFooter>
-            <Border BorderBrush="{StaticResource MochiBorderBrush}"
+            <!-- 独立对话列表（自有选中态） -->
+            <ListView x:Name="ConversationListView"
+                      Grid.Row="3"
+                      SelectionMode="Single"
+                      Padding="4,0,4,4"
+                      SelectionChanged="OnConversationSelectionChanged"
+                      AutomationProperties.Name="最近对话列表" />
+
+            <!-- 底部模型状态（与工作模式 PaneFooter 齐平） -->
+            <Border Grid.Row="4"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,1,0,0"
-                    Margin="10,4,10,0"
+                    Margin="10,4,10,8"
                     Padding="0,8,0,0">
                 <Button x:Name="ModelStatusButton"
                         Style="{StaticResource NavButtonStyle}"
@@ -132,16 +164,24 @@
                     </Grid>
                 </Button>
             </Border>
-        </NavigationView.PaneFooter>
+        </Grid>
 
-        <ContentControl x:Name="SectionHost"
-                        HorizontalContentAlignment="Stretch"
-                        VerticalContentAlignment="Stretch">
-            <ContentControl.ContentTransitions>
-                <TransitionCollection>
-                    <ContentThemeTransition />
-                </TransitionCollection>
-            </ContentControl.ContentTransitions>
-        </ContentControl>
-    </NavigationView>
+        <!-- 右侧内容框（与原生 NavigationView ContentGrid 样式保持一致） -->
+        <Border x:Name="ContentFrame"
+                Grid.Column="1"
+                Background="{ThemeResource NavigationViewContentBackground}"
+                BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
+                BorderThickness="1,1,0,0"
+                CornerRadius="8,0,0,0">
+            <ContentControl x:Name="SectionHost"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch">
+                <ContentControl.ContentTransitions>
+                    <TransitionCollection>
+                        <ContentThemeTransition />
+                    </TransitionCollection>
+                </ContentControl.ContentTransitions>
+            </ContentControl>
+        </Border>
+    </Grid>
 </UserControl>
