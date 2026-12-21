@@ -71,34 +71,18 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- 双标签：快问 / 速记（统一分段槽） -->
-                    <Border Grid.Column="0"
-                            Background="{StaticResource MochiSegmentTrackBgBrush}"
-                            BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="2"
-                            Height="30"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <Button x:Name="AskTabButton"
-                                    Content="快问"
-                                    Style="{StaticResource SegmentButtonStyle}"
-                                    Height="24"
-                                    Padding="10,0"
-                                    FontSize="12"
-                                    Click="OnAskTabClicked"
-                                    AutomationProperties.Name="切换到快问" />
-                            <Button x:Name="CaptureTabButton"
-                                    Content="速记"
-                                    Style="{StaticResource SegmentButtonStyle}"
-                                    Height="24"
-                                    Padding="10,0"
-                                    FontSize="12"
-                                    Click="OnCaptureTabClicked"
-                                    AutomationProperties.Name="切换到速记" />
-                        </StackPanel>
-                    </Border>
+                    <!-- 双标签：快问 / 速记（原生 SelectorBar） -->
+                    <SelectorBar x:Name="OverlayTabBar"
+                                 Grid.Column="0"
+                                 VerticalAlignment="Center"
+                                 SelectionChanged="OnOverlayTabSelectionChanged">
+                        <SelectorBarItem x:Name="AskSelectorItem"
+                                         Text="快问"
+                                         AutomationProperties.Name="切换到快问" />
+                        <SelectorBarItem x:Name="CaptureSelectorItem"
+                                         Text="速记"
+                                         AutomationProperties.Name="切换到速记" />
+                    </SelectorBar>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <Button Style="{StaticResource IconButtonStyle}"

@@ -199,25 +199,61 @@ public sealed class ThemeService(SettingsRepository settings)
         SetGradientStops(resources, "MochiWindowGlowPrimaryBrush", c.GlowPrimaryStart, c.GlowPrimaryMid, c.GlowPrimaryEnd);
         SetGradientStops(resources, "MochiWindowGlowSecondaryBrush", c.GlowSecondaryStart, c.GlowSecondaryEnd);
 
-        // NavigationView / SelectorBar / ContentFrame（Fluent 下启用 Win11 左侧竖线、底部指示线与层级内容框）
+        // 原生 NavigationView / SelectorBar 与列表项选中态画刷
         var isFluent = Palette == ThemePalette.Fluent;
         var navActiveBg = isFluent
             ? Color.FromArgb(IsDark ? (byte)0x10 : (byte)0x0D, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00, IsDark ? (byte)0xFF : (byte)0x00)
             : c.SurfaceHover;
+        var contentPaneBg = isFluent
+            ? (IsDark ? Color.FromArgb(0x0B, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF))
+            : Colors.Transparent;
+        var contentPaneBorder = isFluent
+            ? (IsDark ? Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0x00, 0x00, 0x00))
+            : c.Border;
+        var paneBg = isFluent ? Colors.Transparent : c.SidebarBgMica;
+
         SetBrush(resources, "MochiNavActiveBgBrush", navActiveBg);
         SetBrush(resources, "MochiNavActiveBorderBrush", isFluent ? Colors.Transparent : c.Border);
-        SetBrush(resources, "MochiNavIndicatorBrush", isFluent ? c.Accent : Colors.Transparent);
-        SetBrush(resources, "MochiSegmentTrackBgBrush", isFluent ? Colors.Transparent : c.SurfaceAlt);
-        SetBrush(resources, "MochiSegmentTrackBorderBrush", isFluent ? Colors.Transparent : c.Border);
-        SetBrush(resources, "MochiSegmentActiveBgBrush", isFluent ? Colors.Transparent : c.Surface);
-        SetBrush(resources, "MochiSegmentActiveBorderBrush", isFluent ? Colors.Transparent : c.Border);
-        SetBrush(resources, "MochiSegmentIndicatorBrush", isFluent ? c.Accent : Colors.Transparent);
-        SetBrush(resources, "MochiContentPaneBgBrush", isFluent
-            ? (IsDark ? Color.FromArgb(0x0B, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF))
-            : Colors.Transparent);
-        SetBrush(resources, "MochiContentPaneBorderBrush", isFluent
-            ? (IsDark ? Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0x00, 0x00, 0x00))
-            : Colors.Transparent);
+        SetBrush(resources, "MochiContentPaneBgBrush", contentPaneBg);
+        SetBrush(resources, "MochiContentPaneBorderBrush", isFluent ? contentPaneBorder : Colors.Transparent);
+
+        SetOrCreateBrush(resources, "NavigationViewExpandedPaneBackground", paneBg);
+        SetOrCreateBrush(resources, "NavigationViewDefaultPaneBackground", paneBg);
+        SetOrCreateBrush(resources, "NavigationViewTopPaneBackground", Colors.Transparent);
+        SetOrCreateBrush(resources, "NavigationViewContentBackground", contentPaneBg);
+        SetOrCreateBrush(resources, "NavigationViewContentGridBorderBrush", contentPaneBorder);
+        SetOrCreateBrush(resources, "NavigationViewSelectionIndicatorForeground", c.Accent);
+        SetOrCreateBrush(resources, "NavigationViewItemBackground", Colors.Transparent);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelected", navActiveBg);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "NavigationViewItemBackgroundSelectedDisabled", navActiveBg);
+        SetOrCreateBrush(resources, "NavigationViewItemForeground", c.TextSecondary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "NavigationViewItemForegroundSelectedDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "NavigationViewItemHeaderForeground", c.TextMuted);
+        SetOrCreateBrush(resources, "NavigationViewItemSeparatorForeground", c.Border);
+
+        SetOrCreateBrush(resources, "SelectorBarItemPillFill", c.Accent);
+        SetOrCreateBrush(resources, "SelectorBarItemDisabledPillFill", c.BorderStrong);
+        SetOrCreateBrush(resources, "SelectorBarItemForeground", c.TextSecondary);
+        SetOrCreateBrush(resources, "SelectorBarItemForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(resources, "SelectorBarItemForegroundSelected", c.TextPrimary);
+        SetOrCreateBrush(resources, "SelectorBarItemForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(resources, "SelectorBarItemForegroundDisabled", c.TextMuted);
+        SetOrCreateBrush(resources, "SelectorBarItemBackground", Colors.Transparent);
+        SetOrCreateBrush(resources, "SelectorBarItemBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(resources, "SelectorBarItemBackgroundSelected", Colors.Transparent);
+        SetOrCreateBrush(resources, "SelectorBarItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(resources, "SelectorBarItemBackgroundDisabled", Colors.Transparent);
 
         // 通用文本与系统强调色（不污染未定制模板的 ButtonForeground / ButtonBackground）
         SetOrCreateBrush(resources, "TextFillColorPrimaryBrush", c.TextPrimary);
@@ -494,6 +530,38 @@ public sealed class ThemeService(SettingsRepository settings)
 
         result = null!;
         return false;
+    }
+
+    public void ApplyNavigationChrome(Microsoft.UI.Xaml.Controls.NavigationView nav)
+    {
+        var isFluent = Palette == ThemePalette.Fluent;
+        var contentGrid = FindNamedDescendant<Microsoft.UI.Xaml.Controls.Grid>(nav, "ContentGrid");
+        if (contentGrid is not null)
+        {
+            contentGrid.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+            contentGrid.CornerRadius = isFluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
+        }
+    }
+
+    private static T? FindNamedDescendant<T>(DependencyObject root, string name) where T : FrameworkElement
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match && match.Name == name)
+            {
+                return match;
+            }
+
+            var found = FindNamedDescendant<T>(child, name);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     public PaletteColors PreviewPalette(ThemePalette palette, bool isDark)

@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
     private SettingsShellView? _settingsView;
     private bool _forceClose;
     private bool _initialized;
+    private bool _suppressModeSelection;
 
     public MainWindow(AppHost host)
     {
@@ -269,11 +270,23 @@ public sealed partial class MainWindow : Window
 
     private void UpdateSegmentStyles(AppMode activeMode, bool inSettings)
     {
-        var dailyActive = !inSettings && activeMode == AppMode.Daily;
         var workActive = !inSettings && activeMode == AppMode.Work;
+        var target = activeMode == AppMode.Work ? WorkSelectorItem : DailySelectorItem;
+        if (!ReferenceEquals(ModeSelectorBar.SelectedItem, target))
+        {
+            _suppressModeSelection = true;
+            try
+            {
+                ModeSelectorBar.SelectedItem = target;
+            }
+            finally
+            {
+                _suppressModeSelection = false;
+            }
+        }
 
-        DailyTabButton.Style = Application.Current.Resources[dailyActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        WorkTabButton.Style = Application.Current.Resources[workActive ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        // 设置页内保留原模式选中项仅降低不透明度，避免清空 SelectedItem 触发 SelectorBar 自动回选第 0 项。
+        ModeSelectorBar.Opacity = inSettings ? 0.55 : 1.0;
         SettingsButton.Style = Application.Current.Resources[inSettings ? "IconButtonActiveStyle" : "IconButtonStyle"] as Style;
         RightPanelToggleButton.Visibility = workActive ? Visibility.Visible : Visibility.Collapsed;
         var rightOpen = _workView?.IsRightPanelOpen ?? true;
@@ -384,8 +397,40 @@ public sealed partial class MainWindow : Window
         await palette.ShowAsync();
     }
 
-    private void OnDailyClicked(object sender, RoutedEventArgs e) => ShowMode(AppMode.Daily);
-    private void OnWorkClicked(object sender, RoutedEventArgs e) => ShowMode(AppMode.Work);
+    private void OnModeItemTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!_host.Navigation.InSettings)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(sender, WorkSelectorItem))
+        {
+            ShowMode(AppMode.Work);
+        }
+        else if (ReferenceEquals(sender, DailySelectorItem))
+        {
+            ShowMode(AppMode.Daily);
+        }
+    }
+
+    private void OnModeSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_suppressModeSelection || sender.SelectedItem is null)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(sender.SelectedItem, WorkSelectorItem))
+        {
+            ShowMode(AppMode.Work);
+        }
+        else if (ReferenceEquals(sender.SelectedItem, DailySelectorItem))
+        {
+            ShowMode(AppMode.Daily);
+        }
+    }
+
     private void OnSearchPillClicked(object sender, RoutedEventArgs e) => ShowCommandPalette();
     private void OnRightPanelToggleClicked(object sender, RoutedEventArgs e) => _workView?.ToggleRightPanel();
     private void OnOverlayToggleClicked(object sender, RoutedEventArgs e) => _host.Navigation.RequestOverlayToggle();

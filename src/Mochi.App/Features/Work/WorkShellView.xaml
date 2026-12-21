@@ -2,90 +2,69 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Mochi.App.Features.Work">
-    <Grid Background="Transparent">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="240" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition x:Name="SplitterCol" Width="6" />
-            <ColumnDefinition x:Name="RightPanelCol" Width="360" />
-        </Grid.ColumnDefinitions>
+    <NavigationView x:Name="NavView"
+                    PaneDisplayMode="Left"
+                    IsPaneOpen="True"
+                    OpenPaneLength="240"
+                    IsPaneToggleButtonVisible="False"
+                    IsBackButtonVisible="Collapsed"
+                    IsSettingsVisible="False"
+                    CompactModeThresholdWidth="0"
+                    ExpandedModeThresholdWidth="0"
+                    SelectionChanged="OnNavSelectionChanged"
+                    Loaded="OnNavLoaded">
+        <NavigationView.PaneHeader>
+            <StackPanel Spacing="8" Margin="16,8,16,8">
+                <Grid ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="WorkspaceCombo"
+                              HorizontalAlignment="Stretch"
+                              Height="32"
+                              VerticalAlignment="Center"
+                              PlaceholderText="默认工作区"
+                              FontSize="13"
+                              SelectionChanged="OnWorkspaceSelectionChanged"
+                              AutomationProperties.Name="选择工作区" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource IconButtonStyle}"
+                            Width="32"
+                            Height="32"
+                            Click="OnAddWorkspaceClicked"
+                            ToolTipService.ToolTip="添加工作区目录"
+                            AutomationProperties.Name="添加工作区">
+                        <FontIcon Glyph="&#xE8F4;" FontSize="13" />
+                    </Button>
+                </Grid>
 
-        <!-- 236px 工作区 + 对话栏 -->
-        <Grid x:Name="SidebarPane"
-              Grid.Column="0"
-              Background="{StaticResource MochiSidebarMicaBrush}"
-              BorderBrush="{StaticResource MochiBorderBrush}"
-              BorderThickness="0,0,1,0"
-              Padding="10,12">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <!-- 工作区选择 + 添加 -->
-            <Grid Grid.Row="0" ColumnSpacing="4" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ComboBox x:Name="WorkspaceCombo"
-                          HorizontalAlignment="Stretch"
-                          Height="32"
-                          VerticalAlignment="Center"
-                          PlaceholderText="默认工作区"
-                          FontSize="13"
-                          SelectionChanged="OnWorkspaceSelectionChanged"
-                          AutomationProperties.Name="选择工作区" />
-                <Button Grid.Column="1"
-                        Style="{StaticResource IconButtonStyle}"
-                        Width="32"
-                        Height="32"
-                        Click="OnAddWorkspaceClicked"
-                        ToolTipService.ToolTip="添加工作区目录"
-                        AutomationProperties.Name="添加工作区">
-                    <FontIcon Glyph="&#xE8F4;" FontSize="13" />
+                <Button Style="{StaticResource PrimaryButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Click="OnNewChatClicked"
+                        AutomationProperties.Name="新建工作对话">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="新工作对话" FontSize="13" />
+                    </StackPanel>
                 </Button>
-            </Grid>
+            </StackPanel>
+        </NavigationView.PaneHeader>
 
-            <!-- 新建工作对话 -->
-            <Button Grid.Row="1"
-                    Style="{StaticResource PrimaryButtonStyle}"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    Margin="0,0,0,8"
-                    Click="OnNewChatClicked"
-                    AutomationProperties.Name="新建工作对话">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE710;" FontSize="12" />
-                    <TextBlock Text="新工作对话" FontSize="13" />
-                </StackPanel>
-            </Button>
+        <NavigationView.AutoSuggestBox>
+            <AutoSuggestBox x:Name="SearchBox"
+                            PlaceholderText="筛选对话…"
+                            QueryIcon="Find"
+                            TextChanged="OnSearchChanged"
+                            AutomationProperties.Name="筛选工作对话" />
+        </NavigationView.AutoSuggestBox>
 
-            <TextBox x:Name="SearchBox"
-                     Grid.Row="2"
-                     PlaceholderText="筛选对话…"
-                     FontSize="12"
-                     Height="32"
-                     Padding="10,5"
-                     Margin="0,0,0,8"
-                     BorderBrush="{StaticResource MochiBorderBrush}"
-                     CornerRadius="8"
-                     VerticalContentAlignment="Center"
-                     TextChanged="OnSearchChanged" />
-
-            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="ConversationListPanel" Spacing="2" />
-            </ScrollViewer>
-
-            <!-- 底部模型状态（与日常模式严格对齐） -->
-            <Border Grid.Row="4"
-                    BorderBrush="{StaticResource MochiBorderBrush}"
+        <NavigationView.PaneFooter>
+            <Border BorderBrush="{StaticResource MochiBorderBrush}"
                     BorderThickness="0,1,0,0"
-                    Padding="0,8,0,0"
-                    Margin="0,6,0,0">
+                    Margin="10,4,10,0"
+                    Padding="0,8,0,0">
                 <Button x:Name="ModelStatusButton"
                         Style="{StaticResource NavButtonStyle}"
                         Click="OnModelStatusClicked"
@@ -109,74 +88,75 @@
                     </Grid>
                 </Button>
             </Border>
-        </Grid>
+        </NavigationView.PaneFooter>
 
-        <!-- 中央聊天区 + 右侧面板容器 -->
-        <Border x:Name="ContentFrame"
-                Grid.Column="1"
-                Grid.ColumnSpan="3"
-                Background="{StaticResource MochiContentPaneBgBrush}"
-                BorderBrush="{StaticResource MochiContentPaneBorderBrush}"
-                BorderThickness="0"
-                IsHitTestVisible="False" />
+        <Grid Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="SplitterCol" Width="6" />
+                <ColumnDefinition x:Name="RightPanelCol" Width="360" />
+            </Grid.ColumnDefinitions>
 
-        <!-- 中央聊天区 -->
-        <ContentControl x:Name="ChatHost"
-                        Grid.Column="1"
-                        HorizontalContentAlignment="Stretch"
-                        VerticalContentAlignment="Stretch" />
-
-        <!-- 可拖动分割条（SizeWestEast 光标 + 悬停高亮 + 双击复位） -->
-        <local:ResizeThumb x:Name="PanelSplitter"
-                           Grid.Column="2"
-                           ResizeDelta="OnSplitterDragDelta"
-                           ResizeCompleted="OnSplitterDragCompleted"
-                           DoubleTapped="OnSplitterDoubleTapped"
-                           ToolTipService.ToolTip="拖动调整面板宽度，双击复位"
-                           AutomationProperties.Name="调整右侧面板宽度" />
-
-        <!-- 右侧三标签工具面板 -->
-        <Grid x:Name="RightPanelHost"
-              Grid.Column="3"
-              Background="{StaticResource MochiSurfaceMicaBrush}"
-              BorderBrush="{StaticResource MochiBorderBrush}"
-              BorderThickness="1,0,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="44" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <Border Grid.Row="0"
-                    Background="{StaticResource MochiSidebarMicaBrush}"
-                    BorderBrush="{StaticResource MochiBorderBrush}"
-                    BorderThickness="0,0,0,1"
-                    Padding="8,0">
-                <Border Background="{StaticResource MochiSegmentTrackBgBrush}"
-                        BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="2"
-                        Height="34"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button x:Name="TabFilesBtn" Content="文件" Tag="files" Height="28" Style="{StaticResource SegmentButtonStyle}" Padding="10,0" FontSize="12" Click="OnRightTabClicked" AutomationProperties.Name="文件面板" />
-                        <Button x:Name="TabBrowserBtn" Content="浏览器" Tag="browser" Height="28" Style="{StaticResource SegmentButtonStyle}" Padding="10,0" FontSize="12" Click="OnRightTabClicked" AutomationProperties.Name="浏览器面板" />
-                        <Button x:Name="TabAuditBtn" Content="审计日志" Tag="audit" Height="28" Style="{StaticResource SegmentButtonStyle}" Padding="10,0" FontSize="12" Click="OnRightTabClicked" AutomationProperties.Name="审计日志面板" />
-                    </StackPanel>
-                </Border>
-            </Border>
-
-            <ContentControl x:Name="RightTabContent"
-                            Grid.Row="1"
+            <!-- 中央聊天区 -->
+            <ContentControl x:Name="ChatHost"
+                            Grid.Column="0"
                             HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch">
-                <ContentControl.ContentTransitions>
-                    <TransitionCollection>
-                        <ContentThemeTransition />
-                    </TransitionCollection>
-                </ContentControl.ContentTransitions>
-            </ContentControl>
+                            VerticalContentAlignment="Stretch" />
+
+            <!-- 可拖动分割条（SizeWestEast 光标 + 悬停高亮 + 双击复位） -->
+            <local:ResizeThumb x:Name="PanelSplitter"
+                               Grid.Column="1"
+                               ResizeDelta="OnSplitterDragDelta"
+                               ResizeCompleted="OnSplitterDragCompleted"
+                               DoubleTapped="OnSplitterDoubleTapped"
+                               ToolTipService.ToolTip="拖动调整面板宽度，双击复位"
+                               AutomationProperties.Name="调整右侧面板宽度" />
+
+            <!-- 右侧三标签工具面板 -->
+            <Grid x:Name="RightPanelHost"
+                  Grid.Column="2"
+                  Background="{StaticResource MochiSurfaceMicaBrush}"
+                  BorderBrush="{StaticResource MochiBorderBrush}"
+                  BorderThickness="1,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="44" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Background="{StaticResource MochiSidebarMicaBrush}"
+                        BorderBrush="{StaticResource MochiBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="6,0">
+                    <SelectorBar x:Name="RightTabBar"
+                                 VerticalAlignment="Center"
+                                 SelectionChanged="OnRightTabSelectionChanged">
+                        <SelectorBarItem x:Name="TabFilesItem"
+                                         Text="文件"
+                                         Tag="files"
+                                         AutomationProperties.Name="文件面板" />
+                        <SelectorBarItem x:Name="TabBrowserItem"
+                                         Text="浏览器"
+                                         Tag="browser"
+                                         AutomationProperties.Name="浏览器面板" />
+                        <SelectorBarItem x:Name="TabAuditItem"
+                                         Text="审计日志"
+                                         Tag="audit"
+                                         AutomationProperties.Name="审计日志面板" />
+                    </SelectorBar>
+                </Border>
+
+                <ContentControl x:Name="RightTabContent"
+                                Grid.Row="1"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTransitions>
+                        <TransitionCollection>
+                            <ContentThemeTransition />
+                        </TransitionCollection>
+                    </ContentControl.ContentTransitions>
+                </ContentControl>
+            </Grid>
         </Grid>
-    </Grid>
+    </NavigationView>
 </UserControl>

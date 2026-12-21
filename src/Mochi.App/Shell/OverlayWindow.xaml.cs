@@ -27,6 +27,7 @@ public sealed partial class OverlayWindow : Window
     private readonly bool _acrylicSupported;
     private bool _expanded;
     private bool _askTab = true;
+    private bool _suppressTabSelection;
     private bool _dragging;
     private bool _movedDuringDrag;
     private POINT _dragStartCursor;
@@ -346,8 +347,19 @@ public sealed partial class OverlayWindow : Window
 
     private void UpdateTabStyles()
     {
-        AskTabButton.Style = Application.Current.Resources[_askTab ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        CaptureTabButton.Style = Application.Current.Resources[!_askTab ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        var target = _askTab ? AskSelectorItem : CaptureSelectorItem;
+        if (!ReferenceEquals(OverlayTabBar.SelectedItem, target))
+        {
+            _suppressTabSelection = true;
+            try
+            {
+                OverlayTabBar.SelectedItem = target;
+            }
+            finally
+            {
+                _suppressTabSelection = false;
+            }
+        }
 
         AskPane.Visibility = _askTab ? Visibility.Visible : Visibility.Collapsed;
         CapturePane.Visibility = !_askTab ? Visibility.Visible : Visibility.Collapsed;
@@ -655,18 +667,23 @@ public sealed partial class OverlayWindow : Window
         menu.ShowAt(sender as FrameworkElement ?? RootGrid, new FlyoutShowOptions { Placement = placement });
     }
 
-    private void OnAskTabClicked(object sender, RoutedEventArgs e)
+    private void OnOverlayTabSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        _askTab = true;
-        UpdateTabStyles();
-        RenderAskMessages();
-    }
+        if (_suppressTabSelection || sender.SelectedItem is null)
+        {
+            return;
+        }
 
-    private void OnCaptureTabClicked(object sender, RoutedEventArgs e)
-    {
-        _askTab = false;
+        _askTab = ReferenceEquals(sender.SelectedItem, AskSelectorItem);
         UpdateTabStyles();
-        RefreshRecentCaptures();
+        if (_askTab)
+        {
+            RenderAskMessages();
+        }
+        else
+        {
+            RefreshRecentCaptures();
+        }
     }
 
     private void OnCollapseClicked(object sender, RoutedEventArgs e) => SetExpanded(false);

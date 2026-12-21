@@ -69,30 +69,22 @@
                            VerticalAlignment="Center" />
             </StackPanel>
 
-            <!-- 日常 / 工作 分段切换（Fluent 下为无框 SelectorBar 底部指示线风格） -->
-            <Border Grid.Column="1"
-                    Background="{StaticResource MochiSegmentTrackBgBrush}"
-                    BorderBrush="{StaticResource MochiSegmentTrackBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="2"
-                    Height="34"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button x:Name="DailyTabButton"
-                            Content="日常"
-                            Height="28"
-                            Style="{StaticResource SegmentButtonStyle}"
-                            Click="OnDailyClicked"
-                            AutomationProperties.Name="切换到日常模式" />
-                    <Button x:Name="WorkTabButton"
-                            Content="工作"
-                            Height="28"
-                            Style="{StaticResource SegmentButtonStyle}"
-                            Click="OnWorkClicked"
-                            AutomationProperties.Name="切换到工作模式" />
-                </StackPanel>
-            </Border>
+            <!-- 日常 / 工作 原生 SelectorBar -->
+            <SelectorBar x:Name="ModeSelectorBar"
+                         Grid.Column="1"
+                         VerticalAlignment="Center"
+                         SelectionChanged="OnModeSelectionChanged">
+                <SelectorBarItem x:Name="DailySelectorItem"
+                                 Text="日常"
+                                 Tag="Daily"
+                                 Tapped="OnModeItemTapped"
+                                 AutomationProperties.Name="切换到日常模式" />
+                <SelectorBarItem x:Name="WorkSelectorItem"
+                                 Text="工作"
+                                 Tag="Work"
+                                 Tapped="OnModeItemTapped"
+                                 AutomationProperties.Name="切换到工作模式" />
+            </SelectorBar>
 
             <!-- 中央拖拽区 + Ctrl+K 搜索胶囊 -->
             <Grid x:Name="DragRegion"

@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Mochi.App.Features.Chat;
 using Mochi.App.Services;
 using Mochi.Core.AI;
@@ -11,10 +10,15 @@ namespace Mochi.App.Features.Daily;
 
 public sealed partial class DailyShellView : UserControl
 {
+    private const int FixedMenuCount = 6; // 4 个入口 + 分隔线 + 分组标题
+
     private readonly AppHost _host;
     private readonly Window _ownerWindow;
     private readonly DailyShellViewModel _vm;
     private readonly ChatView _chatView;
+    private readonly Dictionary<string, NavigationViewItem> _convItems = new(StringComparer.Ordinal);
+    private string _renderedListKey = "";
+    private bool _suppressNavSelection;
     private CapturesView? _capturesView;
     private NotesView? _notesView;
     private TodosView? _todosView;
@@ -31,7 +35,6 @@ public sealed partial class DailyShellView : UserControl
         _host.Events.Published += OnAppEvent;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
-        ApplyChrome();
         RefreshCounts();
         RefreshModelStatus();
         RefreshConversationList();
@@ -71,8 +74,8 @@ public sealed partial class DailyShellView : UserControl
                 break;
         }
 
-        UpdateNavStyles();
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     public void CreateNewConversation()
@@ -81,8 +84,8 @@ public sealed partial class DailyShellView : UserControl
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
         SectionHost.Content = _chatView;
-        UpdateNavStyles();
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     public void OpenConversation(string conversationId)
@@ -97,8 +100,8 @@ public sealed partial class DailyShellView : UserControl
         _vm.ActiveSection = "chat";
         _chatView.LoadConversation(conv);
         SectionHost.Content = _chatView;
-        UpdateNavStyles();
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     public void OpenChatWithDraft(string text)
@@ -109,8 +112,8 @@ public sealed partial class DailyShellView : UserControl
         _chatView.LoadConversation(conv);
         _chatView.AppendDraftText(text);
         SectionHost.Content = _chatView;
-        UpdateNavStyles();
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     private void RefreshCounts()
@@ -129,64 +132,113 @@ public sealed partial class DailyShellView : UserControl
         _chatView.RefreshProviders();
     }
 
-    private void RefreshConversationList()
+    private void RefreshConversationList(bool force = false)
     {
-        ConversationListPanel.Children.Clear();
         var conversations = _vm.ListConversations();
-        if (conversations.Count == 0)
+        var listKey = string.Join("\n", conversations.Select(c => $"{c.Id}|{c.Pinned}|{c.Title}"));
+        if (!force && listKey == _renderedListKey)
         {
-            ConversationListPanel.Children.Add(new TextBlock
-            {
-                Text = "暂无对话",
-                FontSize = 12,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(10, 12, 10, 0),
-            });
             return;
         }
 
-        foreach (var conv in conversations)
+        _suppressNavSelection = true;
+        try
         {
-            var isSelected = _vm.ActiveSection == "chat" && conv.Id == _vm.ActiveConversationId;
-            var captured = conv;
-
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            if (captured.Pinned)
+            _renderedListKey = listKey;
+            while (NavView.MenuItems.Count > FixedMenuCount)
             {
-                var pinIcon = new FontIcon
-                {
-                    Glyph = "\uE718",
-                    FontSize = 11,
-                    Margin = new Thickness(0, 0, 6, 0),
-                    Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                };
-                row.Children.Add(pinIcon);
+                NavView.MenuItems.RemoveAt(NavView.MenuItems.Count - 1);
             }
 
-            var titleText = new TextBlock
-            {
-                Text = captured.Title,
-                FontSize = 13,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(titleText, 1);
-            row.Children.Add(titleText);
+            _convItems.Clear();
 
-            var btn = new Button
+            if (conversations.Count == 0)
             {
-                Content = row,
-                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
-                Padding = new Thickness(10, 6, 10, 6),
-                ContextFlyout = BuildConversationMenu(captured),
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, captured.Title);
-            btn.Click += (_, _) => OpenConversation(captured.Id);
-            ConversationListPanel.Children.Add(btn);
+                NavView.MenuItems.Add(new NavigationViewItem
+                {
+                    Content = new TextBlock
+                    {
+                        Text = "暂无对话",
+                        FontSize = 12,
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    },
+                    IsEnabled = false,
+                    SelectsOnInvoked = false,
+                });
+                return;
+            }
+
+            foreach (var conv in conversations)
+            {
+                var captured = conv;
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                if (captured.Pinned)
+                {
+                    row.Children.Add(new FontIcon
+                    {
+                        Glyph = "\uE718",
+                        FontSize = 11,
+                        Margin = new Thickness(0, 0, 6, 0),
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                }
+
+                var titleText = new TextBlock
+                {
+                    Text = captured.Title,
+                    FontSize = 13,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(titleText, 1);
+                row.Children.Add(titleText);
+
+                var item = new NavigationViewItem
+                {
+                    Tag = "conv:" + captured.Id,
+                    Content = row,
+                    ContextFlyout = BuildConversationMenu(captured),
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, captured.Title);
+                _convItems[captured.Id] = item;
+                NavView.MenuItems.Add(item);
+            }
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+    }
+
+    private void UpdateNavSelection()
+    {
+        NavigationViewItem? target = _vm.ActiveSection switch
+        {
+            "captures" => NavCapturesItem,
+            "notes" => NavNotesItem,
+            "todos" => NavTodosItem,
+            _ => _vm.ActiveConversationId is { } id && _convItems.TryGetValue(id, out var convItem)
+                ? convItem
+                : NavChatItem,
+        };
+
+        if (ReferenceEquals(NavView.SelectedItem, target))
+        {
+            return;
+        }
+
+        _suppressNavSelection = true;
+        try
+        {
+            NavView.SelectedItem = target;
+        }
+        finally
+        {
+            _suppressNavSelection = false;
         }
     }
 
@@ -251,32 +303,35 @@ public sealed partial class DailyShellView : UserControl
         return menu;
     }
 
-    private void UpdateNavStyles()
+    private void OnNavLoaded(object sender, RoutedEventArgs e)
     {
-        SetNavStyle(NavChatBtn, _vm.ActiveSection == "chat");
-        SetNavStyle(NavCapturesBtn, _vm.ActiveSection == "captures");
-        SetNavStyle(NavNotesBtn, _vm.ActiveSection == "notes");
-        SetNavStyle(NavTodosBtn, _vm.ActiveSection == "todos");
+        _host.Theme.ApplyNavigationChrome(NavView);
+        UpdateNavSelection();
     }
 
-    private void SetNavStyle(Button btn, bool active)
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        btn.Style = Application.Current.Resources[active ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style;
-    }
-
-    private void OnNavClicked(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string section)
+        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not string tag)
         {
-            SelectSection(section);
+            return;
         }
+
+        if (tag.StartsWith("conv:", StringComparison.Ordinal))
+        {
+            OpenConversation(tag["conv:".Length..]);
+            return;
+        }
+
+        SelectSection(tag);
     }
 
     private void OnNewChatClicked(object sender, RoutedEventArgs e) => CreateNewConversation();
-    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+
+    private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        _vm.SearchQuery = ConversationSearchBox.Text;
+        _vm.SearchQuery = sender.Text;
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     private void OnModelStatusClicked(object sender, RoutedEventArgs e) => _host.Navigation.OpenSettings("models");
@@ -289,6 +344,7 @@ public sealed partial class DailyShellView : UserControl
             {
                 case ConversationChangedEvent or ConversationDeletedEvent:
                     RefreshConversationList();
+                    UpdateNavSelection();
                     break;
 
                 case DataChangedEvent:
@@ -298,19 +354,11 @@ public sealed partial class DailyShellView : UserControl
         });
     }
 
-    private void ApplyChrome()
-    {
-        var fluent = _host.Theme.Palette == ThemePalette.Fluent;
-        SidebarPane.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 1, 0);
-        ContentFrame.CornerRadius = fluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
-        ContentFrame.BorderThickness = fluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
-    }
-
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        ApplyChrome();
-        UpdateNavStyles();
-        RefreshConversationList();
+        _host.Theme.ApplyNavigationChrome(NavView);
+        RefreshConversationList(force: true);
+        UpdateNavSelection();
         RefreshModelStatus();
     });
 }

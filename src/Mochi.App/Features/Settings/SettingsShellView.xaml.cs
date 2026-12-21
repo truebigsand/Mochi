@@ -1,7 +1,5 @@
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Mochi.App.Features.Settings.Pages;
 using Mochi.App.Services;
 
@@ -11,8 +9,9 @@ public sealed partial class SettingsShellView : UserControl
 {
     private readonly AppHost _host;
     private readonly Window _ownerWindow;
-    private readonly Dictionary<string, Button> _navButtons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NavigationViewItem> _navItems = new(StringComparer.Ordinal);
     private string _activeSection = "appearance";
+    private bool _suppressNavSelection;
 
     private static readonly (string Group, (string Key, string Glyph, string Label)[] Items)[] Groups =
     [
@@ -40,7 +39,6 @@ public sealed partial class SettingsShellView : UserControl
         _ownerWindow = ownerWindow;
         InitializeComponent();
         BuildNav();
-        ApplyChrome();
         _host.Theme.ThemeChanged += OnThemeChanged;
         SelectSection(_host.Settings.Get(Mochi.Core.Storage.SettingKeys.SettingsSection, "appearance"));
     }
@@ -50,7 +48,7 @@ public sealed partial class SettingsShellView : UserControl
         _activeSection = key;
         _host.Settings.Set(Mochi.Core.Storage.SettingKeys.SettingsSection, key);
         PageHost.Content = CreatePage(key);
-        UpdateNavStyles();
+        UpdateNavSelection();
     }
 
     private UIElement CreatePage(string key) => key switch
@@ -69,68 +67,67 @@ public sealed partial class SettingsShellView : UserControl
 
     private void BuildNav()
     {
-        NavPanel.Children.Clear();
-        _navButtons.Clear();
+        NavView.MenuItems.Clear();
+        _navItems.Clear();
 
         foreach (var (group, items) in Groups)
         {
-            NavPanel.Children.Add(new TextBlock
-            {
-                Text = group,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(10, 10, 0, 3),
-            });
+            NavView.MenuItems.Add(new NavigationViewItemHeader { Content = group });
 
             foreach (var (key, glyph, label) in items)
             {
-                var captured = key;
-                var btn = new Button
+                var item = new NavigationViewItem
                 {
-                    Style = Application.Current.Resources["NavButtonStyle"] as Style,
-                    Content = new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        Spacing = 8,
-                        Children =
-                        {
-                            new FontIcon { Glyph = glyph, FontSize = 13 },
-                            new TextBlock { Text = label, FontSize = 13 },
-                        },
-                    },
+                    Tag = key,
+                    Icon = new FontIcon { Glyph = glyph, FontSize = 14 },
+                    Content = label,
                 };
-                btn.Click += (_, _) => SelectSection(captured);
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, label);
-                _navButtons[key] = btn;
-                NavPanel.Children.Add(btn);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, label);
+                _navItems[key] = item;
+                NavView.MenuItems.Add(item);
             }
         }
     }
 
-    private void UpdateNavStyles()
+    private void UpdateNavSelection()
     {
-        foreach (var (key, btn) in _navButtons)
+        if (!_navItems.TryGetValue(_activeSection, out var target) || ReferenceEquals(NavView.SelectedItem, target))
         {
-            var active = key == _activeSection;
-            btn.Style = Application.Current.Resources[active ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style;
+            return;
         }
+
+        _suppressNavSelection = true;
+        try
+        {
+            NavView.SelectedItem = target;
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+    }
+
+    private void OnNavLoaded(object sender, RoutedEventArgs e)
+    {
+        _host.Theme.ApplyNavigationChrome(NavView);
+        UpdateNavSelection();
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not string key)
+        {
+            return;
+        }
+
+        SelectSection(key);
     }
 
     private void OnBackClicked(object sender, RoutedEventArgs e) => _host.Navigation.CloseSettings();
 
-    private void ApplyChrome()
-    {
-        var fluent = _host.Theme.Palette == Mochi.Core.Domain.ThemePalette.Fluent;
-        SidebarPane.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 1, 0);
-        ContentFrame.CornerRadius = fluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
-        ContentFrame.BorderThickness = fluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
-    }
-
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        ApplyChrome();
-        UpdateNavStyles();
+        _host.Theme.ApplyNavigationChrome(NavView);
         // 仅外观页在切换主题后刷新选中边框，其余设置页依靠画刷原地换色保留表单输入。
         if (_activeSection == "appearance")
         {

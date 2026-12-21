@@ -40,15 +40,9 @@
     <SolidColorBrush x:Key="MochiOverlayBadgeFgBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#ADF7F7F5" />
 
-    <!-- NavigationView / SelectorBar / ContentFrame 语义令牌（Fluent 主题启用蓝色竖线与层级内容框） -->
+    <!-- 列表项选中态与层级内容框令牌 -->
     <SolidColorBrush x:Key="MochiNavActiveBgBrush" Color="#E4E4DF" />
     <SolidColorBrush x:Key="MochiNavActiveBorderBrush" Color="#DCDCD6" />
-    <SolidColorBrush x:Key="MochiNavIndicatorBrush" Color="#00000000" />
-    <SolidColorBrush x:Key="MochiSegmentTrackBgBrush" Color="#F0F0EC" />
-    <SolidColorBrush x:Key="MochiSegmentTrackBorderBrush" Color="#DCDCD6" />
-    <SolidColorBrush x:Key="MochiSegmentActiveBgBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="MochiSegmentActiveBorderBrush" Color="#DCDCD6" />
-    <SolidColorBrush x:Key="MochiSegmentIndicatorBrush" Color="#00000000" />
     <SolidColorBrush x:Key="MochiContentPaneBgBrush" Color="#00000000" />
     <SolidColorBrush x:Key="MochiContentPaneBorderBrush" Color="#00000000" />
 

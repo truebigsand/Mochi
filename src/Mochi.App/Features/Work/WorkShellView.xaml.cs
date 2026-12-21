@@ -1,7 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
 using Mochi.App.Features.Chat;
 using Mochi.App.Services;
 using Mochi.Core.AI;
@@ -17,8 +15,12 @@ public sealed partial class WorkShellView : UserControl
     private readonly ChatView _chatView;
     private readonly FilesPanel _filesPanel;
     private readonly AuditPanel _auditPanel;
+    private readonly Dictionary<string, NavigationViewItem> _convItems = new(StringComparer.Ordinal);
     private BrowserPanel? _browserPanel;
+    private string _renderedListKey = "";
     private bool _suppressWorkspaceChange;
+    private bool _suppressNavSelection;
+    private bool _suppressTabSelection;
 
     public event Action<bool>? RightPanelVisibilityChanged;
 
@@ -47,7 +49,6 @@ public sealed partial class WorkShellView : UserControl
         _host.Events.Published += OnAppEvent;
         _host.Theme.ThemeChanged += OnThemeChanged;
 
-        ApplyChrome();
         RefreshWorkspaces();
         RefreshModelStatus();
         RefreshConversationList();
@@ -73,6 +74,7 @@ public sealed partial class WorkShellView : UserControl
         _auditPanel.SetConversation(conv.Id);
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     public void SelectRightTab(string tab)
@@ -97,7 +99,7 @@ public sealed partial class WorkShellView : UserControl
                 break;
         }
 
-        UpdateRightTabStyles();
+        UpdateRightTabSelection();
     }
 
     private void ApplyRightPanelVisibility()
@@ -138,62 +140,102 @@ public sealed partial class WorkShellView : UserControl
         _chatView.RefreshProviders();
     }
 
-    private void RefreshConversationList()
+    private void RefreshConversationList(bool force = false)
     {
-        ConversationListPanel.Children.Clear();
         var list = _vm.ListConversations();
-        if (list.Count == 0)
+        var listKey = string.Join("\n", list.Select(c => $"{c.Id}|{c.Pinned}|{c.Title}"));
+        if (!force && listKey == _renderedListKey)
         {
-            ConversationListPanel.Children.Add(new TextBlock
-            {
-                Text = "暂无工作对话",
-                FontSize = 12,
-                Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                Margin = new Thickness(10, 12, 10, 0),
-            });
             return;
         }
 
-        foreach (var conv in list)
+        _suppressNavSelection = true;
+        try
         {
-            var captured = conv;
-            var isSelected = captured.Id == _vm.ActiveConversationId;
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _renderedListKey = listKey;
+            NavView.MenuItems.Clear();
+            _convItems.Clear();
 
-            if (captured.Pinned)
+            if (list.Count == 0)
             {
-                row.Children.Add(new FontIcon
+                NavView.MenuItems.Add(new NavigationViewItem
                 {
-                    Glyph = "\uE718",
-                    FontSize = 11,
-                    Margin = new Thickness(0, 0, 6, 0),
-                    Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
-                    VerticalAlignment = VerticalAlignment.Center,
+                    Content = new TextBlock
+                    {
+                        Text = "暂无工作对话",
+                        FontSize = 12,
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                    },
+                    IsEnabled = false,
+                    SelectsOnInvoked = false,
                 });
+                return;
             }
 
-            var titleText = new TextBlock
+            foreach (var conv in list)
             {
-                Text = captured.Title,
-                FontSize = 13,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            Grid.SetColumn(titleText, 1);
-            row.Children.Add(titleText);
+                var captured = conv;
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var btn = new Button
-            {
-                Content = row,
-                Style = Application.Current.Resources[isSelected ? "NavButtonActiveStyle" : "NavButtonStyle"] as Style,
-                Padding = new Thickness(10, 6, 10, 6),
-                ContextFlyout = BuildConversationMenu(captured),
-            };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, captured.Title);
-            btn.Click += (_, _) => OpenConversation(captured.Id);
-            ConversationListPanel.Children.Add(btn);
+                if (captured.Pinned)
+                {
+                    row.Children.Add(new FontIcon
+                    {
+                        Glyph = "\uE718",
+                        FontSize = 11,
+                        Margin = new Thickness(0, 0, 6, 0),
+                        Foreground = _host.Theme.Brush("MochiTextMutedBrush"),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                }
+
+                var titleText = new TextBlock
+                {
+                    Text = captured.Title,
+                    FontSize = 13,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(titleText, 1);
+                row.Children.Add(titleText);
+
+                var item = new NavigationViewItem
+                {
+                    Tag = captured.Id,
+                    Content = row,
+                    ContextFlyout = BuildConversationMenu(captured),
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, captured.Title);
+                _convItems[captured.Id] = item;
+                NavView.MenuItems.Add(item);
+            }
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+    }
+
+    private void UpdateNavSelection()
+    {
+        var target = _vm.ActiveConversationId is { } id && _convItems.TryGetValue(id, out var item)
+            ? item
+            : null;
+        if (ReferenceEquals(NavView.SelectedItem, target))
+        {
+            return;
+        }
+
+        _suppressNavSelection = true;
+        try
+        {
+            NavView.SelectedItem = target;
+        }
+        finally
+        {
+            _suppressNavSelection = false;
         }
     }
 
@@ -258,11 +300,54 @@ public sealed partial class WorkShellView : UserControl
         return menu;
     }
 
-    private void UpdateRightTabStyles()
+    private void UpdateRightTabSelection()
     {
-        TabFilesBtn.Style = Application.Current.Resources[_vm.RightTab == "files" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        TabBrowserBtn.Style = Application.Current.Resources[_vm.RightTab == "browser" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
-        TabAuditBtn.Style = Application.Current.Resources[_vm.RightTab == "audit" ? "SegmentButtonActiveStyle" : "SegmentButtonStyle"] as Style;
+        var target = _vm.RightTab switch
+        {
+            "browser" => TabBrowserItem,
+            "audit" => TabAuditItem,
+            _ => TabFilesItem,
+        };
+        if (ReferenceEquals(RightTabBar.SelectedItem, target))
+        {
+            return;
+        }
+
+        _suppressTabSelection = true;
+        try
+        {
+            RightTabBar.SelectedItem = target;
+        }
+        finally
+        {
+            _suppressTabSelection = false;
+        }
+    }
+
+    private void OnNavLoaded(object sender, RoutedEventArgs e)
+    {
+        _host.Theme.ApplyNavigationChrome(NavView);
+        UpdateNavSelection();
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_suppressNavSelection || args.SelectedItemContainer?.Tag is not string id)
+        {
+            return;
+        }
+
+        OpenConversation(id);
+    }
+
+    private void OnRightTabSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_suppressTabSelection || sender.SelectedItem?.Tag is not string tab)
+        {
+            return;
+        }
+
+        SelectRightTab(tab);
     }
 
     private void OnWorkspaceSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -271,6 +356,7 @@ public sealed partial class WorkShellView : UserControl
         _vm.ActiveWorkspaceId = string.IsNullOrEmpty(ws.Id) ? null : ws.Id;
         _filesPanel.SetRoot(_vm.GetWorkingRoot());
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     private async void OnAddWorkspaceClicked(object sender, RoutedEventArgs e)
@@ -282,6 +368,7 @@ public sealed partial class WorkShellView : UserControl
         RefreshWorkspaces();
         _filesPanel.SetRoot(created.RootPath);
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     private void OnSplitterDragDelta(double horizontalChange)
@@ -301,19 +388,13 @@ public sealed partial class WorkShellView : UserControl
         _vm.RightPanelWidth = 360;
     }
 
-    private void OnRightTabClicked(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string tab)
-        {
-            SelectRightTab(tab);
-        }
-    }
-
     private void OnNewChatClicked(object sender, RoutedEventArgs e) => CreateNewConversation();
-    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+
+    private void OnSearchChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
-        _vm.SearchQuery = SearchBox.Text;
+        _vm.SearchQuery = sender.Text;
         RefreshConversationList();
+        UpdateNavSelection();
     }
 
     private void OnModelStatusClicked(object sender, RoutedEventArgs e) => _host.Navigation.OpenSettings("models");
@@ -322,24 +403,20 @@ public sealed partial class WorkShellView : UserControl
     {
         if (appEvent is ConversationChangedEvent or ConversationDeletedEvent)
         {
-            DispatcherQueue.TryEnqueue(RefreshConversationList);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                RefreshConversationList();
+                UpdateNavSelection();
+            });
         }
-    }
-
-    private void ApplyChrome()
-    {
-        var fluent = _host.Theme.Palette == ThemePalette.Fluent;
-        SidebarPane.BorderThickness = fluent ? new Thickness(0) : new Thickness(0, 0, 1, 0);
-        ContentFrame.CornerRadius = fluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
-        ContentFrame.BorderThickness = fluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
     }
 
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        ApplyChrome();
-        UpdateRightTabStyles();
+        _host.Theme.ApplyNavigationChrome(NavView);
         PanelSplitter.RefreshVisual();
-        RefreshConversationList();
+        RefreshConversationList(force: true);
+        UpdateNavSelection();
         RefreshModelStatus();
         _auditPanel.Refresh();
     });
