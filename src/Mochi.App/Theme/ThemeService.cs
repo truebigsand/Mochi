@@ -15,12 +15,9 @@ public sealed class ThemeService(SettingsRepository settings)
     private readonly UISettings _uiSettings = new();
     private readonly ResourceDictionary _customSystemOverrides = new();
     private readonly Dictionary<string, SolidColorBrush> _ownedSystemBrushes = new(StringComparer.Ordinal);
-    private ResourceDictionary? _activeStyleDict;
-    private bool _usingFluentStyles;
-    private bool _initialized;
+    private bool _overridesAttached;
 
     public event Action? ThemeChanged;
-    public event Action? StyleDictionaryChanged;
 
     public ThemePalette Palette { get; private set; } = ThemePalette.Neutral;
     public ThemeMode Mode { get; private set; } = ThemeMode.System;
@@ -40,7 +37,6 @@ public sealed class ThemeService(SettingsRepository settings)
             }
         };
         Apply(Palette, Mode, persist: false);
-        _initialized = true;
     }
 
     public void RegisterWindow(Window window)
@@ -87,18 +83,14 @@ public sealed class ThemeService(SettingsRepository settings)
         };
 
         var wantsFluent = palette == ThemePalette.Fluent;
-        var styleChanged = _activeStyleDict is null || wantsFluent != _usingFluentStyles;
-        if (styleChanged)
-        {
-            ApplyStyleDictionary(wantsFluent);
-        }
+        var overridesToggled = ToggleSystemOverrides(wantsFluent);
 
         CurrentColors = ResolveCurrentPalette(palette, IsDark);
         MutateResources(CurrentColors, wantsFluent);
 
         foreach (var window in _windows.ToList())
         {
-            ApplyToWindow(window);
+            ApplyToWindow(window, forceThemeRefresh: overridesToggled);
         }
 
         if (persist)
@@ -107,37 +99,32 @@ public sealed class ThemeService(SettingsRepository settings)
             settings.SetThemeMode(mode);
         }
 
-        if (_initialized && styleChanged)
-        {
-            StyleDictionaryChanged?.Invoke();
-            return;
-        }
-
         ThemeChanged?.Invoke();
     }
 
-    private void ApplyStyleDictionary(bool wantsFluent)
+    private bool ToggleSystemOverrides(bool wantsFluent)
     {
         var merged = Application.Current.Resources.MergedDictionaries;
-        if (_activeStyleDict is not null)
-        {
-            merged.Remove(_activeStyleDict);
-        }
-
-        var uri = new Uri(wantsFluent ? "ms-appx:///Theme/Styles.Fluent.xaml" : "ms-appx:///Theme/Styles.xaml");
-        _activeStyleDict = new ResourceDictionary { Source = uri };
-        merged.Add(_activeStyleDict);
-
         if (wantsFluent)
         {
+            if (!_overridesAttached)
+            {
+                return false;
+            }
+
             merged.Remove(_customSystemOverrides);
-        }
-        else if (!merged.Contains(_customSystemOverrides))
-        {
-            merged.Add(_customSystemOverrides);
+            _overridesAttached = false;
+            return true;
         }
 
-        _usingFluentStyles = wantsFluent;
+        if (_overridesAttached)
+        {
+            return false;
+        }
+
+        merged.Add(_customSystemOverrides);
+        _overridesAttached = true;
+        return true;
     }
 
     public ElementTheme CurrentElementTheme => IsDark ? ElementTheme.Dark : ElementTheme.Light;
@@ -147,10 +134,16 @@ public sealed class ThemeService(SettingsRepository settings)
             ? brush
             : new SolidColorBrush(CurrentColors.TextPrimary);
 
-    private void ApplyToWindow(Window window)
+    private void ApplyToWindow(Window window, bool forceThemeRefresh = false)
     {
         if (window.Content is FrameworkElement root)
         {
+            if (forceThemeRefresh)
+            {
+                // 增删系统画刷覆盖字典后，通过轻切 RequestedTheme 触发 {ThemeResource} 原地重算，无需重建窗口。
+                root.RequestedTheme = IsDark ? ElementTheme.Light : ElementTheme.Dark;
+            }
+
             root.RequestedTheme = CurrentElementTheme;
             try
             {
@@ -217,8 +210,6 @@ public sealed class ThemeService(SettingsRepository settings)
         SetBrush(resources, "MochiSurfaceMicaBrush", c.SurfaceMica);
         SetBrush(resources, "MochiSurfaceAltBrush", c.SurfaceAlt);
         SetBrush(resources, "MochiSurfaceHoverBrush", c.SurfaceHover);
-        // 与 SurfaceHover 同 RGB 但 Alpha=0，避免透明态到悬停态过渡时经过灰黑中间帧。
-        SetBrush(resources, "MochiTransparentHoverBrush", Color.FromArgb(0, c.SurfaceHover.R, c.SurfaceHover.G, c.SurfaceHover.B));
         SetBrush(resources, "MochiSurfacePressedBrush", c.SurfacePressed);
         SetBrush(resources, "MochiBorderBrush", c.Border);
         SetBrush(resources, "MochiBorderStrongBrush", c.BorderStrong);
@@ -269,7 +260,6 @@ public sealed class ThemeService(SettingsRepository settings)
         var paneBg = isFluent ? Colors.Transparent : c.SidebarBgMica;
 
         SetBrush(resources, "MochiNavActiveBgBrush", navActiveBg);
-        SetBrush(resources, "MochiNavActiveBorderBrush", isFluent ? Colors.Transparent : c.Border);
         SetBrush(resources, "MochiContentPaneBgBrush", contentPaneBg);
         SetBrush(resources, "MochiContentPaneBorderBrush", isFluent ? contentPaneBorder : Colors.Transparent);
 
@@ -279,6 +269,53 @@ public sealed class ThemeService(SettingsRepository settings)
         }
 
         var sys = _customSystemOverrides;
+        var transparentHover = Color.FromArgb(0, c.SurfaceHover.R, c.SurfaceHover.G, c.SurfaceHover.B);
+
+        // 原生按钮全状态画刷（AccentButton / DefaultButton / SubtleButton），避免悬停往返后文字滞留。
+        SetOrCreateBrush(sys, "AccentButtonBackground", c.Accent);
+        SetOrCreateBrush(sys, "AccentButtonBackgroundPointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "AccentButtonBackgroundPressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "AccentButtonBackgroundDisabled", Color.FromArgb(0x55, c.Accent.R, c.Accent.G, c.Accent.B));
+        SetOrCreateBrush(sys, "AccentButtonBorderBrush", c.Accent);
+        SetOrCreateBrush(sys, "AccentButtonBorderBrushPointerOver", c.AccentHover);
+        SetOrCreateBrush(sys, "AccentButtonBorderBrushPressed", c.AccentPressed);
+        SetOrCreateBrush(sys, "AccentButtonBorderBrushDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "AccentButtonForeground", c.AccentText);
+        SetOrCreateBrush(sys, "AccentButtonForegroundPointerOver", c.AccentText);
+        SetOrCreateBrush(sys, "AccentButtonForegroundPressed", c.AccentText);
+        SetOrCreateBrush(sys, "AccentButtonForegroundDisabled", Color.FromArgb(0xAA, c.AccentText.R, c.AccentText.G, c.AccentText.B));
+
+        SetOrCreateBrush(sys, "ButtonBackground", c.Surface);
+        SetOrCreateBrush(sys, "ButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ButtonBackgroundDisabled", c.SurfaceAlt);
+        SetOrCreateBrush(sys, "ButtonBorderBrush", c.Border);
+        SetOrCreateBrush(sys, "ButtonBorderBrushPointerOver", c.BorderStrong);
+        SetOrCreateBrush(sys, "ButtonBorderBrushPressed", c.BorderStrong);
+        SetOrCreateBrush(sys, "ButtonBorderBrushDisabled", c.Border);
+        SetOrCreateBrush(sys, "ButtonForeground", c.TextPrimary);
+        SetOrCreateBrush(sys, "ButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "ButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "ButtonForegroundDisabled", c.TextMuted);
+
+        SetOrCreateBrush(sys, "SubtleButtonBackground", transparentHover);
+        SetOrCreateBrush(sys, "SubtleButtonBackgroundPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "SubtleButtonBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "SubtleButtonBackgroundDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "SubtleButtonBorderBrush", Colors.Transparent);
+        SetOrCreateBrush(sys, "SubtleButtonBorderBrushPointerOver", Colors.Transparent);
+        SetOrCreateBrush(sys, "SubtleButtonBorderBrushPressed", Colors.Transparent);
+        SetOrCreateBrush(sys, "SubtleButtonBorderBrushDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "SubtleButtonForeground", c.TextSecondary);
+        SetOrCreateBrush(sys, "SubtleButtonForegroundPointerOver", c.TextPrimary);
+        SetOrCreateBrush(sys, "SubtleButtonForegroundPressed", c.TextPrimary);
+        SetOrCreateBrush(sys, "SubtleButtonForegroundDisabled", c.TextMuted);
+
+        SetOrCreateBrush(sys, "CardBackgroundFillColorDefaultBrush", c.Surface);
+        SetOrCreateBrush(sys, "CardStrokeColorDefaultBrush", c.Border);
+        SetOrCreateBrush(sys, "DividerStrokeColorDefaultBrush", c.Border);
+        SetOrCreateBrush(sys, "SystemFillColorCriticalBrush", c.Danger);
+
         SetOrCreateBrush(sys, "NavigationViewExpandedPaneBackground", paneBg);
         SetOrCreateBrush(sys, "NavigationViewDefaultPaneBackground", paneBg);
         SetOrCreateBrush(sys, "NavigationViewTopPaneBackground", Colors.Transparent);

@@ -9,7 +9,6 @@
     <SolidColorBrush x:Key="MochiSurfaceMicaBrush" Color="#C7FFFFFF" />
     <SolidColorBrush x:Key="MochiSurfaceAltBrush" Color="#F0F0EC" />
     <SolidColorBrush x:Key="MochiSurfaceHoverBrush" Color="#E4E4DF" />
-    <SolidColorBrush x:Key="MochiTransparentHoverBrush" Color="#00E4E4DF" />
     <SolidColorBrush x:Key="MochiSurfacePressedBrush" Color="#D8D7D0" />
     <SolidColorBrush x:Key="MochiBorderBrush" Color="#DCDCD6" />
     <SolidColorBrush x:Key="MochiBorderStrongBrush" Color="#C2C1B9" />
@@ -42,7 +41,6 @@
 
     <!-- 列表项选中态与层级内容框令牌 -->
     <SolidColorBrush x:Key="MochiNavActiveBgBrush" Color="#E4E4DF" />
-    <SolidColorBrush x:Key="MochiNavActiveBorderBrush" Color="#DCDCD6" />
     <SolidColorBrush x:Key="MochiContentPaneBgBrush" Color="#00000000" />
     <SolidColorBrush x:Key="MochiContentPaneBorderBrush" Color="#00000000" />
 

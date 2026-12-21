@@ -78,7 +78,6 @@ public partial class App : Application
             };
 
             _host.Navigation.OverlayToggleRequested += ToggleOverlay;
-            _host.Theme.StyleDictionaryChanged += RecreateWindowsForStyleSwitch;
 
             InitializeTray();
 
@@ -129,57 +128,6 @@ public partial class App : Application
         }
 
         _host.Settings.Set(SettingKeys.OverlayVisible, visible);
-    }
-
-    private void RecreateWindowsForStyleSwitch()
-    {
-        if (_host is null || _exiting || _mainWindow is null)
-        {
-            return;
-        }
-
-        // 延后到当前点击事件栈结束后再销毁旧窗口，避免在 Click 回调内关闭所属窗口。
-        _mainWindow.DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_host is null || _exiting)
-            {
-                return;
-            }
-
-            var oldMain = _mainWindow;
-            var oldOverlay = _overlayWindow;
-            var wasInSettings = _host.Navigation.InSettings;
-            var activeMode = _host.Navigation.CurrentMode;
-            var settingsSection = _host.Settings.Get(SettingKeys.SettingsSection, "appearance");
-            var overlayShown = oldOverlay?.IsShown ?? false;
-
-            var nextMain = new MainWindow(_host);
-            _mainWindow = nextMain;
-            CurrentMainWindow = nextMain;
-            _host.Theme.RegisterWindow(nextMain);
-
-            if (wasInSettings)
-            {
-                nextMain.ShowSettings(settingsSection);
-            }
-            else
-            {
-                nextMain.ShowMode(activeMode);
-            }
-
-            var nextOverlay = new OverlayWindow(_host, ShowMainWindow);
-            _overlayWindow = nextOverlay;
-            _host.Theme.RegisterWindow(nextOverlay);
-
-            nextMain.Activate();
-            if (overlayShown)
-            {
-                nextOverlay.ShowOverlay();
-            }
-
-            oldOverlay?.ForceClose();
-            oldMain?.ForceClose();
-        });
     }
 
     public void ApplyOverlayTopmost() => _overlayWindow?.ApplyTopmost();
