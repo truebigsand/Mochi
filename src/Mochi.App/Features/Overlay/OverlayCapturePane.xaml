@@ -31,7 +31,7 @@
                          Padding="2,2"
                          FontSize="13"
                          TextChanged="OnInputTextChanged"
-                         KeyDown="OnInputKeyDown" />
+                         PreviewKeyDown="OnInputKeyDown" />
                 <Grid Grid.Row="1" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

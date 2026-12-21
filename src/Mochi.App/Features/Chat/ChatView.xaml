@@ -180,7 +180,7 @@
                                  MaxHeight="180"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  TextChanged="OnComposerTextChanged"
-                                 KeyDown="OnComposerKeyDown"
+                                 PreviewKeyDown="OnComposerKeyDown"
                                  Paste="OnComposerPaste"
                                  AutomationProperties.Name="对话输入框" />
 
