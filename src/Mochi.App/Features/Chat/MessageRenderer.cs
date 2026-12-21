@@ -28,9 +28,10 @@ public sealed class MessageRenderer(
         var theme = host.Theme;
         var body = new StackPanel { Spacing = 6 };
         var mainText = string.Join("\n", message.Blocks.Where(b => b.Kind == BlockKind.Text && !string.IsNullOrWhiteSpace(b.Text)).Select(b => b.Text));
+        TextBlock? textBlock = null;
         if (!string.IsNullOrWhiteSpace(mainText))
         {
-            body.Children.Add(new TextBlock
+            textBlock = new TextBlock
             {
                 Text = mainText,
                 FontSize = 14,
@@ -38,7 +39,8 @@ public sealed class MessageRenderer(
                 IsTextSelectionEnabled = true,
                 Foreground = theme.Brush("MochiTextBrush"),
                 LineHeight = 22,
-            });
+            };
+            body.Children.Add(textBlock);
         }
 
         var refs = message.Blocks.Where(b => b.Kind == BlockKind.Reference).ToList();
@@ -59,6 +61,14 @@ public sealed class MessageRenderer(
             body.Children.Add(chips);
         }
 
+        (string Label, string Glyph, Action Handler)[] userActions =
+        [
+            ("复制", "\uE8C8", () => CopyText(!string.IsNullOrEmpty(textBlock?.SelectedText) ? textBlock.SelectedText : mainText)),
+            ("撤销到此", "\uE7A7", () => _ = onUndo(message.Seq)),
+            ("分叉", "\uF003", () => _ = onFork(message.Seq)),
+            ("重新生成", "\uE72C", () => _ = onRegenerate(message.Seq)),
+        ];
+
         var bubble = new Border
         {
             Background = theme.Brush("MochiUserBubbleBrush"),
@@ -69,7 +79,12 @@ public sealed class MessageRenderer(
             MaxWidth = Math.Min(640, maxWidth * 0.82),
             HorizontalAlignment = HorizontalAlignment.Right,
             Child = body,
+            ContextFlyout = BuildUserMessageMenu(userActions, theme),
         };
+        if (textBlock is not null)
+        {
+            textBlock.ContextFlyout = BuildUserMessageMenu(userActions, theme);
+        }
 
         var actions = new StackPanel
         {
@@ -78,10 +93,10 @@ public sealed class MessageRenderer(
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 2, 0, 0),
         };
-        actions.Children.Add(MakeMiniAction("复制", () => CopyText(mainText), theme));
-        actions.Children.Add(MakeMiniAction("撤销到此", () => _ = onUndo(message.Seq), theme));
-        actions.Children.Add(MakeMiniAction("分叉", () => _ = onFork(message.Seq), theme));
-        actions.Children.Add(MakeMiniAction("重新生成", () => _ = onRegenerate(message.Seq), theme));
+        actions.Children.Add(MakeIconAction("复制", "\uE8C8", () => CopyText(mainText), theme));
+        actions.Children.Add(MakeIconAction("撤销到此", "\uE7A7", () => _ = onUndo(message.Seq), theme));
+        actions.Children.Add(MakeIconAction("分叉", "\uF003", () => _ = onFork(message.Seq), theme));
+        actions.Children.Add(MakeIconAction("重新生成", "\uE72C", () => _ = onRegenerate(message.Seq), theme));
 
         var container = new StackPanel { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 4) };
         container.Children.Add(bubble);
@@ -530,17 +545,52 @@ public sealed class MessageRenderer(
         return btn;
     }
 
-    private static Button MakeMiniAction(string text, Action onClick, ThemeService theme)
+    private static Button MakeIconAction(string label, string glyph, Action onClick, ThemeService theme)
     {
         var btn = new Button
         {
-            Content = text,
-            Style = Application.Current.Resources["MiniActionButtonStyle"] as Style,
-            FontSize = 11,
-            Padding = new Thickness(7, 2, 7, 2),
+            Style = Application.Current.Resources["IconButtonStyle"] as Style,
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(0),
+            Content = new FontIcon
+            {
+                Glyph = glyph,
+                FontSize = 12,
+                Foreground = theme.Brush("MochiTextSecondaryBrush"),
+            },
         };
+        ToolTipService.SetToolTip(btn, label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, label);
         btn.Click += (_, _) => onClick();
         return btn;
+    }
+
+    private static MenuFlyout BuildUserMessageMenu((string Label, string Glyph, Action Handler)[] items, ThemeService theme)
+    {
+        var menu = new MenuFlyout();
+        foreach (var (label, glyph, handler) in items)
+        {
+            var item = new MenuFlyoutItem
+            {
+                Text = label,
+                Icon = new FontIcon { Glyph = glyph },
+                RequestedTheme = theme.CurrentElementTheme,
+            };
+            item.Click += (_, _) => handler();
+            menu.Items.Add(item);
+        }
+
+        menu.Opening += (_, _) =>
+        {
+            var current = theme.CurrentElementTheme;
+            foreach (var entry in menu.Items)
+            {
+                entry.RequestedTheme = current;
+            }
+        };
+        return menu;
     }
 
     private static void CopyText(string text)
