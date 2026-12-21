@@ -15,7 +15,6 @@ $appProject = Join-Path $repo "src\Mochi.App\Mochi.App.csproj"
 $manifestPath = Join-Path $repo "src\Mochi.App\Package.appxmanifest"
 $outFull = [System.IO.Path]::GetFullPath($OutputDir)
 New-Item -ItemType Directory -Force -Path $outFull | Out-Null
-$artifacts = [System.Collections.Generic.List[string]]::new()
 
 function Invoke-DotNet {
     param([string[]]$Arguments)
@@ -60,6 +59,7 @@ function Load-CertificateForExport {
 
 $resolvedVersion = Resolve-PackageVersion $Version
 $displayVersion = $resolvedVersion.Display
+$fileVersion = $displayVersion.TrimStart('v')
 $msixVersion = $resolvedVersion.Numeric
 Write-Host "== 目标版本：$displayVersion（MSIX：$msixVersion）"
 
@@ -121,10 +121,9 @@ try {
         if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
         Copy-Item -Recurse -Path $builtDir -Destination $publishDir
         Get-ChildItem $publishDir -Filter *.pdb -File -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
-        $zipPath = Join-Path $outFull "Mochi-win-x64.zip"
+        $zipPath = Join-Path $outFull "Mochi-$fileVersion-win-x64.zip"
         if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
         Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
-        $artifacts.Add($zipPath)
         Write-Host "绿色版：$zipPath"
     }
 
@@ -141,14 +140,13 @@ try {
             "-p:AppxSymbolPackageEnabled=false", "-p:WindowsAppSDKSelfContained=true", "-p:SelfContained=true", "-p:PublishTrimmed=false")
         $msixSource = Get-ChildItem $appPackages -Recurse -Filter *.msix -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($null -eq $msixSource) { throw "没有找到生成的 MSIX（$appPackages）" }
-        $msixPath = Join-Path $outFull "Mochi.msix"
+        $msixPath = Join-Path $outFull "Mochi-$fileVersion-x64.msix"
         Copy-Item -Force $msixSource.FullName $msixPath
         $cerPath = Join-Path $outFull "Mochi-Dev.cer"
 
         if ($Unsigned) {
             if (Test-Path $cerPath) { Remove-Item -Force $cerPath }
             Write-Host "未签名 MSIX：$msixPath（安装前需要签名并由系统信任证书）"
-            $artifacts.Add($msixPath)
         }
         else {
             if ([string]::IsNullOrWhiteSpace($CertificatePath)) {
@@ -226,8 +224,6 @@ try {
                 }
             }
 
-            $artifacts.Add($msixPath)
-            $artifacts.Add($cerPath)
             Write-Host "MSIX 已签名：$msixPath"
             Write-Host "配套公开证书：$cerPath"
         }
@@ -243,17 +239,8 @@ finally {
     }
 }
 
-$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$staleVersionPath = Join-Path $outFull "VERSION.txt"
-if (Test-Path $staleVersionPath) { Remove-Item -Force $staleVersionPath }
-
-$hashLines = foreach ($artifact in $artifacts) {
-    $hash = (Get-FileHash -Algorithm SHA256 -Path $artifact).Hash.ToLowerInvariant()
-    "$hash  $(Split-Path -Leaf $artifact)"
-}
-if ($hashLines.Count -gt 0) {
-    $shaPath = Join-Path $outFull "SHA256SUMS.txt"
-    [System.IO.File]::WriteAllText($shaPath, ($hashLines -join "`n") + "`n", $utf8NoBom)
-    Write-Host "校验文件：$shaPath"
+foreach ($stale in @("VERSION.txt", "SHA256SUMS.txt")) {
+    $stalePath = Join-Path $outFull $stale
+    if (Test-Path $stalePath) { Remove-Item -Force $stalePath }
 }
 Write-Host "输出目录：$outFull"

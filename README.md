@@ -41,8 +41,8 @@ Mochi 是一款基于 .NET 10 与 WinUI 3 的 Windows 桌面 AI 助手，提供�
 
 从 GitHub Releases 下载时：
 
-- 绿色版：解压 `Mochi-win-x64.zip` 后运行 `Mochi.exe`（自包含 .NET 与 Windows App SDK 运行时）。
-- MSIX 安装包：若发布包包含配套的 `Mochi-Dev.cer`，先以管理员 PowerShell 将证书导入 `Cert:\LocalMachine\TrustedPeople`，再运行 `Add-AppxPackage .\Mochi.msix`；未附带证书的 MSIX 为未签名包，需使用绿色版或本地签名后安装。
+- 绿色版：解压 `Mochi-<版本>-win-x64.zip` 后运行 `Mochi.exe`（自包含 .NET 与 Windows App SDK 运行时）。
+- MSIX 安装包：若发布包包含配套的 `Mochi-Dev.cer`，先以管理员 PowerShell 将证书导入 `Cert:\LocalMachine\TrustedPeople`，再运行 `Add-AppxPackage .\Mochi-<版本>-x64.msix`；未附带证书的 MSIX 为未签名包，需使用绿色版或本地签名后安装。
 
 源码构建与测试：
 
@@ -53,7 +53,7 @@ dotnet test tests\Mochi.Core.Tests\Mochi.Core.Tests.csproj -c Release
 # 构建无打包绿色版
 dotnet build src\Mochi.App\Mochi.App.csproj -c Release -r win-x64 -p:WindowsPackageType=None
 
-# 打包绿色版 zip、MSIX 与 SHA256SUMS.txt（未提供证书参数时可加 -Unsigned）
+# 打包绿色版 zip 与 MSIX（未提供证书参数时可加 -Unsigned）
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.0.0
 ```
 
