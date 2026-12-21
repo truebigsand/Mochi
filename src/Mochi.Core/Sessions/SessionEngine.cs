@@ -106,6 +106,7 @@ public sealed partial class SessionEngine
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var lease = await _ctx.AcquireRunGateAsync(conversationId, cancellationToken);
         _ctx.RegisterActive(conversationId, linked);
+        string? assistantId = null;
         try
         {
             var approval = _ctx.Approvals.GetByRequestId(conversationId, requestId);
@@ -122,20 +123,29 @@ public sealed partial class SessionEngine
             var conv = _ctx.Conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
             var assistant = _ctx.Conversations.GetMessages(conversationId).FirstOrDefault(m => m.Id == approval.MessageId)
                             ?? throw new InvalidOperationException("待审批的消息不存在。");
-            var resolved = _ctx.ResolveProvider(conv, null);
+            assistantId = assistant.Id;
             var effectiveScope = decision == ApprovalDecision.Denied && scope == ApprovalScope.Session
                 ? ApprovalScope.Once
                 : scope;
 
-            var request = JsonSerializer.Deserialize<ToolApprovalRequestContent>(approval.RequestJson, AIJsonUtilities.DefaultOptions)
-                          ?? throw new InvalidOperationException("审批请求数据损坏。");
+            var pendingForMessage = _ctx.Approvals.ListPending(conversationId)
+                .Where(a => a.MessageId == approval.MessageId)
+                .ToList();
+            var hasOtherPending = pendingForMessage.Any(a => a.Id != approval.Id);
 
-            AIContent responseContent = (decision, effectiveScope) switch
+            // 校验审批数据完整性后再变更状态。
+            _ = BuildApprovalResponse(approval, decision, effectiveScope, reason);
+
+            if (hasOtherPending)
             {
-                (ApprovalDecision.Approved, ApprovalScope.Session or ApprovalScope.Always) => request.CreateAlwaysApproveToolResponse(reason),
-                _ => request.CreateResponse(decision == ApprovalDecision.Approved, reason),
-            };
+                ApplyApprovalPolicy(conv, approval, decision, effectiveScope);
+                _ctx.Approvals.RecordDecision(approval.Id, decision, effectiveScope, reason);
+                _ctx.Publish(new AuditChangedEvent(conversationId));
+                UpdateApprovalBlock(assistant, requestId, decision, effectiveScope, reason, MessageStatus.WaitingApproval);
+                return;
+            }
 
+            var resolved = _ctx.ResolveProvider(conv, null);
             var disposables = new List<IDisposable>();
             SessionTurnRunner.BuiltAgent built;
             try
@@ -145,58 +155,53 @@ public sealed partial class SessionEngine
             catch (OperationCanceledException)
             {
                 _ctx.DisposeAll(disposables);
+                _ctx.Approvals.ExpireDecisions(pendingForMessage.Select(p => p.Id), "用户取消");
                 _runner.FailOrInterruptMessage(assistant, null, canceled: true);
+                _ctx.Publish(new AuditChangedEvent(conversationId));
                 return;
             }
             catch (Exception ex)
             {
                 _ctx.DisposeAll(disposables);
+                _ctx.Approvals.ExpireDecisions(pendingForMessage.Select(p => p.Id), "恢复会话失败");
                 _runner.FailOrInterruptMessage(assistant, ex, canceled: false);
+                _ctx.Publish(new AuditChangedEvent(conversationId));
                 return;
             }
 
             try
             {
                 // 先确认 Agent 构建成功，再持久化 Always/Session 授权规则。
-                if (decision == ApprovalDecision.Approved)
-                {
-                    if (effectiveScope == ApprovalScope.Always)
-                    {
-                        _ctx.ToolPolicies.SetOverride(approval.ToolName, ToolPolicy.Allow);
-                        _ctx.TryWhitelistReadApproval(conv, approval);
-                    }
-                    else if (effectiveScope == ApprovalScope.Session)
-                    {
-                        var allowSet = _ctx.SessionAllow.GetOrAdd(conversationId, _ => new HashSet<string>(StringComparer.Ordinal));
-                        lock (allowSet)
-                        {
-                            allowSet.Add(approval.ToolName);
-                        }
-                    }
-                }
-                else if (effectiveScope == ApprovalScope.Always)
-                {
-                    _ctx.ToolPolicies.SetOverride(approval.ToolName, ToolPolicy.Deny);
-                }
-
+                ApplyApprovalPolicy(conv, approval, decision, effectiveScope);
                 _ctx.Approvals.RecordDecision(approval.Id, decision, effectiveScope, reason);
                 _ctx.Publish(new AuditChangedEvent(conversationId));
 
-                lock (_ctx.GetMessageLock(assistant.Id))
-                {
-                    foreach (var block in assistant.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.RequestId == requestId))
+                assistant = UpdateApprovalBlock(assistant, requestId, decision, effectiveScope, reason, MessageStatus.Streaming);
+
+                var responseContents = _ctx.Approvals.ListByConversation(conversationId)
+                    .Where(a => a.MessageId == assistant.Id)
+                    .OrderBy(a => a.CreatedAt)
+                    .Select(entry =>
                     {
-                        block.Decision = decision.ToString().ToLowerInvariant();
-                        block.Scope = effectiveScope.ToString().ToLowerInvariant();
-                        block.Reason = reason;
-                    }
+                        if (entry.Id == approval.Id)
+                        {
+                            return BuildApprovalResponse(entry, decision, effectiveScope, reason);
+                        }
 
-                    assistant = assistant with { Status = MessageStatus.Streaming };
-                    _ctx.Conversations.UpdateMessage(assistant);
-                    _ctx.PublishMessage(assistant);
-                }
+                        var entryDecision = string.Equals(entry.Decision, "approved", StringComparison.OrdinalIgnoreCase)
+                            ? ApprovalDecision.Approved
+                            : ApprovalDecision.Denied;
+                        var entryScope = entry.Scope?.ToLowerInvariant() switch
+                        {
+                            "always" => ApprovalScope.Always,
+                            "session" => ApprovalScope.Session,
+                            _ => ApprovalScope.Once,
+                        };
+                        return BuildApprovalResponse(entry, entryDecision, entryScope, entry.Reason);
+                    })
+                    .ToList();
 
-                await _runner.RunBuiltTurnAsync(conv, assistant, built, assistant.Seq - 1, new ChatMessage(ChatRole.User, [responseContent]), linked.Token);
+                await _runner.RunBuiltTurnAsync(conv, assistant, built, assistant.Seq - 1, new ChatMessage(ChatRole.User, responseContents), linked.Token);
             }
             finally
             {
@@ -206,7 +211,71 @@ public sealed partial class SessionEngine
         finally
         {
             _ctx.UnregisterActive(conversationId, linked);
+            if (assistantId is not null)
+            {
+                _ctx.MessageLocks.TryRemove(assistantId, out _);
+            }
         }
+    }
+
+    private void ApplyApprovalPolicy(Conversation conv, ApprovalEntry approval, ApprovalDecision decision, ApprovalScope effectiveScope)
+    {
+        if (decision == ApprovalDecision.Approved)
+        {
+            if (effectiveScope == ApprovalScope.Always)
+            {
+                _ctx.ToolPolicies.SetOverride(approval.ToolName, ToolPolicy.Allow);
+                _ctx.TryWhitelistReadApproval(conv, approval);
+            }
+            else if (effectiveScope == ApprovalScope.Session)
+            {
+                var allowSet = _ctx.SessionAllow.GetOrAdd(conv.Id, _ => new HashSet<string>(StringComparer.Ordinal));
+                lock (allowSet)
+                {
+                    allowSet.Add(approval.ToolName);
+                }
+            }
+        }
+        else if (effectiveScope == ApprovalScope.Always)
+        {
+            _ctx.ToolPolicies.SetOverride(approval.ToolName, ToolPolicy.Deny);
+        }
+    }
+
+    private MessageEntry UpdateApprovalBlock(
+        MessageEntry assistant,
+        string requestId,
+        ApprovalDecision decision,
+        ApprovalScope effectiveScope,
+        string? reason,
+        MessageStatus status)
+    {
+        lock (_ctx.GetMessageLock(assistant.Id))
+        {
+            foreach (var block in assistant.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.RequestId == requestId))
+            {
+                block.Decision = decision.ToString().ToLowerInvariant();
+                block.Scope = effectiveScope.ToString().ToLowerInvariant();
+                block.Reason = reason;
+                block.Status = "done";
+            }
+
+            assistant = assistant with { Status = status };
+            _ctx.Conversations.UpdateMessage(assistant);
+            _ctx.PublishMessage(assistant);
+            return assistant;
+        }
+    }
+
+    private static AIContent BuildApprovalResponse(ApprovalEntry approval, ApprovalDecision decision, ApprovalScope scope, string? reason)
+    {
+        var request = JsonSerializer.Deserialize<ToolApprovalRequestContent>(approval.RequestJson, AIJsonUtilities.DefaultOptions)
+                      ?? throw new InvalidOperationException("审批请求数据损坏。");
+        return (decision, scope) switch
+        {
+            (ApprovalDecision.Approved, ApprovalScope.Session or ApprovalScope.Always) => request.CreateAlwaysApproveToolResponse(reason),
+            _ => request.CreateResponse(decision == ApprovalDecision.Approved, reason),
+        };
     }
 
     public async Task CancelTurnAsync(string conversationId)
@@ -228,16 +297,17 @@ public sealed partial class SessionEngine
             return;
         }
 
-        _ctx.Approvals.RecordDecisions(pendingApprovals.Select(p => p.Id), ApprovalDecision.Denied, ApprovalScope.Once, "用户取消");
+        _ctx.Approvals.ExpireDecisions(pendingApprovals.Select(p => p.Id), "用户取消");
 
         var messageIds = pendingApprovals.Select(p => p.MessageId).Distinct(StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         foreach (var msg in _ctx.Conversations.GetMessages(conversationId).Where(m => messageIds.Contains(m.Id)))
         {
             lock (_ctx.GetMessageLock(msg.Id))
             {
-                foreach (var block in msg.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.Decision == "pending"))
+                foreach (var block in msg.Blocks.Where(b => b.Kind is BlockKind.ApprovalRequest or BlockKind.Card && b.Decision == "pending"))
                 {
                     block.Decision = "expired";
+                    block.Status = "done";
                 }
 
                 var updatedMsg = msg with { Status = MessageStatus.Interrupted };

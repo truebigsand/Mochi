@@ -56,13 +56,13 @@ public sealed class GitTools(AgentBuildContext context)
     public Task<string> GitCheckout([Description("目标分支名")] string branch, CancellationToken cancellationToken = default)
     {
         var error = ValidateBranch(branch);
-        return error is not null ? Task.FromResult(error) : RunGitAsync(["checkout", branch], readOnly: false, cancellationToken);
+        return error is not null ? Task.FromResult(error) : RunGitAsync(["checkout", branch.Trim()], readOnly: false, cancellationToken);
     }
 
     public Task<string> GitBranchCreate([Description("新分支名")] string name, CancellationToken cancellationToken = default)
     {
         var error = ValidateBranch(name);
-        return error is not null ? Task.FromResult(error) : RunGitAsync(["checkout", "-b", name], readOnly: false, cancellationToken);
+        return error is not null ? Task.FromResult(error) : RunGitAsync(["checkout", "-b", name.Trim()], readOnly: false, cancellationToken);
     }
 
     internal static string? ValidateBranch(string? name)

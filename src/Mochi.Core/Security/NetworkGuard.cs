@@ -84,6 +84,23 @@ public static class NetworkGuard
                 return true;
             }
 
+            // IPv4-compatible ::/96、Teredo 2001::/32、Benchmarking 2001:2::/48、ORCHID 2001:10::/28 & 2001:20::/28
+            if (bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0
+                && bytes[4] == 0 && bytes[5] == 0 && bytes[6] == 0 && bytes[7] == 0
+                && bytes[8] == 0 && bytes[9] == 0 && bytes[10] == 0 && bytes[11] == 0)
+            {
+                return true;
+            }
+
+            if (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00
+                && (bytes[3] == 0x00
+                    || (bytes[3] == 0x02 && bytes[4] == 0x00 && bytes[5] == 0x00)
+                    || (bytes[3] & 0xF0) == 0x10
+                    || (bytes[3] & 0xF0) == 0x20))
+            {
+                return true;
+            }
+
             // IPv6 ULA fc00::/7、NAT64 64:ff9b::/96 & 64:ff9b:1::/48、6to4 2002::/16、文档 2001:db8::/32、discard 100::/64
             if ((bytes[0] & 0xFE) == 0xFC)
             {

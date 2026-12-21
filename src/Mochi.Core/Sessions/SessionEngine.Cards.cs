@@ -154,6 +154,11 @@ public sealed partial class SessionEngine
                     return false;
                 }
 
+                if (idEl.ValueKind != JsonValueKind.String)
+                {
+                    return false;
+                }
+
                 var qid = idEl.GetString();
                 if (string.IsNullOrWhiteSpace(qid))
                 {
@@ -165,7 +170,9 @@ public sealed partial class SessionEngine
                 if (hasValue || hasValues)
                 {
                     var nonEmpty = hasValues
-                        ? vs.GetArrayLength() > 0
+                        ? vs.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String
+                            ? !string.IsNullOrWhiteSpace(item.GetString())
+                            : item.ValueKind != JsonValueKind.Null)
                         : v.ValueKind != JsonValueKind.String || !string.IsNullOrWhiteSpace(v.GetString());
                     if (nonEmpty)
                     {

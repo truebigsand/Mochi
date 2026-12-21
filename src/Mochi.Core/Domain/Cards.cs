@@ -133,7 +133,17 @@ public static class CardSpecCodec
                 return [];
             }
 
-            return answers.Deserialize<List<CardAnswer>>(Options) ?? [];
+            var raw = answers.Deserialize<List<CardAnswer>>(Options) ?? [];
+            return raw
+                .Where(item => item is not null)
+                .Select(item => new CardAnswer
+                {
+                    Id = item.Id ?? "",
+                    Question = item.Question ?? "",
+                    Type = item.Type ?? "",
+                    Values = item.Values ?? [],
+                })
+                .ToList();
         }
         catch (JsonException)
         {

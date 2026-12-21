@@ -133,12 +133,27 @@ public static class McpJsonImporter
 
     private static Dictionary<string, string> ReadStringMap(JsonElement obj, string name)
     {
-        var map = new Dictionary<string, string>();
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (obj.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.Object)
         {
             foreach (var prop in el.EnumerateObject())
             {
-                map[prop.Name] = prop.Value.ValueKind == JsonValueKind.String ? prop.Value.GetString() ?? "" : prop.Value.GetRawText();
+                if (prop.Value.ValueKind == JsonValueKind.Null)
+                {
+                    continue;
+                }
+
+                var key = prop.Name.Trim();
+                if (key.Length == 0)
+                {
+                    continue;
+                }
+
+                var val = prop.Value.ValueKind == JsonValueKind.String ? prop.Value.GetString() ?? "" : prop.Value.GetRawText();
+                if (!map.TryAdd(key, val))
+                {
+                    throw new ArgumentException($"{name} 存在重复键：{key}（不区分大小写）。");
+                }
             }
         }
 

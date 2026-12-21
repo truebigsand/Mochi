@@ -24,6 +24,9 @@ internal sealed class SessionTurnRunner(
         IReadOnlyList<AttachmentInput> attachments,
         CancellationToken cancellationToken)
     {
+        var pathGuard = ctx.CreatePathGuard(conv);
+        var userChatMessage = ctx.Composer.BuildUserChatMessage(text, references, attachments, pathGuard);
+
         var userBlocks = PromptComposer.BuildUserBlocks(text, references, attachments);
         var userMessage = ctx.Conversations.AppendMessage(conv.Id, MessageRole.User, MessageStatus.Complete, userBlocks, profile.Id);
         ctx.PublishMessage(userMessage);
@@ -31,20 +34,19 @@ internal sealed class SessionTurnRunner(
         var assistant = ctx.Conversations.AppendMessage(conv.Id, MessageRole.Assistant, MessageStatus.Streaming, [], profile.Id);
         ctx.PublishMessage(assistant);
 
-        var newTitle = conv.Title == PromptComposer.DefaultTitle && !string.IsNullOrWhiteSpace(text)
+        var latestConv = ctx.Conversations.Get(conv.Id) ?? conv;
+        var newTitle = latestConv.Title == PromptComposer.DefaultTitle && !string.IsNullOrWhiteSpace(text)
             ? PromptComposer.MakeTitle(text)
-            : conv.Title;
-        var updatedConv = conv with
+            : latestConv.Title;
+        var now = SqliteUtil.NowMs();
+        ctx.Conversations.UpdateTitleAndProvider(latestConv.Id, newTitle, profile.Id, now);
+        var updatedConv = latestConv with
         {
             Title = newTitle,
             ProviderId = profile.Id,
-            UpdatedAt = SqliteUtil.NowMs(),
+            UpdatedAt = now,
         };
-        ctx.Conversations.Update(updatedConv);
         ctx.Publish(new ConversationChangedEvent(updatedConv));
-
-        var pathGuard = ctx.CreatePathGuard(updatedConv);
-        var userChatMessage = ctx.Composer.BuildUserChatMessage(text, references, attachments, pathGuard);
 
         await ExecuteTurnAsync(updatedConv, assistant, userMessage.Seq, profile, apiKey, userChatMessage, cancellationToken);
     }
@@ -162,8 +164,15 @@ internal sealed class SessionTurnRunner(
 
     public void FailOrInterruptMessage(MessageEntry assistant, Exception? error, bool canceled)
     {
+        expirePendingCards(assistant);
         lock (ctx.GetMessageLock(assistant.Id))
         {
+            ExpirePendingApprovalBlocks(assistant);
+            foreach (var block in assistant.Blocks.Where(b => b.Kind == BlockKind.ToolCall && b.Status == "running"))
+            {
+                block.Status = "interrupted";
+            }
+
             if (error is not null)
             {
                 assistant.Blocks.Add(new MessageBlock { Kind = BlockKind.Error, ErrorMessage = error.Message });
@@ -362,6 +371,7 @@ internal sealed class SessionTurnRunner(
         expirePendingCards(state.Assistant);
         lock (ctx.GetMessageLock(state.Assistant.Id))
         {
+            ExpirePendingApprovalBlocks(state.Assistant);
             foreach (var block in state.Assistant.Blocks.Where(b => b.Kind == BlockKind.ToolCall && b.Status == "running"))
             {
                 block.Status = "interrupted";
@@ -483,6 +493,15 @@ internal sealed class SessionTurnRunner(
             Decision = "pending",
             Status = "pending",
         });
+    }
+
+    private static void ExpirePendingApprovalBlocks(MessageEntry assistant)
+    {
+        foreach (var block in assistant.Blocks.Where(b => b.Kind == BlockKind.ApprovalRequest && b.Decision == "pending"))
+        {
+            block.Decision = "expired";
+            block.Status = "done";
+        }
     }
 
     private void AddNotice(TurnState state, string text)

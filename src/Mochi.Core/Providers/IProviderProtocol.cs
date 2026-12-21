@@ -90,6 +90,37 @@ public static class ProviderProtocols
         return uri.ToString().TrimEnd('/');
     }
 
+    private static string AppendPath(string baseUrl, string suffix)
+    {
+        var builder = new UriBuilder(baseUrl);
+        var path = builder.Path.TrimEnd('/');
+        builder.Path = path + suffix;
+        return builder.Uri.ToString();
+    }
+
+    private static (string CleanBaseUrl, string? VersionSegment) StripTrailingPathSegments(string baseUrl, params string[] segments)
+    {
+        var builder = new UriBuilder(baseUrl);
+        var path = builder.Path.TrimEnd('/');
+        foreach (var seg in segments)
+        {
+            if (path.EndsWith(seg, StringComparison.OrdinalIgnoreCase))
+            {
+                builder.Path = path[..^seg.Length].TrimEnd('/');
+                return (builder.Uri.ToString().TrimEnd('/'), seg.TrimStart('/'));
+            }
+        }
+
+        builder.Path = path;
+        return (builder.Uri.ToString().TrimEnd('/'), null);
+    }
+
+    private static bool PathEndsWithSegment(string baseUrl, string segment)
+    {
+        var path = new UriBuilder(baseUrl).Path.TrimEnd('/');
+        return path.EndsWith(segment, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task<HttpResponseMessage> SendGetAsync(
         HttpClient client,
         string url,
@@ -104,19 +135,18 @@ public static class ProviderProtocols
 
     private static async Task<string> ReadCheckedBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var body = await ReadLimitedStringAsync(response.Content, MaxModelListBytes, cancellationToken).ConfigureAwait(false);
-        if (response.IsSuccessStatusCode)
+        if (!response.IsSuccessStatusCode)
         {
-            return body;
+            var code = (int)response.StatusCode;
+            throw response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new InvalidOperationException($"获取模型列表失败（HTTP {code}）：API Key 无效或无权限。"),
+                HttpStatusCode.NotFound => new InvalidOperationException($"获取模型列表失败（HTTP {code}）：接口不支持或 Base URL 不正确。"),
+                _ => new InvalidOperationException($"获取模型列表失败（HTTP {code}）。"),
+            };
         }
 
-        var code = (int)response.StatusCode;
-        throw response.StatusCode switch
-        {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new InvalidOperationException($"获取模型列表失败（HTTP {code}）：API Key 无效或无权限。"),
-            HttpStatusCode.NotFound => new InvalidOperationException($"获取模型列表失败（HTTP {code}）：接口不支持或 Base URL 不正确。"),
-            _ => new InvalidOperationException($"获取模型列表失败（HTTP {code}）。"),
-        };
+        return await ReadLimitedStringAsync(response.Content, MaxModelListBytes, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string> ReadLimitedStringAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
@@ -156,16 +186,25 @@ public static class ProviderProtocols
         var body = await ReadCheckedBodyAsync(response, cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(body);
         var list = new List<string>();
-        if (doc.RootElement.TryGetProperty(arrayProperty, out var array) && array.ValueKind == JsonValueKind.Array)
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty(arrayProperty, out var array)
+            && array.ValueKind == JsonValueKind.Array)
         {
             foreach (var item in array.EnumerateArray())
             {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
                 if (filter is not null && !filter(item))
                 {
                     continue;
                 }
 
-                if (item.TryGetProperty(itemProperty, out var valEl) && valEl.GetString() is { Length: > 0 } raw)
+                if (item.TryGetProperty(itemProperty, out var valEl)
+                    && valEl.ValueKind == JsonValueKind.String
+                    && valEl.GetString() is { Length: > 0 } raw)
                 {
                     list.Add(transform is null ? raw : transform(raw));
                 }
@@ -206,10 +245,10 @@ public static class ProviderProtocols
                 }
             }
 
-            using var response = await SendGetAsync(client, cleanBase + "/models", ApplyAuth, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotFound && !cleanBase.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+            using var response = await SendGetAsync(client, AppendPath(cleanBase, "/models"), ApplyAuth, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound && !PathEndsWithSegment(cleanBase, "/v1"))
             {
-                using var fallback = await SendGetAsync(client, cleanBase + "/v1/models", ApplyAuth, cancellationToken).ConfigureAwait(false);
+                using var fallback = await SendGetAsync(client, AppendPath(cleanBase, "/v1/models"), ApplyAuth, cancellationToken).ConfigureAwait(false);
                 return await ParseStringFieldListAsync(fallback, "data", "id", null, null, cancellationToken).ConfigureAwait(false);
             }
 
@@ -246,7 +285,9 @@ public static class ProviderProtocols
             var options = new Anthropic.Core.ClientOptions { ApiKey = apiKey };
             if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
             {
-                options.BaseUrl = RequireHttpUri(profile.BaseUrl, "Base URL").ToString().TrimEnd('/');
+                var rawBase = RequireHttpUri(profile.BaseUrl, "Base URL").ToString().TrimEnd('/');
+                var (stripped, _) = StripTrailingPathSegments(rawBase, "/v1");
+                options.BaseUrl = stripped;
             }
 
             return new AnthropicClient(options).AsIChatClient(profile.Model);
@@ -256,7 +297,9 @@ public static class ProviderProtocols
         {
             Require(apiKey, "API Key");
             var cleanBase = ResolveCleanBaseUrl(baseUrl, DefaultAnthropicBaseUrl);
-            var url = cleanBase.EndsWith("/v1", StringComparison.OrdinalIgnoreCase) ? cleanBase + "/models" : cleanBase + "/v1/models";
+            var url = PathEndsWithSegment(cleanBase, "/v1")
+                ? AppendPath(cleanBase, "/models")
+                : AppendPath(cleanBase, "/v1/models");
             using var response = await SendGetAsync(client, url, req =>
             {
                 req.Headers.TryAddWithoutValidation("x-api-key", apiKey);
@@ -278,10 +321,15 @@ public static class ProviderProtocols
             HttpOptions? httpOptions = null;
             if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
             {
-                var baseUri = RequireHttpUri(profile.BaseUrl, "Base URL").ToString().TrimEnd('/');
-                if (!string.Equals(baseUri, DefaultGeminiBaseUrl, StringComparison.OrdinalIgnoreCase))
+                var rawBase = RequireHttpUri(profile.BaseUrl, "Base URL").ToString().TrimEnd('/');
+                var (stripped, version) = StripTrailingPathSegments(rawBase, "/v1beta", "/v1");
+                if (!string.Equals(stripped, DefaultGeminiBaseUrl, StringComparison.OrdinalIgnoreCase) || version is not null)
                 {
-                    httpOptions = new HttpOptions { BaseUrl = baseUri };
+                    httpOptions = new HttpOptions
+                    {
+                        BaseUrl = stripped,
+                        ApiVersion = version,
+                    };
                 }
             }
 
@@ -292,9 +340,9 @@ public static class ProviderProtocols
         {
             Require(apiKey, "API Key");
             var cleanBase = ResolveCleanBaseUrl(baseUrl, DefaultGeminiBaseUrl);
-            var url = cleanBase.EndsWith("/v1beta", StringComparison.OrdinalIgnoreCase) || cleanBase.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-                ? cleanBase + "/models"
-                : cleanBase + "/v1beta/models";
+            var url = PathEndsWithSegment(cleanBase, "/v1beta") || PathEndsWithSegment(cleanBase, "/v1")
+                ? AppendPath(cleanBase, "/models")
+                : AppendPath(cleanBase, "/v1beta/models");
             using var response = await SendGetAsync(client, url, req =>
             {
                 req.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
@@ -317,7 +365,7 @@ public static class ProviderProtocols
 
             foreach (var m in methods.EnumerateArray())
             {
-                if (string.Equals(m.GetString(), "generateContent", StringComparison.Ordinal))
+                if (m.ValueKind == JsonValueKind.String && string.Equals(m.GetString(), "generateContent", StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -341,7 +389,7 @@ public static class ProviderProtocols
         public async Task<IReadOnlyList<string>> FetchModelsAsync(HttpClient client, string? baseUrl, string apiKey, CancellationToken cancellationToken)
         {
             var cleanBase = ResolveCleanBaseUrl(baseUrl, null);
-            using var response = await SendGetAsync(client, cleanBase + "/api/tags", null, cancellationToken).ConfigureAwait(false);
+            using var response = await SendGetAsync(client, AppendPath(cleanBase, "/api/tags"), null, cancellationToken).ConfigureAwait(false);
             return await ParseStringFieldListAsync(response, "models", "name", null, null, cancellationToken).ConfigureAwait(false);
         }
     }

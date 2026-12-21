@@ -108,26 +108,86 @@ public sealed class ConversationRepository(Database db, AttachmentStore attachme
             return List();
         }
 
-        using var connection = db.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT DISTINCT c.id, c.title, c.mode, c.origin, c.workspace_id, c.provider_id, c.pinned, c.snapshot_json, c.enabled_tool_groups_json, c.created_at, c.updated_at
-            FROM conversations c
-            LEFT JOIN messages m ON m.conversation_id = c.id
-            WHERE c.title LIKE $q ESCAPE '\' OR m.blocks_json LIKE $q ESCAPE '\'
-            ORDER BY c.pinned DESC, c.updated_at DESC
-            LIMIT $limit
-            """;
-        command.Parameters.AddWithValue("$q", SqliteUtil.LikePattern(trimmed));
-        command.Parameters.AddWithValue("$limit", limit);
-        using var reader = command.ExecuteReader();
+        var candidates = List();
         var list = new List<Conversation>();
-        while (reader.Read())
+        using var connection = db.Open();
+        foreach (var conv in candidates)
         {
-            list.Add(MapConversation(reader));
+            if (list.Count >= limit)
+            {
+                break;
+            }
+
+            if (conv.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                list.Add(conv);
+                continue;
+            }
+
+            if (ConversationMessagesContainText(connection, conv.Id, trimmed))
+            {
+                list.Add(conv);
+            }
         }
 
         return list;
+    }
+
+    private static bool ConversationMessagesContainText(SqliteConnection connection, string conversationId, string query)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT blocks_json FROM messages WHERE conversation_id = $cid ORDER BY seq ASC";
+        command.Parameters.AddWithValue("$cid", conversationId);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            List<MessageBlock> blocks;
+            try
+            {
+                blocks = JsonSerializer.Deserialize<List<MessageBlock>>(reader.GetString(0), JsonDefaults.Options) ?? [];
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            foreach (var block in blocks)
+            {
+                var candidate = block.Kind switch
+                {
+                    BlockKind.Text => block.Text,
+                    BlockKind.Reference => block.Text,
+                    BlockKind.Attachment => block.FileName,
+                    BlockKind.Card => block.Text,
+                    BlockKind.Error => block.ErrorMessage,
+                    _ => null,
+                };
+                if (!string.IsNullOrEmpty(candidate) && candidate.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            var joinedText = string.Join("\n", blocks.Where(b => b.Kind == BlockKind.Text && !string.IsNullOrEmpty(b.Text)).Select(b => b.Text));
+            if (joinedText.Length > 0 && joinedText.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void UpdateTitleAndProvider(string id, string title, string? providerId, long updatedAt)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE conversations SET title = $title, provider_id = $prov, updated_at = $updated WHERE id = $id";
+        command.Parameters.AddWithValue("$title", title.Trim());
+        command.Parameters.AddWithValue("$prov", (object?)providerId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$updated", updatedAt);
+        command.Parameters.AddWithValue("$id", id);
+        command.ExecuteNonQuery();
     }
 
     public void Update(Conversation conv)
@@ -411,13 +471,15 @@ public sealed class ConversationRepository(Database db, AttachmentStore attachme
             }
         }
 
+        var now = SqliteUtil.NowMs();
         foreach (var message in affected)
         {
             foreach (var block in message.Blocks)
             {
-                if (block.Kind == BlockKind.Card && block.Decision == "pending")
+                if (block.Kind is BlockKind.Card or BlockKind.ApprovalRequest && block.Decision == "pending")
                 {
                     block.Decision = "expired";
+                    block.Status = "done";
                 }
 
                 if (block.Kind == BlockKind.ToolCall && block.Status == "running")
@@ -427,6 +489,12 @@ public sealed class ConversationRepository(Database db, AttachmentStore attachme
             }
 
             UpdateMessageCore(connection, transaction, message with { Status = MessageStatus.Interrupted });
+            using var expireApprovals = connection.CreateCommand();
+            expireApprovals.Transaction = transaction;
+            expireApprovals.CommandText = "UPDATE approvals SET decision = 'expired', scope = 'once', reason = '应用重启后已过期', decided_at = $now WHERE message_id = $mid AND decision IS NULL";
+            expireApprovals.Parameters.AddWithValue("$now", now);
+            expireApprovals.Parameters.AddWithValue("$mid", message.Id);
+            expireApprovals.ExecuteNonQuery();
         }
 
         transaction.Commit();

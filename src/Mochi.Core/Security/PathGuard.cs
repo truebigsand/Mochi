@@ -189,6 +189,11 @@ public sealed class PathGuard
             return false;
         }
 
+        if (!IsLinkReparsePoint(fullPath))
+        {
+            return false;
+        }
+
         try
         {
             FileSystemInfo info = (attributes & FileAttributes.Directory) != 0
@@ -247,6 +252,61 @@ public sealed class PathGuard
 
         return result.StartsWith("\\\\?\\", StringComparison.Ordinal) ? result[4..] : result;
     }
+
+    internal static bool IsLinkReparsePoint(string fullPath)
+    {
+        var queryPath = Path.TrimEndingDirectorySeparator(fullPath);
+        if (string.IsNullOrEmpty(queryPath) || IsDiskRoot(fullPath))
+        {
+            return false;
+        }
+
+        var handle = FindFirstFileW(queryPath, out var data);
+        if (handle == new IntPtr(-1))
+        {
+            return false;
+        }
+
+        try
+        {
+            if ((data.dwFileAttributes & (uint)FileAttributes.ReparsePoint) == 0)
+            {
+                return false;
+            }
+
+            return data.dwReserved0 is IoReparseTagMountPoint or IoReparseTagSymlink;
+        }
+        finally
+        {
+            FindClose(handle);
+        }
+    }
+
+    private const uint IoReparseTagMountPoint = 0xA0000003;
+    private const uint IoReparseTagSymlink = 0xA000000C;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Win32FindDataW
+    {
+        public uint dwFileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftCreationTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftLastAccessTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftLastWriteTime;
+        public uint nFileSizeHigh;
+        public uint nFileSizeLow;
+        public uint dwReserved0;
+        public uint dwReserved1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string cFileName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
+        public string cAlternateFileName;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr FindFirstFileW(string lpFileName, out Win32FindDataW lpFindFileData);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FindClose(IntPtr hFindFile);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);

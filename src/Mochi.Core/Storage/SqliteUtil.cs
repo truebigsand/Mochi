@@ -31,14 +31,34 @@ public static class SqliteUtil
 
     public static long StartOfLocalDayMs(DateTime localDate)
     {
-        var start = new DateTime(localDate.Year, localDate.Month, localDate.Day, 0, 0, 0, 0, DateTimeKind.Local);
-        return new DateTimeOffset(start).ToUnixTimeMilliseconds();
+        var tz = TimeZoneInfo.Local;
+        var start = new DateTime(localDate.Year, localDate.Month, localDate.Day, 0, 0, 0, 0, DateTimeKind.Unspecified);
+        var limit = start.AddDays(1);
+        while (tz.IsInvalidTime(start) && start < limit)
+        {
+            start = start.AddMinutes(1);
+        }
+
+        var offset = tz.IsAmbiguousTime(start)
+            ? tz.GetAmbiguousTimeOffsets(start).Max()
+            : tz.GetUtcOffset(start);
+        return new DateTimeOffset(start, offset).ToUnixTimeMilliseconds();
     }
 
     public static long EndOfLocalDayMs(DateTime localDate)
     {
-        var end = new DateTime(localDate.Year, localDate.Month, localDate.Day, 23, 59, 59, 999, DateTimeKind.Local);
-        return new DateTimeOffset(end).ToUnixTimeMilliseconds();
+        var tz = TimeZoneInfo.Local;
+        var start = new DateTime(localDate.Year, localDate.Month, localDate.Day, 0, 0, 0, 0, DateTimeKind.Unspecified);
+        var end = new DateTime(localDate.Year, localDate.Month, localDate.Day, 23, 59, 59, 999, DateTimeKind.Unspecified);
+        while (tz.IsInvalidTime(end) && end > start)
+        {
+            end = end.AddMinutes(-1);
+        }
+
+        var offset = tz.IsAmbiguousTime(end)
+            ? tz.GetAmbiguousTimeOffsets(end).Min()
+            : tz.GetUtcOffset(end);
+        return new DateTimeOffset(end, offset).ToUnixTimeMilliseconds();
     }
 }
 

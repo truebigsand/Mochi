@@ -31,10 +31,26 @@ public sealed class AttachmentStore(string dataRoot)
         var dir = AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId);
         Directory.CreateDirectory(dir);
         var storedPath = Path.Combine(dir, id + ext);
-        await using (var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
-        await using (var dst = new FileStream(storedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        try
         {
+            await using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            await using var dst = new FileStream(storedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
             await src.CopyToAsync(dst, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(storedPath))
+                {
+                    File.Delete(storedPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            throw;
         }
 
         return new AttachmentInput(id, fileName, mediaType, storedPath);

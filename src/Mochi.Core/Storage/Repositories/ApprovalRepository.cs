@@ -91,6 +91,12 @@ public sealed class ApprovalRepository(Database db)
             });
 
     public void RecordDecisions(IEnumerable<string> ids, ApprovalDecision decision, ApprovalScope scope, string? reason = null)
+        => UpdateDecisionTexts(ids, decision == ApprovalDecision.Approved ? "approved" : "denied", scope.ToString().ToLowerInvariant(), reason);
+
+    public void ExpireDecisions(IEnumerable<string> ids, string? reason = null)
+        => UpdateDecisionTexts(ids, "expired", "once", reason);
+
+    private void UpdateDecisionTexts(IEnumerable<string> ids, string decisionText, string scopeText, string? reason)
     {
         var idList = ids.ToList();
         if (idList.Count == 0)
@@ -99,15 +105,13 @@ public sealed class ApprovalRepository(Database db)
         }
 
         var now = SqliteUtil.NowMs();
-        var decisionText = decision == ApprovalDecision.Approved ? "approved" : "denied";
-        var scopeText = scope.ToString().ToLowerInvariant();
         SqliteExecutor.InTransaction(db, (connection, transaction) =>
         {
             foreach (var id in idList)
             {
                 using var command = connection.CreateCommand();
                 command.Transaction = transaction;
-                command.CommandText = "UPDATE approvals SET decision = $decision, scope = $scope, reason = $reason, decided_at = $now WHERE id = $id";
+                command.CommandText = "UPDATE approvals SET decision = $decision, scope = $scope, reason = $reason, decided_at = $now WHERE id = $id AND decision IS NULL";
                 command.Parameters.AddWithValue("$decision", decisionText);
                 command.Parameters.AddWithValue("$scope", scopeText);
                 command.Parameters.AddWithValue("$reason", (object?)reason ?? DBNull.Value);

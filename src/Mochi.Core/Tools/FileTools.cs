@@ -490,17 +490,19 @@ public sealed class FileTools(AgentBuildContext context)
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.ReparsePoint,
+            AttributesToSkip = 0,
         };
         return new FileSystemEnumerable<string>(
             root,
             (ref FileSystemEntry entry) => entry.ToFullPath(),
             options)
         {
-            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                !entry.IsDirectory
+                && ((entry.Attributes & FileAttributes.ReparsePoint) == 0 || !PathGuard.IsLinkReparsePoint(entry.ToFullPath())),
             ShouldRecursePredicate = (ref FileSystemEntry entry) =>
-                (entry.Attributes & FileAttributes.ReparsePoint) == 0
-                && !SkippedDirectories.Contains(entry.FileName.ToString()),
+                !SkippedDirectories.Contains(entry.FileName.ToString())
+                && ((entry.Attributes & FileAttributes.ReparsePoint) == 0 || !PathGuard.IsLinkReparsePoint(entry.ToFullPath())),
         };
     }
 

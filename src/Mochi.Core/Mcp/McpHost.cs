@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,7 @@ public sealed class McpHost(ILogger<McpHost>? logger = null) : IAsyncDisposable
     private const int MaxConcurrentConnects = 4;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _disposeCts = new();
     private readonly List<Task> _pendingDisposals = [];
     private readonly object _disposalLock = new();
     private List<McpClient> _clients = [];
@@ -44,54 +46,73 @@ public sealed class McpHost(ILogger<McpHost>? logger = null) : IAsyncDisposable
 
             var enabled = configs.Where(item => item.Enabled).ToList();
             using var concurrency = new SemaphoreSlim(MaxConcurrentConnects, MaxConcurrentConnects);
-            var results = await Task.WhenAll(enabled.Select(async config =>
+            var createdClients = new ConcurrentBag<McpClient>();
+            var committed = false;
+            try
             {
-                await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
+                var results = await Task.WhenAll(enabled.Select(async config =>
                 {
-                    return await ConnectSingleAsync(config, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    concurrency.Release();
-                }
-            })).ConfigureAwait(false);
-
-            var newClients = new List<McpClient>();
-            var newTools = new List<AIFunction>();
-            var usedNames = new HashSet<string>(StringComparer.Ordinal);
-            var newAutoAllow = new HashSet<string>(StringComparer.Ordinal);
-            var newErrors = new List<string>();
-
-            foreach (var result in results)
-            {
-                newErrors.AddRange(result.Errors);
-                if (result.Client is not null)
-                {
-                    newClients.Add(result.Client);
-                }
-
-                foreach (var (rawTool, nameCandidate, isAutoAllow) in result.Tools)
-                {
-                    var uniqueName = MakeUniqueName(nameCandidate, usedNames);
-                    var renamed = rawTool.WithName(uniqueName).WithDescription($"[{result.ServerName}] " + (rawTool.Description ?? rawTool.Name));
-                    newTools.Add(renamed);
-                    if (isAutoAllow)
+                    await concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
                     {
-                        newAutoAllow.Add(uniqueName);
+                        var result = await ConnectSingleAsync(config, cancellationToken).ConfigureAwait(false);
+                        if (result.Client is not null)
+                        {
+                            createdClients.Add(result.Client);
+                        }
+
+                        return result;
+                    }
+                    finally
+                    {
+                        concurrency.Release();
+                    }
+                })).ConfigureAwait(false);
+
+                var newClients = new List<McpClient>();
+                var newTools = new List<AIFunction>();
+                var usedNames = new HashSet<string>(StringComparer.Ordinal);
+                var newAutoAllow = new HashSet<string>(StringComparer.Ordinal);
+                var newErrors = new List<string>();
+
+                foreach (var result in results)
+                {
+                    newErrors.AddRange(result.Errors);
+                    if (result.Client is not null)
+                    {
+                        newClients.Add(result.Client);
+                    }
+
+                    foreach (var (rawTool, nameCandidate, isAutoAllow) in result.Tools)
+                    {
+                        var uniqueName = MakeUniqueName(nameCandidate, usedNames);
+                        var renamed = rawTool.WithName(uniqueName).WithDescription($"[{result.ServerName}] " + (rawTool.Description ?? rawTool.Name));
+                        newTools.Add(renamed);
+                        if (isAutoAllow)
+                        {
+                            newAutoAllow.Add(uniqueName);
+                        }
                     }
                 }
+
+                var oldClients = _clients;
+                _clients = newClients;
+                Volatile.Write(ref _tools, newTools);
+                Volatile.Write(ref _autoAllow, newAutoAllow);
+                Volatile.Write(ref _errors, newErrors);
+                committed = true;
+
+                if (oldClients.Count > 0)
+                {
+                    ScheduleDeferredDispose(oldClients);
+                }
             }
-
-            var oldClients = _clients;
-            _clients = newClients;
-            Volatile.Write(ref _tools, newTools);
-            Volatile.Write(ref _autoAllow, newAutoAllow);
-            Volatile.Write(ref _errors, newErrors);
-
-            if (oldClients.Count > 0)
+            finally
             {
-                ScheduleDeferredDispose(oldClients);
+                if (!committed && !createdClients.IsEmpty)
+                {
+                    await DisposeListAsync([.. createdClients]).ConfigureAwait(false);
+                }
             }
         }
         finally
@@ -162,6 +183,14 @@ public sealed class McpHost(ILogger<McpHost>? logger = null) : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        try
+        {
+            _disposeCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -187,15 +216,24 @@ public sealed class McpHost(ILogger<McpHost>? logger = null) : IAsyncDisposable
         {
             await Task.WhenAll(pending).ConfigureAwait(false);
         }
+
+        _disposeCts.Dispose();
     }
 
     private void ScheduleDeferredDispose(List<McpClient> oldClients)
     {
+        var token = _disposeCts.Token;
         var task = Task.Run(async () =>
         {
             if (!_disposed)
             {
-                await Task.Delay(DeferredDisposeDelay).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(DeferredDisposeDelay, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
             }
 
             await DisposeListAsync(oldClients).ConfigureAwait(false);

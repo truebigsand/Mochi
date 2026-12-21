@@ -88,6 +88,11 @@ public sealed class WebSearchClient
             }
 
             using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return $"错误：{provider.DisplayName} 返回了无效的 JSON 响应。";
+            }
+
             var results = provider.ParseResults(document.RootElement, maxResults);
             return results.Count == 0
                 ? $"{provider.DisplayName} 搜索「{query}」无结果。"

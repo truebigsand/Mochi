@@ -49,8 +49,10 @@ public static class ProcessExecutor
             throw new InvalidOperationException("无法启动进程：" + fileName);
         }
 
-        var stdoutTask = ReadLimitedAsync(process.StandardOutput, MaxOutputChars);
-        var stderrTask = ReadLimitedAsync(process.StandardError, MaxOutputChars);
+        var stdoutBuilder = new StringBuilder();
+        var stderrBuilder = new StringBuilder();
+        var stdoutTask = ReadLimitedAsync(process.StandardOutput, stdoutBuilder, MaxOutputChars);
+        var stderrTask = ReadLimitedAsync(process.StandardError, stderrBuilder, MaxOutputChars);
         using var timeoutSource = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeoutSource.Token, cancellationToken);
         var timedOut = false;
@@ -75,8 +77,8 @@ public static class ProcessExecutor
             }
         }
 
-        var stdout = await SafeReadAsync(stdoutTask).ConfigureAwait(false);
-        var stderr = await SafeReadAsync(stderrTask).ConfigureAwait(false);
+        var stdout = await SafeReadAsync(stdoutTask, stdoutBuilder).ConfigureAwait(false);
+        var stderr = await SafeReadAsync(stderrTask, stderrBuilder).ConfigureAwait(false);
         var exitCode = timedOut || canceled ? -1 : process.ExitCode;
         return new ProcessResult(exitCode, stdout, stderr, timedOut, canceled);
     }
@@ -95,9 +97,8 @@ public static class ProcessExecutor
         }
     }
 
-    private static async Task<string> ReadLimitedAsync(StreamReader reader, int maxChars)
+    private static async Task ReadLimitedAsync(StreamReader reader, StringBuilder builder, int maxChars)
     {
-        var builder = new StringBuilder();
         var buffer = new char[4096];
         var truncated = false;
         while (true)
@@ -108,30 +109,34 @@ public static class ProcessExecutor
                 break;
             }
 
-            if (builder.Length < maxChars)
+            lock (builder)
             {
-                var remaining = maxChars - builder.Length;
-                builder.Append(buffer, 0, Math.Min(read, remaining));
-                if (read > remaining)
+                if (builder.Length < maxChars)
+                {
+                    var remaining = maxChars - builder.Length;
+                    builder.Append(buffer, 0, Math.Min(read, remaining));
+                    if (read > remaining)
+                    {
+                        truncated = true;
+                    }
+                }
+                else
                 {
                     truncated = true;
                 }
-            }
-            else
-            {
-                truncated = true;
             }
         }
 
         if (truncated)
         {
-            builder.Append("\n…（输出过大，已截断）");
+            lock (builder)
+            {
+                builder.Append("\n…（输出过大，已截断）");
+            }
         }
-
-        return builder.ToString();
     }
 
-    private static async Task<string> SafeReadAsync(Task<string> task)
+    private static async Task<string> SafeReadAsync(Task task, StringBuilder builder)
     {
         try
         {
@@ -141,19 +146,24 @@ public static class ProcessExecutor
             if (completed == task)
             {
                 delayCts.Cancel();
-                return await task.ConfigureAwait(false);
+                await task.ConfigureAwait(false);
             }
-
-            _ = task.ContinueWith(
-                static t => _ = t.Exception,
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
-            return "";
+            else
+            {
+                _ = task.ContinueWith(
+                    static t => _ = t.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
         {
-            return "";
+        }
+
+        lock (builder)
+        {
+            return builder.ToString();
         }
     }
 }

@@ -76,7 +76,11 @@ public sealed class SettingsRepository(Database db, string dataRoot)
         return AppPaths.DefaultWorkingDirectory;
     }
 
-    public void SetDefaultWorkingDirectory(string path) => Set(SettingKeys.DefaultWorkingDirectory, Path.GetFullPath(path));
+    public void SetDefaultWorkingDirectory(string path)
+    {
+        var normalized = ValidateDirectory(path, "默认工作目录");
+        Set(SettingKeys.DefaultWorkingDirectory, normalized);
+    }
 
     public List<string> GetWhitelistDirectories()
     {
@@ -88,14 +92,7 @@ public sealed class SettingsRepository(Database db, string dataRoot)
 
     public bool AddWhitelistDirectory(string path)
     {
-        var normalized = PathGuard.Normalize(path);
-        var normalizedDataRoot = PathGuard.Normalize(dataRoot);
-        if (PathGuard.IsDiskRoot(normalized)
-            || PathGuard.IsWithin(normalized, normalizedDataRoot)
-            || PathGuard.IsWithin(normalizedDataRoot, normalized))
-        {
-            throw new InvalidOperationException("不允许将磁盘根目录、应用数据目录或其上级/子目录加入白名单。");
-        }
+        var normalized = ValidateDirectory(path, "白名单");
 
         lock (_whitelistLock)
         {
@@ -113,11 +110,50 @@ public sealed class SettingsRepository(Database db, string dataRoot)
 
     public void RemoveWhitelistDirectory(string path)
     {
+        var target = TryNormalizeForRemoval(path);
         lock (_whitelistLock)
         {
             var list = Get(SettingKeys.WhitelistDirectories, new List<string>());
-            list.RemoveAll(existing => string.Equals(existing, path, StringComparison.OrdinalIgnoreCase));
+            list.RemoveAll(existing => string.Equals(TryNormalizeForRemoval(existing), target, StringComparison.OrdinalIgnoreCase));
             Set(SettingKeys.WhitelistDirectories, list);
+        }
+    }
+
+    private string ValidateDirectory(string path, string purpose)
+    {
+        var normalized = PathGuard.Normalize(path);
+        var normalizedDataRoot = PathGuard.Normalize(dataRoot);
+        if (PathGuard.IsDiskRoot(normalized)
+            || PathGuard.IsWithin(normalized, normalizedDataRoot)
+            || PathGuard.IsWithin(normalizedDataRoot, normalized))
+        {
+            throw new InvalidOperationException($"不允许将磁盘根目录、应用数据目录或其上级/子目录设为{purpose}。");
+        }
+
+        return normalized;
+    }
+
+    private static string TryNormalizeForRemoval(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return "";
+        }
+
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(PathGuard.Normalize(path));
+        }
+        catch (Exception)
+        {
+            try
+            {
+                return Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim())));
+            }
+            catch (Exception)
+            {
+                return Path.TrimEndingDirectorySeparator(path.Trim());
+            }
         }
     }
 

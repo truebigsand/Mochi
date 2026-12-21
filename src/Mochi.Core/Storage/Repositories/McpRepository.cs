@@ -121,6 +121,19 @@ public sealed class McpRepository(Database db, SecretBox secrets)
         }
     }
 
+    public void SetEnabled(string id, bool enabled)
+    {
+        using var connection = db.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE mcp_servers SET enabled = $enabled WHERE id = $id";
+        command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$id", id);
+        if (command.ExecuteNonQuery() == 0)
+        {
+            throw new InvalidOperationException("MCP 服务不存在。");
+        }
+    }
+
     public void Delete(string id)
     {
         using var connection = db.Open();
@@ -197,9 +210,21 @@ public sealed class McpRepository(Database db, SecretBox secrets)
             return null;
         }
 
-        var cleaned = values
-            .Where(pair => !string.IsNullOrWhiteSpace(pair.Key))
-            .ToDictionary(pair => pair.Key.Trim(), pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        var cleaned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in values)
+        {
+            if (string.IsNullOrWhiteSpace(pair.Key))
+            {
+                continue;
+            }
+
+            var key = pair.Key.Trim();
+            if (!cleaned.TryAdd(key, pair.Value))
+            {
+                throw new ArgumentException($"存在重复键：{key}（不区分大小写）。");
+            }
+        }
+
         if (cleaned.Count == 0)
         {
             return null;
@@ -224,8 +249,22 @@ public sealed class McpRepository(Database db, SecretBox secrets)
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonDefaults.Options)
-                   ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var parsed = JsonSerializer.Deserialize<Dictionary<string, string>>(json, JsonDefaults.Options);
+            if (parsed is null)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in parsed)
+            {
+                if (!map.TryAdd(k.Trim(), v))
+                {
+                    warnings.Add($"{label}包含重复键：{k.Trim()}。");
+                }
+            }
+
+            return map;
         }
         catch (JsonException)
         {

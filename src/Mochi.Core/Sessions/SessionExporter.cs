@@ -55,7 +55,7 @@ public static class SessionExporter
                         builder.AppendLine($"> 卡片：{spec?.Title ?? block.Text ?? "卡片"}{stateNote}");
                         foreach (var answer in CardSpecCodec.TryParseAnswers(block.Result))
                         {
-                            if (answer.Values.Count > 0)
+                            if (answer?.Values is { Count: > 0 })
                             {
                                 builder.AppendLine($"> - {answer.Question}：{string.Join("、", answer.Values)}");
                             }

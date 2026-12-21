@@ -56,10 +56,17 @@ internal static class SearchProviders
         public List<string> ParseResults(JsonElement root, int count)
         {
             var results = new List<string>();
-            if (root.TryGetProperty("results", out var items) && items.ValueKind == JsonValueKind.Array)
+            if (root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("results", out var items)
+                && items.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in items.EnumerateArray().Take(count))
                 {
+                    if (item.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
                     results.Add(FormatResult(results.Count + 1, GetString(item, "title"), GetString(item, "url"), GetString(item, "content")));
                 }
             }
@@ -84,12 +91,19 @@ internal static class SearchProviders
         public List<string> ParseResults(JsonElement root, int count)
         {
             var results = new List<string>();
-            if (root.TryGetProperty("web", out var web)
+            if (root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("web", out var web)
+                && web.ValueKind == JsonValueKind.Object
                 && web.TryGetProperty("results", out var items)
                 && items.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in items.EnumerateArray().Take(count))
                 {
+                    if (item.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
                     results.Add(FormatResult(results.Count + 1, GetString(item, "title"), GetString(item, "url"), GetString(item, "description")));
                 }
             }
@@ -120,10 +134,17 @@ internal static class SearchProviders
         public List<string> ParseResults(JsonElement root, int count)
         {
             var results = new List<string>();
-            if (root.TryGetProperty("organic", out var items) && items.ValueKind == JsonValueKind.Array)
+            if (root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("organic", out var items)
+                && items.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in items.EnumerateArray().Take(count))
                 {
+                    if (item.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
                     results.Add(FormatResult(results.Count + 1, GetString(item, "title"), GetString(item, "link"), GetString(item, "snippet")));
                 }
             }

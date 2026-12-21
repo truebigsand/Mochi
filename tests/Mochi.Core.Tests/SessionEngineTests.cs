@@ -105,7 +105,7 @@ public sealed class SessionEngineTests
     }
 
     [Fact]
-    public async Task BuildFailureOnApprovalDoesNotMutateApprovalOrPolicy()
+    public async Task BuildFailureOnApprovalExpiresApprovalWithoutMutatingPolicy()
     {
         using var harness = new TestHarness();
         harness.Providers.Add("Mock", ProviderKind.OpenAICompatible, "https://example.invalid/v1", "mock-1", "k");
@@ -142,8 +142,14 @@ public sealed class SessionEngineTests
         shouldFail = true;
         await engine.ResolveApprovalAsync(conv.Id, pending.RequestId, ApprovalDecision.Approved, ApprovalScope.Always);
 
-        Assert.Single(harness.Approvals.ListPending(conv.Id));
+        Assert.Empty(harness.Approvals.ListPending(conv.Id));
+        Assert.Equal("expired", harness.Approvals.GetByRequestId(conv.Id, pending.RequestId)?.Decision);
         Assert.Null(harness.Policies.GetOverride("write_demo"));
+        var last = harness.Conversations.GetMessages(conv.Id).Last();
+        Assert.Equal(MessageStatus.Failed, last.Status);
+        var reqBlock = last.Blocks.Single(b => b.Kind == BlockKind.ApprovalRequest);
+        Assert.Equal("expired", reqBlock.Decision);
+        Assert.Equal("done", reqBlock.Status);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
@@ -34,7 +35,14 @@ public sealed class WebTools(bool allowPrivateNetwork = false)
         try
         {
             using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
+            var contentTypeHeader = response.Content.Headers.ContentType;
+            var contentType = contentTypeHeader?.MediaType ?? "";
+            if (!IsTextMediaType(contentType))
+            {
+                var lengthNote = response.Content.Headers.ContentLength is { } len ? $"，大小 {len} 字节" : "";
+                return $"错误：不支持读取非文本内容（{contentType}{lengthNote}）。";
+            }
+
             if (response.Content.Headers.ContentLength is > MaxResponseBytes)
             {
                 return $"错误：响应内容过大（{response.Content.Headers.ContentLength} 字节）。";
@@ -89,8 +97,91 @@ public sealed class WebTools(bool allowPrivateNetwork = false)
             memory.Write(buffer, 0, read);
         }
 
-        return Encoding.UTF8.GetString(memory.GetBuffer(), 0, (int)memory.Length);
+        var bytes = memory.ToArray();
+        return DecodeBytes(bytes, content.Headers.ContentType?.CharSet);
     }
+
+    private static bool IsTextMediaType(string mediaType)
+    {
+        if (string.IsNullOrWhiteSpace(mediaType))
+        {
+            return true;
+        }
+
+        if (mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)
+               || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)
+               || mediaType.Equals("application/xml", StringComparison.OrdinalIgnoreCase)
+               || mediaType.EndsWith("+xml", StringComparison.OrdinalIgnoreCase)
+               || mediaType.Equals("application/javascript", StringComparison.OrdinalIgnoreCase)
+               || mediaType.Equals("application/x-javascript", StringComparison.OrdinalIgnoreCase)
+               || mediaType.Equals("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string DecodeBytes(byte[] bytes, string? charSet)
+    {
+        if (bytes.Length == 0)
+        {
+            return "";
+        }
+
+        var normalized = (charSet ?? "").Trim().Trim('"').ToLowerInvariant();
+        if (normalized.Length > 0)
+        {
+            var codePage = normalized switch
+            {
+                "gbk" or "gb2312" or "cp936" or "ms936" or "csgb2312" => 936u,
+                "gb18030" => 54936u,
+                "big5" or "cp950" or "csbig5" => 950u,
+                "shift_jis" or "shift-jis" or "sjis" or "cp932" => 932u,
+                "euc-kr" or "ks_c_5601-1987" or "cp949" => 949u,
+                _ => 0u,
+            };
+            if (codePage != 0)
+            {
+                var decoded = DecodeWindowsCodePage(bytes, codePage);
+                if (decoded is not null)
+                {
+                    return decoded;
+                }
+            }
+
+            try
+            {
+                return Encoding.GetEncoding(normalized).GetString(bytes);
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    private static string? DecodeWindowsCodePage(byte[] bytes, uint codePage)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var charCount = MultiByteToWideChar(codePage, 0, bytes, bytes.Length, null, 0);
+        if (charCount <= 0)
+        {
+            return null;
+        }
+
+        var buffer = new char[charCount];
+        var written = MultiByteToWideChar(codePage, 0, bytes, bytes.Length, buffer, charCount);
+        return written > 0 ? new string(buffer, 0, written) : null;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int MultiByteToWideChar(uint codePage, uint dwFlags, byte[] lpMultiByteStr, int cbMultiByte, char[]? lpWideCharStr, int cchWideChar);
 
     public static string HtmlToText(string html)
     {
@@ -121,6 +212,7 @@ public sealed class WebTools(bool allowPrivateNetwork = false)
         };
         if (!allowPrivate)
         {
+            handler.UseProxy = false;
             handler.ConnectCallback = NetworkGuard.ConnectPublicOnlyAsync;
         }
 

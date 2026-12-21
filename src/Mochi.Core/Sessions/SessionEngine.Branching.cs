@@ -42,14 +42,23 @@ public sealed partial class SessionEngine
 
         var forkId = SessionRuntimeContext.NewId();
         var copiedPaths = CopyAttachmentFiles(source.Id, forkId, includedMessages.Where(m => m.Seq <= maxIncludedSeq).ToList());
-        var fork = _ctx.Conversations.CreateFork(
-            source,
-            $"{source.Title}（分叉）",
-            includedMessages,
-            includedTurns,
-            lastSnapshot,
-            msg => RemapAttachmentPaths(SessionRuntimeContext.CloneBlocks(msg.Blocks), copiedPaths),
-            forkId);
+        Conversation fork;
+        try
+        {
+            fork = _ctx.Conversations.CreateFork(
+                source,
+                $"{source.Title}（分叉）",
+                includedMessages,
+                includedTurns,
+                lastSnapshot,
+                msg => PrepareForkBlocks(SessionRuntimeContext.CloneBlocks(msg.Blocks), copiedPaths),
+                forkId);
+        }
+        catch
+        {
+            _ctx.AttachmentStore.DeleteConversationDirectory(forkId);
+            throw;
+        }
 
         _ctx.Publish(new ConversationChangedEvent(fork));
         return fork;
@@ -85,13 +94,18 @@ public sealed partial class SessionEngine
         await _runner.RunTurnCoreAsync(updated, text, resolved.Profile, resolved.ApiKey, references, attachments, cancellationToken);
     }
 
-    private static List<MessageBlock> RemapAttachmentPaths(List<MessageBlock> blocks, Dictionary<string, string> copiedPaths)
+    private static List<MessageBlock> PrepareForkBlocks(List<MessageBlock> blocks, Dictionary<string, string> copiedPaths)
     {
-        foreach (var block in blocks.Where(b => b.Kind == BlockKind.Attachment && !string.IsNullOrEmpty(b.AttachmentId)))
+        foreach (var block in blocks)
         {
-            if (copiedPaths.TryGetValue(block.AttachmentId!, out var targetPath))
+            if (block.Kind == BlockKind.Attachment && !string.IsNullOrEmpty(block.AttachmentId))
             {
-                block.StoredPath = targetPath;
+                block.StoredPath = copiedPaths.TryGetValue(block.AttachmentId!, out var targetPath) ? targetPath : null;
+            }
+            else if (block.Kind is BlockKind.ApprovalRequest or BlockKind.Card && block.Decision == "pending")
+            {
+                block.Decision = "expired";
+                block.Status = "done";
             }
         }
 
