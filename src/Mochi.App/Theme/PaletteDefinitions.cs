@@ -56,15 +56,163 @@ public sealed record PaletteColors(
 
 public static class PaletteDefinitions
 {
-    public static PaletteColors Resolve(ThemePalette palette, bool isDark)
+    public static PaletteColors Resolve(
+        ThemePalette palette,
+        bool isDark,
+        Color? systemAccent = null,
+        Color? systemAccentHover = null,
+        Color? systemAccentPressed = null)
         => (palette, isDark) switch
         {
             (ThemePalette.Neutral, false) => NeutralLight,
             (ThemePalette.Neutral, true) => NeutralDark,
             (ThemePalette.Mochi, false) => MochiLight,
             (ThemePalette.Mochi, true) => MochiDark,
+            (ThemePalette.Fluent, false) => BuildFluentLight(systemAccent, systemAccentHover, systemAccentPressed),
+            (ThemePalette.Fluent, true) => BuildFluentDark(systemAccent, systemAccentHover, systemAccentPressed),
             _ => NeutralLight,
         };
+
+    private static PaletteColors BuildFluentLight(Color? sysAccent, Color? sysHover, Color? sysPressed)
+    {
+        var accent = sysAccent ?? Hex("#0067C0");
+        var accentHover = sysHover ?? ShiftColor(accent, 0.12);
+        var accentPressed = sysPressed ?? ShiftColor(accent, -0.14);
+        var accentText = ContrastText(accent);
+        var accentSoft = Color.FromArgb(0x22, accent.R, accent.G, accent.B);
+        var selectionBg = Luminance(accent) > 0.65 ? ShiftColor(accent, -0.35) : accent;
+
+        return new PaletteColors(
+            WindowBg: Hex("#F3F3F3"),
+            WindowBgMica: Hex("#00F3F3F3"),
+            SidebarBg: Hex("#ECECEC"),
+            SidebarBgMica: Hex("#36F9F9F9"),
+            Surface: Hex("#FFFFFF"),
+            SurfaceMica: Hex("#B8FFFFFF"),
+            SurfaceAlt: Hex("#F9F9F9"),
+            SurfaceHover: Hex("#0F000000"),
+            SurfacePressed: Hex("#18000000"),
+            Border: Hex("#E5E5E5"),
+            BorderStrong: Hex("#CECECE"),
+            TextPrimary: Hex("#1A1A1A"),
+            TextSecondary: Hex("#5E5E5E"),
+            TextMuted: Hex("#767676"),
+            Accent: accent,
+            AccentHover: accentHover,
+            AccentPressed: accentPressed,
+            AccentSoft: accentSoft,
+            AccentText: accentText,
+            SelectionBg: selectionBg,
+            UserBubble: Color.FromArgb(0x26, accent.R, accent.G, accent.B),
+            CodeBg: Hex("#F5F5F5"),
+            CodeKeyword: Hex("#005FB8"),
+            CodeString: Hex("#0F7B0F"),
+            CodeComment: Hex("#6E6E6E"),
+            Success: Hex("#0F7B0F"),
+            SuccessSoft: Hex("#DFF6DD"),
+            Warning: Hex("#9D5D00"),
+            WarningSoft: Hex("#FFF4CE"),
+            Danger: Hex("#C42B1C"),
+            DangerHover: Hex("#A4262C"),
+            DangerSoft: Hex("#FDE7E9"),
+            DangerOnFill: Hex("#FFFFFF"),
+            Info: Hex("#005FB8"),
+            InfoSoft: Hex("#E5F1FB"),
+            OverlayBadgeBg: accent,
+            OverlayBadgeFg: accentText,
+            AcrylicPanelBg: Hex("#B8F9F9F9"),
+            BrandMarkStart: accent,
+            BrandMarkEnd: ShiftColor(accent, 0.18),
+            BrandMarkText: accentText,
+            GradientStart: Hex("#00000000"),
+            GradientMid: Hex("#00000000"),
+            GradientEnd: Hex("#00000000"),
+            GlowPrimaryStart: Hex("#00000000"),
+            GlowPrimaryMid: Hex("#00000000"),
+            GlowPrimaryEnd: Hex("#00000000"),
+            GlowSecondaryStart: Hex("#00000000"),
+            GlowSecondaryEnd: Hex("#00000000"));
+    }
+
+    private static PaletteColors BuildFluentDark(Color? sysAccent, Color? sysHover, Color? sysPressed)
+    {
+        var accent = sysAccent ?? Hex("#60CDFF");
+        var accentHover = sysHover ?? ShiftColor(accent, 0.14);
+        var accentPressed = sysPressed ?? ShiftColor(accent, -0.14);
+        var accentText = ContrastText(accent);
+        var accentSoft = Color.FromArgb(0x2E, accent.R, accent.G, accent.B);
+        var selectionBg = Luminance(accent) > 0.55 ? ShiftColor(accent, -0.45) : accent;
+
+        return new PaletteColors(
+            WindowBg: Hex("#202020"),
+            WindowBgMica: Hex("#00202020"),
+            SidebarBg: Hex("#1C1C1C"),
+            SidebarBgMica: Hex("#28202020"),
+            Surface: Hex("#2B2B2B"),
+            SurfaceMica: Hex("#A62B2B2B"),
+            SurfaceAlt: Hex("#323232"),
+            SurfaceHover: Hex("#14FFFFFF"),
+            SurfacePressed: Hex("#0CFFFFFF"),
+            Border: Hex("#3D3D3D"),
+            BorderStrong: Hex("#4F4F4F"),
+            TextPrimary: Hex("#FFFFFF"),
+            TextSecondary: Hex("#CECECE"),
+            TextMuted: Hex("#9E9E9E"),
+            Accent: accent,
+            AccentHover: accentHover,
+            AccentPressed: accentPressed,
+            AccentSoft: accentSoft,
+            AccentText: accentText,
+            SelectionBg: selectionBg,
+            UserBubble: Color.FromArgb(0x36, accent.R, accent.G, accent.B),
+            CodeBg: Hex("#242424"),
+            CodeKeyword: Hex("#60CDFF"),
+            CodeString: Hex("#6CCB5F"),
+            CodeComment: Hex("#9A9A9A"),
+            Success: Hex("#6CCB5F"),
+            SuccessSoft: Hex("#1F3320"),
+            Warning: Hex("#FCE100"),
+            WarningSoft: Hex("#38311A"),
+            Danger: Hex("#FF99A4"),
+            DangerHover: Hex("#FFB3BC"),
+            DangerSoft: Hex("#442726"),
+            DangerOnFill: Hex("#1F1012"),
+            Info: Hex("#60CDFF"),
+            InfoSoft: Hex("#1E3240"),
+            OverlayBadgeBg: accent,
+            OverlayBadgeFg: accentText,
+            AcrylicPanelBg: Hex("#BA2C2C2C"),
+            BrandMarkStart: accent,
+            BrandMarkEnd: ShiftColor(accent, -0.18),
+            BrandMarkText: accentText,
+            GradientStart: Hex("#00000000"),
+            GradientMid: Hex("#00000000"),
+            GradientEnd: Hex("#00000000"),
+            GlowPrimaryStart: Hex("#00000000"),
+            GlowPrimaryMid: Hex("#00000000"),
+            GlowPrimaryEnd: Hex("#00000000"),
+            GlowSecondaryStart: Hex("#00000000"),
+            GlowSecondaryEnd: Hex("#00000000"));
+    }
+
+    private static double Luminance(Color c)
+        => ((0.299 * c.R) + (0.587 * c.G) + (0.114 * c.B)) / 255.0;
+
+    private static Color ContrastText(Color bg)
+        => Luminance(bg) > 0.62 ? Hex("#141414") : Hex("#FFFFFF");
+
+    private static Color ShiftColor(Color c, double delta)
+    {
+        static byte Adjust(byte channel, double d)
+        {
+            var next = d >= 0
+                ? channel + ((255 - channel) * d)
+                : channel * (1 + d);
+            return (byte)Math.Clamp(Math.Round(next), 0, 255);
+        }
+
+        return Color.FromArgb(255, Adjust(c.R, delta), Adjust(c.G, delta), Adjust(c.B, delta));
+    }
 
     public static readonly PaletteColors NeutralLight = new(
         WindowBg: Hex("#F5F5F3"),

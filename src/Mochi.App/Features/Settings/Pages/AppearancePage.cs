@@ -18,10 +18,14 @@ public sealed class AppearancePage : UserControl
         var paletteRow = new Grid { ColumnSpacing = 12 };
         paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         paletteRow.Children.Add(MakePaletteCard(host, ThemePalette.Neutral, "中性石墨", "冷炭黑 / 温润米白，克制生产力界面"));
         var mochiCard = MakePaletteCard(host, ThemePalette.Mochi, "麻薯粉", "柔和粉白 / 暖炭底色，可选温润风格");
         Grid.SetColumn(mochiCard, 1);
         paletteRow.Children.Add(mochiCard);
+        var fluentCard = MakePaletteCard(host, ThemePalette.Fluent, "原生 WinUI 3", "跟随系统强调色与 Win11 Fluent 材质");
+        Grid.SetColumn(fluentCard, 2);
+        paletteRow.Children.Add(fluentCard);
 
         var modeCombo = new ComboBox { Width = 300 };
         modeCombo.Items.Add(new ComboBoxItem { Content = "跟随系统", Tag = ThemeMode.System });
@@ -82,16 +86,16 @@ public sealed class AppearancePage : UserControl
     {
         var theme = host.Theme;
         var selected = theme.Palette == palette;
-        var sampleLight = PaletteDefinitions.Resolve(palette, isDark: false);
-        var sampleDark = PaletteDefinitions.Resolve(palette, isDark: true);
+        var sampleLight = theme.PreviewPalette(palette, isDark: false);
+        var sampleDark = theme.PreviewPalette(palette, isDark: true);
 
         var swatches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         foreach (var color in new[] { sampleLight.WindowBg, sampleLight.Surface, sampleLight.Accent, sampleDark.WindowBg, sampleDark.Accent })
         {
             swatches.Children.Add(new Border
             {
-                Width = 22,
-                Height = 22,
+                Width = 20,
+                Height = 20,
                 CornerRadius = new CornerRadius(6),
                 Background = new SolidColorBrush(color),
                 BorderBrush = theme.Brush("MochiBorderStrongBrush"),

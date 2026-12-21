@@ -624,7 +624,8 @@ public sealed partial class OverlayWindow : Window
         openMainItem.Click += (_, _) => _showMain();
         menu.Items.Add(openMainItem);
 
-        var themeItem = new MenuFlyoutItem { Text = _host.Theme.Palette == ThemePalette.Neutral ? "切到麻薯粉主题" : "切到中性石墨主题" };
+        var nextPalette = Mochi.App.Theme.ThemeService.NextPalette(_host.Theme.Palette);
+        var themeItem = new MenuFlyoutItem { Text = $"切到{Mochi.App.Theme.ThemeService.PaletteLabel(nextPalette)}主题" };
         themeItem.Click += (_, _) => _host.Theme.TogglePalette();
         menu.Items.Add(themeItem);
 

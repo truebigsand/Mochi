@@ -169,7 +169,7 @@ public sealed class CommandPalette
                 _host.Navigation.SwitchMode(AppMode.Work);
                 _host.Navigation.RequestNewConversation();
             }),
-            new("快捷操作", "\uE790", _host.Theme.Palette == ThemePalette.Neutral ? "切换为「麻薯粉」主题" : "切换为「中性石墨」主题", "立即生效并保存偏好", () => _host.Theme.TogglePalette()),
+            new("快捷操作", "\uE790", $"切换为「{Mochi.App.Theme.ThemeService.PaletteLabel(Mochi.App.Theme.ThemeService.NextPalette(_host.Theme.Palette))}」主题", "立即生效并保存偏好", () => _host.Theme.TogglePalette()),
             new("快捷操作", "\uE8A7", "显示 / 隐藏悬浮窗", "右上角亦可点击切换", () => _host.Navigation.RequestOverlayToggle()),
             new("快捷操作", "\uE713", "打开设置", "模型、工具策略、外观与数据", () => _host.Navigation.OpenSettings()),
         };

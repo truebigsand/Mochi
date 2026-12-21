@@ -99,6 +99,7 @@ public enum ThemePalette
 {
     Neutral,
     Mochi,
+    Fluent,
 }
 
 public enum ThemeMode

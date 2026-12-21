@@ -28,7 +28,7 @@ public sealed class ThemeService(SettingsRepository settings)
         Mode = settings.GetThemeMode();
         _uiSettings.ColorValuesChanged += (_, _) =>
         {
-            if (Mode == ThemeMode.System)
+            if (Mode == ThemeMode.System || Palette == ThemePalette.Fluent)
             {
                 var window = _windows.FirstOrDefault();
                 window?.DispatcherQueue.TryEnqueue(() => Apply(Palette, Mode, persist: false));
@@ -52,7 +52,22 @@ public sealed class ThemeService(SettingsRepository settings)
 
     public void SetMode(ThemeMode mode) => Apply(Palette, mode, persist: true);
 
-    public void TogglePalette() => SetPalette(Palette == ThemePalette.Neutral ? ThemePalette.Mochi : ThemePalette.Neutral);
+    public void TogglePalette() => SetPalette(NextPalette(Palette));
+
+    public static ThemePalette NextPalette(ThemePalette palette) => palette switch
+    {
+        ThemePalette.Neutral => ThemePalette.Mochi,
+        ThemePalette.Mochi => ThemePalette.Fluent,
+        _ => ThemePalette.Neutral,
+    };
+
+    public static string PaletteLabel(ThemePalette palette) => palette switch
+    {
+        ThemePalette.Neutral => "中性石墨",
+        ThemePalette.Mochi => "麻薯粉",
+        ThemePalette.Fluent => "原生 WinUI 3",
+        _ => palette.ToString(),
+    };
 
     public void Apply(ThemePalette palette, ThemeMode mode, bool persist)
     {
@@ -65,7 +80,7 @@ public sealed class ThemeService(SettingsRepository settings)
             _ => IsSystemDark(),
         };
 
-        CurrentColors = PaletteDefinitions.Resolve(palette, IsDark);
+        CurrentColors = ResolveCurrentPalette(palette, IsDark);
         MutateResources(CurrentColors);
 
         foreach (var window in _windows.ToList())
@@ -145,6 +160,8 @@ public sealed class ThemeService(SettingsRepository settings)
         SetBrush(resources, "MochiSurfaceMicaBrush", c.SurfaceMica);
         SetBrush(resources, "MochiSurfaceAltBrush", c.SurfaceAlt);
         SetBrush(resources, "MochiSurfaceHoverBrush", c.SurfaceHover);
+        // 与 SurfaceHover 同 RGB 但 Alpha=0，避免透明态到悬停态过渡时经过灰黑中间帧。
+        SetBrush(resources, "MochiTransparentHoverBrush", Color.FromArgb(0, c.SurfaceHover.R, c.SurfaceHover.G, c.SurfaceHover.B));
         SetBrush(resources, "MochiSurfacePressedBrush", c.SurfacePressed);
         SetBrush(resources, "MochiBorderBrush", c.Border);
         SetBrush(resources, "MochiBorderStrongBrush", c.BorderStrong);
@@ -457,6 +474,29 @@ public sealed class ThemeService(SettingsRepository settings)
 
         result = null!;
         return false;
+    }
+
+    public PaletteColors PreviewPalette(ThemePalette palette, bool isDark)
+        => ResolveCurrentPalette(palette, isDark);
+
+    private PaletteColors ResolveCurrentPalette(ThemePalette palette, bool isDark)
+    {
+        if (palette != ThemePalette.Fluent)
+        {
+            return PaletteDefinitions.Resolve(palette, isDark);
+        }
+
+        try
+        {
+            var accent = _uiSettings.GetColorValue(isDark ? UIColorType.AccentLight2 : UIColorType.Accent);
+            var hover = _uiSettings.GetColorValue(isDark ? UIColorType.AccentLight3 : UIColorType.AccentDark1);
+            var pressed = _uiSettings.GetColorValue(isDark ? UIColorType.AccentLight1 : UIColorType.AccentDark2);
+            return PaletteDefinitions.Resolve(palette, isDark, accent, hover, pressed);
+        }
+        catch (Exception)
+        {
+            return PaletteDefinitions.Resolve(palette, isDark);
+        }
     }
 
     private bool IsSystemDark()

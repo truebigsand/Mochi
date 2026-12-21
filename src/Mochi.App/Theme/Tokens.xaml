@@ -9,6 +9,7 @@
     <SolidColorBrush x:Key="MochiSurfaceMicaBrush" Color="#C7FFFFFF" />
     <SolidColorBrush x:Key="MochiSurfaceAltBrush" Color="#F0F0EC" />
     <SolidColorBrush x:Key="MochiSurfaceHoverBrush" Color="#E4E4DF" />
+    <SolidColorBrush x:Key="MochiTransparentHoverBrush" Color="#00E4E4DF" />
     <SolidColorBrush x:Key="MochiSurfacePressedBrush" Color="#D8D7D0" />
     <SolidColorBrush x:Key="MochiBorderBrush" Color="#DCDCD6" />
     <SolidColorBrush x:Key="MochiBorderStrongBrush" Color="#C2C1B9" />
