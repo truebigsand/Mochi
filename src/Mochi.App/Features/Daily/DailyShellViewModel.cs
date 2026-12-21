@@ -99,7 +99,14 @@ public sealed class DailyShellViewModel(AppHost host) : ObservableObject
             return last;
         }
 
-        return host.Conversations.List(AppMode.Daily).FirstOrDefault() ?? CreateConversation();
+        var first = host.Conversations.List(AppMode.Daily).FirstOrDefault();
+        if (first is not null)
+        {
+            ActiveConversationId = first.Id;
+            return first;
+        }
+
+        return CreateConversation();
     }
 
     public string GetModelStatusLabel() => host.GetDefaultProviderLabel() ?? "未配置模型";

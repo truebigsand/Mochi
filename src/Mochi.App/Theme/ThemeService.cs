@@ -275,15 +275,15 @@ public sealed class ThemeService(SettingsRepository settings)
         SetOrCreateBrush(sys, "AccentButtonBackground", c.Accent);
         SetOrCreateBrush(sys, "AccentButtonBackgroundPointerOver", c.AccentHover);
         SetOrCreateBrush(sys, "AccentButtonBackgroundPressed", c.AccentPressed);
-        SetOrCreateBrush(sys, "AccentButtonBackgroundDisabled", Color.FromArgb(0x55, c.Accent.R, c.Accent.G, c.Accent.B));
+        SetOrCreateBrush(sys, "AccentButtonBackgroundDisabled", c.SurfaceAlt);
         SetOrCreateBrush(sys, "AccentButtonBorderBrush", c.Accent);
         SetOrCreateBrush(sys, "AccentButtonBorderBrushPointerOver", c.AccentHover);
         SetOrCreateBrush(sys, "AccentButtonBorderBrushPressed", c.AccentPressed);
-        SetOrCreateBrush(sys, "AccentButtonBorderBrushDisabled", Colors.Transparent);
+        SetOrCreateBrush(sys, "AccentButtonBorderBrushDisabled", c.Border);
         SetOrCreateBrush(sys, "AccentButtonForeground", c.AccentText);
         SetOrCreateBrush(sys, "AccentButtonForegroundPointerOver", c.AccentText);
         SetOrCreateBrush(sys, "AccentButtonForegroundPressed", c.AccentText);
-        SetOrCreateBrush(sys, "AccentButtonForegroundDisabled", Color.FromArgb(0xAA, c.AccentText.R, c.AccentText.G, c.AccentText.B));
+        SetOrCreateBrush(sys, "AccentButtonForegroundDisabled", c.TextMuted);
 
         SetOrCreateBrush(sys, "ButtonBackground", c.Surface);
         SetOrCreateBrush(sys, "ButtonBackgroundPointerOver", c.SurfaceHover);
@@ -369,6 +369,8 @@ public sealed class ThemeService(SettingsRepository settings)
         SetOrCreateBrush(sys, "AccentFillColorDefaultBrush", c.Accent);
         SetOrCreateBrush(sys, "AccentFillColorSecondaryBrush", c.AccentHover);
         SetOrCreateBrush(sys, "AccentFillColorTertiaryBrush", c.AccentPressed);
+        SetOrCreateBrush(sys, "AccentFillColorDisabledBrush", c.BorderStrong);
+        SetOrCreateBrush(sys, "SystemControlHighlightAccentBrush", c.Accent);
         SetOrCreateBrush(sys, "TextOnAccentFillColorPrimaryBrush", c.AccentText);
         SetOrCreateBrush(sys, "TextOnAccentFillColorSecondaryBrush", c.AccentText);
         SetOrCreateBrush(sys, "FocusStrokeColorOuterBrush", c.Accent);
@@ -560,14 +562,24 @@ public sealed class ThemeService(SettingsRepository settings)
         SetOrCreateBrush(sys, "ExpanderChevronForegroundPointerOver", c.TextPrimary);
         SetOrCreateBrush(sys, "ExpanderChevronForegroundPressed", c.TextPrimary);
 
-        // ListViewItem / Hyperlink
-        SetOrCreateBrush(sys, "ListViewItemForeground", c.TextPrimary);
+        // ListViewItem / Hyperlink（与 NavigationViewItem / SelectorBarItem 选中底色及指示条保持一致）
+        SetOrCreateBrush(sys, "ListViewItemForeground", c.TextSecondary);
         SetOrCreateBrush(sys, "ListViewItemForegroundPointerOver", c.TextPrimary);
         SetOrCreateBrush(sys, "ListViewItemForegroundSelected", c.TextPrimary);
         SetOrCreateBrush(sys, "ListViewItemForegroundSelectedPointerOver", c.TextPrimary);
         SetOrCreateBrush(sys, "ListViewItemBackgroundPointerOver", c.SurfaceHover);
-        SetOrCreateBrush(sys, "ListViewItemBackgroundSelected", c.AccentSoft);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundSelected", navActiveBg);
         SetOrCreateBrush(sys, "ListViewItemBackgroundSelectedPointerOver", c.SurfaceHover);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundSelectedPressed", c.SurfacePressed);
+        SetOrCreateBrush(sys, "ListViewItemBackgroundSelectedDisabled", navActiveBg);
+        SetOrCreateBrush(sys, "ListViewItemSelectionIndicatorBrush", c.Accent);
+        SetOrCreateBrush(sys, "ListViewItemSelectionIndicatorPointerOverBrush", c.AccentHover);
+        SetOrCreateBrush(sys, "ListViewItemSelectionIndicatorPressedBrush", c.AccentPressed);
+        SetOrCreateBrush(sys, "ListViewItemSelectionIndicatorDisabledBrush", c.TextMuted);
+        SetOrCreateBrush(sys, "ListViewItemCheckBoxSelectedBrush", c.Accent);
+        SetOrCreateBrush(sys, "ListViewItemCheckBoxSelectedPointerOverBrush", c.AccentHover);
+        SetOrCreateBrush(sys, "ListViewItemCheckBoxSelectedPressedBrush", c.AccentPressed);
         SetOrCreateBrush(sys, "HyperlinkForeground", c.Info);
         SetOrCreateBrush(sys, "HyperlinkForegroundPointerOver", c.Info);
         SetOrCreateBrush(sys, "HyperlinkForegroundPressed", c.Accent);

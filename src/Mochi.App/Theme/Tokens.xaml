@@ -66,6 +66,5 @@
         <GradientStop Color="#00000000" Offset="1" />
     </RadialGradientBrush>
 
-    <FontFamily x:Key="MochiFontFamily">Microsoft YaHei UI, Segoe UI Variable, Segoe UI</FontFamily>
     <FontFamily x:Key="MochiMonoFontFamily">Cascadia Code, Consolas, Courier New</FontFamily>
 </ResourceDictionary>

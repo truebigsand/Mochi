@@ -132,6 +132,13 @@ public sealed class WorkShellViewModel(AppHost host) : ObservableObject
             return last;
         }
 
-        return ListConversations().FirstOrDefault() ?? CreateConversation();
+        var first = ListConversations().FirstOrDefault();
+        if (first is not null)
+        {
+            ActiveConversationId = first.Id;
+            return first;
+        }
+
+        return CreateConversation();
     }
 }
