@@ -1,14 +1,42 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Mochi.App.Abstractions;
 using Mochi.App.Theme;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
 namespace Mochi.App.Platform;
 
-public sealed class DialogService(ThemeService theme)
+public sealed class DialogService(ThemeService theme) : IDialogService
 {
     private readonly SemaphoreSlim _dialogLock = new(1, 1);
+    private Window? _ownerWindow;
+
+    public void AttachOwner(Window window) => _ownerWindow = window;
+
+    private Window RequireOwner()
+        => _ownerWindow ?? throw new InvalidOperationException("DialogService 尚未绑定主窗口。");
+
+    private XamlRoot RequireXamlRoot()
+        => RequireOwner().Content?.XamlRoot ?? throw new InvalidOperationException("主窗口尚未完成初始化，无法显示对话框。");
+
+    public Task<bool> ConfirmAsync(string title, string content, string primaryText = "确定", string closeText = "取消", bool danger = false)
+        => ConfirmAsync(RequireXamlRoot(), title, content, primaryText, closeText, danger);
+
+    public Task AlertAsync(string title, string content)
+        => AlertAsync(RequireXamlRoot(), title, content);
+
+    public Task<string?> ShowRenameAsync(string title, string currentValue, string placeholder = "请输入新名称")
+        => ShowRenameAsync(RequireXamlRoot(), title, currentValue, placeholder);
+
+    public Task<string?> PickFolderAsync()
+        => PickFolderAsync(RequireOwner());
+
+    public Task<IReadOnlyList<string>> PickFilesAsync(params string[] extensions)
+        => PickFilesAsync(RequireOwner(), extensions);
+
+    public Task<string?> PickSaveFileAsync(string suggestedName, string fileTypeLabel, string extension)
+        => PickSaveFileAsync(RequireOwner(), suggestedName, fileTypeLabel, extension);
 
     public async Task<ContentDialogResult> ShowDialogAsync(XamlRoot xamlRoot, ContentDialog dialog)
     {

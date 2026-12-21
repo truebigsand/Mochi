@@ -43,14 +43,4 @@ public sealed class SecretBox
             return false;
         }
     }
-
-    public string Unprotect(string? protectedValue)
-    {
-        if (!TryUnprotect(protectedValue, out var plaintext, out var error))
-        {
-            throw new InvalidOperationException(error);
-        }
-
-        return plaintext;
-    }
 }

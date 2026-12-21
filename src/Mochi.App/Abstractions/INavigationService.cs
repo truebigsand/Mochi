@@ -1,0 +1,26 @@
+using Mochi.Core.Domain;
+
+namespace Mochi.App.Abstractions;
+
+public interface INavigationService
+{
+    event Action<AppMode>? ModeRequested;
+    event Action<string?>? SettingsRequested;
+    event Action<string>? DailySectionRequested;
+    event Action<string>? SummarizeRequested;
+    event Action<string>? OpenConversationRequested;
+    event Action? NewConversationRequested;
+    event Action? OverlayToggleRequested;
+
+    AppMode CurrentMode { get; set; }
+    bool InSettings { get; set; }
+
+    void SwitchMode(AppMode mode);
+    void OpenSettings(string? section = null);
+    void CloseSettings();
+    void OpenDailySection(string section);
+    void OpenDailyChatWithDraft(string text);
+    void OpenConversation(string conversationId);
+    void RequestNewConversation();
+    void RequestOverlayToggle();
+}

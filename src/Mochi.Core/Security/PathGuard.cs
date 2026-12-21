@@ -31,12 +31,10 @@ public sealed class PathGuard
         }
 
         AllowedRoots = roots;
-        WhitelistRoots = roots.Skip(1).ToList();
     }
 
     public string WorkingRoot { get; }
     public IReadOnlyList<string> AllowedRoots { get; }
-    public IReadOnlyList<string> WhitelistRoots { get; }
 
     public static bool IsPathSensitiveTool(string toolName) => PathSensitiveTools.Contains(toolName);
 

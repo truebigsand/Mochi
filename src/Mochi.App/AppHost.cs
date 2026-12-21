@@ -1,16 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Mochi.App.Abstractions;
+using Mochi.App.Platform;
+using Mochi.App.Shell;
 using Mochi.App.Theme;
 using Mochi.Core;
+using Mochi.Core.Diagnostics;
 using Mochi.Core.Domain;
+using Mochi.Core.Mcp;
 using Mochi.Core.Security;
+using Mochi.Core.Sessions;
 using Mochi.Core.Storage;
 using Mochi.Core.Storage.Repositories;
 using Mochi.Core.Tools;
-using Mochi.App.Platform;
-using Mochi.App.Shell;
-using Mochi.Core.Diagnostics;
-using Mochi.Core.Mcp;
-using Mochi.Core.Sessions;
 
 namespace Mochi.App;
 
@@ -18,6 +20,7 @@ public sealed class AppHost : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
     private readonly CancellationTokenSource _backgroundCts = new();
+    private readonly ILogger<AppHost> _logger;
 
     public AppHost(string dataRoot)
     {
@@ -27,10 +30,15 @@ public sealed class AppHost : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddMochiCore(dataRoot);
+        services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<NavigationService>();
+        services.AddSingleton<INavigationService>(sp => sp.GetRequiredService<NavigationService>());
         services.AddSingleton<DialogService>();
+        services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
         _provider = services.BuildServiceProvider();
+        _logger = _provider.GetRequiredService<ILogger<AppHost>>();
 
         Database.Initialize();
         SlashCommands.EnsureBuiltins();
@@ -50,8 +58,6 @@ public sealed class AppHost : IAsyncDisposable
     public ProviderRepository Providers => _provider.GetRequiredService<ProviderRepository>();
     public WorkspaceRepository Workspaces => _provider.GetRequiredService<WorkspaceRepository>();
     public ConversationRepository Conversations => _provider.GetRequiredService<ConversationRepository>();
-    public ApprovalRepository Approvals => _provider.GetRequiredService<ApprovalRepository>();
-    public ToolRuleRepository ToolRules => _provider.GetRequiredService<ToolRuleRepository>();
     public CaptureRepository Captures => _provider.GetRequiredService<CaptureRepository>();
     public NoteRepository Notes => _provider.GetRequiredService<NoteRepository>();
     public TodoRepository Todos => _provider.GetRequiredService<TodoRepository>();
@@ -59,15 +65,14 @@ public sealed class AppHost : IAsyncDisposable
     public AgentTemplateRepository Templates => _provider.GetRequiredService<AgentTemplateRepository>();
     public McpRepository McpServers => _provider.GetRequiredService<McpRepository>();
     public ToolPolicyEngine ToolPolicies => _provider.GetRequiredService<ToolPolicyEngine>();
-    public ClipboardAdapter Clipboard => _provider.GetRequiredService<ClipboardAdapter>();
+    public IClipboardService Clipboard => _provider.GetRequiredService<IClipboardService>();
     public McpHost Mcp => _provider.GetRequiredService<McpHost>();
     public SessionEngine Sessions => _provider.GetRequiredService<SessionEngine>();
     public TelemetryHost Telemetry => _provider.GetRequiredService<TelemetryHost>();
     public ThemeService Theme => _provider.GetRequiredService<ThemeService>();
     public NavigationService Navigation => _provider.GetRequiredService<NavigationService>();
     public DialogService Dialogs => _provider.GetRequiredService<DialogService>();
-
-    public event Action? McpRefreshed;
+    public IUiDispatcher Dispatcher => _provider.GetRequiredService<IUiDispatcher>();
 
     public void StartBackgroundMcpRefresh()
     {
@@ -76,22 +81,19 @@ public sealed class AppHost : IAsyncDisposable
             try
             {
                 await Mcp.RefreshAsync(McpServers, _backgroundCts.Token).ConfigureAwait(false);
-                McpRefreshed?.Invoke();
             }
             catch (OperationCanceledException)
             {
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "后台刷新 MCP 服务失败。");
             }
         });
     }
 
-    public async Task RefreshMcpAsync(CancellationToken cancellationToken = default)
-    {
-        await Mcp.RefreshAsync(McpServers, cancellationToken).ConfigureAwait(false);
-        McpRefreshed?.Invoke();
-    }
+    public Task RefreshMcpAsync(CancellationToken cancellationToken = default)
+        => Mcp.RefreshAsync(McpServers, cancellationToken);
 
     public string? GetDefaultProviderLabel()
     {
@@ -103,6 +105,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         _backgroundCts.Cancel();
         _backgroundCts.Dispose();
+        Theme.Dispose();
         await _provider.DisposeAsync().ConfigureAwait(false);
     }
 }

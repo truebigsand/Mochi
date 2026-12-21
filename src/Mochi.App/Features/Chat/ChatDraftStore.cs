@@ -17,8 +17,6 @@ public sealed class ChatDraftStore
         return state;
     }
 
-    public void SaveText(string conversationId, string text) => Get(conversationId).Text = text;
-
     public void Clear(string conversationId) => _drafts.Remove(conversationId);
 
     public sealed class DraftState

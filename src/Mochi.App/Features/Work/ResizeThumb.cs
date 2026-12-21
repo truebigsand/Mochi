@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Mochi.App.Theme;
 
 namespace Mochi.App.Features.Work;
 
@@ -27,7 +28,7 @@ public sealed class ResizeThumb : Grid
             Width = 1,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Stretch,
-            Fill = ResolveBrush("MochiBorderBrush"),
+            Fill = ThemeService.ResolveBrush("MochiBorderBrush"),
         };
         Children.Add(_line);
 
@@ -126,37 +127,19 @@ public sealed class ResizeThumb : Grid
         {
             _line.Width = 2;
             _line.Opacity = 1.0;
-            _line.Fill = ResolveBrush("MochiAccentBrush");
+            _line.Fill = ThemeService.ResolveBrush("MochiAccentBrush");
         }
         else if (_hovered)
         {
             _line.Width = 2;
             _line.Opacity = 1.0;
-            _line.Fill = ResolveBrush("MochiBorderStrongBrush");
+            _line.Fill = ThemeService.ResolveBrush("MochiBorderStrongBrush");
         }
         else
         {
             _line.Width = 1;
             _line.Opacity = 0.65;
-            _line.Fill = ResolveBrush("MochiBorderStrongBrush");
+            _line.Fill = ThemeService.ResolveBrush("MochiBorderStrongBrush");
         }
-    }
-
-    private static Brush ResolveBrush(string key)
-    {
-        if (Application.Current.Resources.TryGetValue(key, out var val) && val is Brush brush)
-        {
-            return brush;
-        }
-
-        foreach (var merged in Application.Current.Resources.MergedDictionaries)
-        {
-            if (merged.TryGetValue(key, out var inner) && inner is Brush innerBrush)
-            {
-                return innerBrush;
-            }
-        }
-
-        return new SolidColorBrush(Microsoft.UI.Colors.Gray);
     }
 }

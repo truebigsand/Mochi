@@ -8,18 +8,12 @@
     <SolidColorBrush x:Key="MochiSurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiSurfaceMicaBrush" Color="#C7FFFFFF" />
     <SolidColorBrush x:Key="MochiSurfaceAltBrush" Color="#F0F0EC" />
-    <SolidColorBrush x:Key="MochiSurfaceHoverBrush" Color="#E4E4DF" />
-    <SolidColorBrush x:Key="MochiSurfacePressedBrush" Color="#D8D7D0" />
     <SolidColorBrush x:Key="MochiBorderBrush" Color="#DCDCD6" />
     <SolidColorBrush x:Key="MochiBorderStrongBrush" Color="#C2C1B9" />
     <SolidColorBrush x:Key="MochiTextBrush" Color="#17181C" />
     <SolidColorBrush x:Key="MochiTextSecondaryBrush" Color="#4F535C" />
     <SolidColorBrush x:Key="MochiTextMutedBrush" Color="#646974" />
     <SolidColorBrush x:Key="MochiAccentBrush" Color="#1D1F24" />
-    <SolidColorBrush x:Key="MochiAccentHoverBrush" Color="#31353E" />
-    <SolidColorBrush x:Key="MochiAccentPressedBrush" Color="#0F1114" />
-    <SolidColorBrush x:Key="MochiAccentSoftBrush" Color="#E6E6E1" />
-    <SolidColorBrush x:Key="MochiAccentTextBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiUserBubbleBrush" Color="#E8E8E3" />
     <SolidColorBrush x:Key="MochiCodeBgBrush" Color="#F3F3EF" />
     <SolidColorBrush x:Key="MochiCodeKeywordBrush" Color="#1D4ED8" />
@@ -30,19 +24,10 @@
     <SolidColorBrush x:Key="MochiWarningBrush" Color="#9D5A07" />
     <SolidColorBrush x:Key="MochiWarningSoftBrush" Color="#FCF0DA" />
     <SolidColorBrush x:Key="MochiDangerBrush" Color="#BC2F36" />
-    <SolidColorBrush x:Key="MochiDangerHoverBrush" Color="#9E2329" />
     <SolidColorBrush x:Key="MochiDangerSoftBrush" Color="#FCE8E9" />
-    <SolidColorBrush x:Key="MochiDangerOnFillBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiInfoBrush" Color="#1F57CC" />
     <SolidColorBrush x:Key="MochiInfoSoftBrush" Color="#E8F0FE" />
-    <SolidColorBrush x:Key="MochiOverlayBadgeBgBrush" Color="#1D1F24" />
-    <SolidColorBrush x:Key="MochiOverlayBadgeFgBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#ADF7F7F5" />
-
-    <!-- 列表项选中态与层级内容框令牌 -->
-    <SolidColorBrush x:Key="MochiNavActiveBgBrush" Color="#E4E4DF" />
-    <SolidColorBrush x:Key="MochiContentPaneBgBrush" Color="#00000000" />
-    <SolidColorBrush x:Key="MochiContentPaneBorderBrush" Color="#00000000" />
 
     <!-- 品牌徽标与麻薯主题渐变层 -->
     <LinearGradientBrush x:Key="MochiBrandMarkBrush" StartPoint="0,0" EndPoint="1,1">

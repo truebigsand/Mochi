@@ -8,50 +8,50 @@ public sealed partial class SessionEngine
 {
     public async Task<string> UndoToBeforeUserMessageAsync(string conversationId, int userMessageSeq, CancellationToken cancellationToken = default)
     {
-        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
-        var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-        var messages = conversations.GetMessages(conversationId);
+        using var lease = await _ctx.AcquireEditGateAsync(conversationId, cancellationToken);
+        var conv = _ctx.Conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var messages = _ctx.Conversations.GetMessages(conversationId);
         var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
                      ?? throw new InvalidOperationException("找不到要撤销的用户消息。");
 
         var text = string.Join("\n", target.Blocks.Where(block => block.Kind == BlockKind.Text).Select(block => block.Text));
-        var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
-        conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
+        var restoredSnapshot = _ctx.Conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
+        _ctx.Conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
 
         var remaining = messages.Where(item => item.Seq < userMessageSeq).ToList();
         CleanupRemovedAttachments(conversationId, remaining);
 
         var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
-        Publish(new ConversationResetEvent(conversationId));
-        Publish(new ConversationChangedEvent(updated));
+        _ctx.Publish(new ConversationResetEvent(conversationId));
+        _ctx.Publish(new ConversationChangedEvent(updated));
         return text;
     }
 
     public async Task<Conversation> ForkFromUserMessageAsync(string conversationId, int userMessageSeq, CancellationToken cancellationToken = default)
     {
-        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
-        var source = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-        var messages = conversations.GetMessages(conversationId);
+        using var lease = await _ctx.AcquireEditGateAsync(conversationId, cancellationToken);
+        var source = _ctx.Conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var messages = _ctx.Conversations.GetMessages(conversationId);
         var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
                      ?? throw new InvalidOperationException("找不到要分叉的用户消息。");
 
         var includedMessages = messages.Where(item => item.Seq <= userMessageSeq || IsAssistantReplyOf(item, userMessageSeq, messages)).ToList();
         var maxIncludedSeq = includedMessages.Count == 0 ? target.Seq : includedMessages.Max(m => m.Seq);
-        var includedTurns = conversations.GetTurnsUpTo(conversationId, userMessageSeq);
+        var includedTurns = _ctx.Conversations.GetTurnsUpTo(conversationId, userMessageSeq);
         var lastSnapshot = includedTurns.Count > 0 ? includedTurns[^1].SnapshotJson : null;
 
-        var forkId = NewId();
+        var forkId = SessionRuntimeContext.NewId();
         var copiedPaths = CopyAttachmentFiles(source.Id, forkId, includedMessages.Where(m => m.Seq <= maxIncludedSeq).ToList());
-        var fork = conversations.CreateFork(
+        var fork = _ctx.Conversations.CreateFork(
             source,
             $"{source.Title}（分叉）",
             includedMessages,
             includedTurns,
             lastSnapshot,
-            msg => RemapAttachmentPaths(CloneBlocks(msg.Blocks), copiedPaths),
+            msg => RemapAttachmentPaths(SessionRuntimeContext.CloneBlocks(msg.Blocks), copiedPaths),
             forkId);
 
-        Publish(new ConversationChangedEvent(fork));
+        _ctx.Publish(new ConversationChangedEvent(fork));
         return fork;
     }
 
@@ -61,10 +61,10 @@ public sealed partial class SessionEngine
         string? providerId = null,
         CancellationToken cancellationToken = default)
     {
-        using var lease = await AcquireEditGateAsync(conversationId, cancellationToken);
-        var conv = conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
-        var resolved = ResolveProvider(conv, providerId);
-        var messages = conversations.GetMessages(conversationId);
+        using var lease = await _ctx.AcquireEditGateAsync(conversationId, cancellationToken);
+        var conv = _ctx.Conversations.Get(conversationId) ?? throw new InvalidOperationException("对话不存在。");
+        var resolved = _ctx.ResolveProvider(conv, providerId);
+        var messages = _ctx.Conversations.GetMessages(conversationId);
         var target = messages.FirstOrDefault(item => item.Seq == userMessageSeq && item.Role == MessageRole.User)
                      ?? throw new InvalidOperationException("找不到要重新生成的用户消息。");
 
@@ -75,14 +75,14 @@ public sealed partial class SessionEngine
             .ToList();
         var attachments = FindAttachments(conversationId, target.Blocks);
 
-        var restoredSnapshot = conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
-        conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
+        var restoredSnapshot = _ctx.Conversations.GetLatestSnapshotBefore(conversationId, userMessageSeq);
+        _ctx.Conversations.TruncateFromSeq(conversationId, userMessageSeq, restoredSnapshot);
 
         var updated = conv with { SnapshotJson = restoredSnapshot, UpdatedAt = SqliteUtil.NowMs() };
-        Publish(new ConversationResetEvent(conversationId));
-        Publish(new ConversationChangedEvent(updated));
+        _ctx.Publish(new ConversationResetEvent(conversationId));
+        _ctx.Publish(new ConversationChangedEvent(updated));
 
-        await RunTurnCoreAsync(updated, text, resolved.Profile, resolved.ApiKey, references, attachments, cancellationToken);
+        await _runner.RunTurnCoreAsync(updated, text, resolved.Profile, resolved.ApiKey, references, attachments, cancellationToken);
     }
 
     private static List<MessageBlock> RemapAttachmentPaths(List<MessageBlock> blocks, Dictionary<string, string> copiedPaths)
@@ -112,7 +112,7 @@ public sealed partial class SessionEngine
     private List<AttachmentInput> FindAttachments(string conversationId, IReadOnlyList<MessageBlock> blocks)
     {
         var result = new List<AttachmentInput>();
-        var directory = AppPaths.ConversationAttachmentsDirectory(dataRoot, conversationId);
+        var directory = AppPaths.ConversationAttachmentsDirectory(_ctx.DataRoot, conversationId);
         foreach (var block in blocks.Where(b => b.Kind == BlockKind.Attachment && !string.IsNullOrEmpty(b.AttachmentId)))
         {
             var stored = block.StoredPath;
@@ -143,13 +143,13 @@ public sealed partial class SessionEngine
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var sourceDir = AppPaths.ConversationAttachmentsDirectory(dataRoot, sourceConversationId);
+            var sourceDir = AppPaths.ConversationAttachmentsDirectory(_ctx.DataRoot, sourceConversationId);
             if (!Directory.Exists(sourceDir))
             {
                 return map;
             }
 
-            var targetDir = AppPaths.ConversationAttachmentsDirectory(dataRoot, targetConversationId);
+            var targetDir = AppPaths.ConversationAttachmentsDirectory(_ctx.DataRoot, targetConversationId);
             foreach (var attachmentId in CollectAttachmentIds(messages))
             {
                 foreach (var file in Directory.EnumerateFiles(sourceDir, attachmentId + ".*"))
@@ -163,14 +163,14 @@ public sealed partial class SessionEngine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger?.LogWarning(ex, "分叉对话复制附件失败：{Source} -> {Target}", sourceConversationId, targetConversationId);
+            _ctx.Logger?.LogWarning(ex, "分叉对话复制附件失败：{Source} -> {Target}", sourceConversationId, targetConversationId);
         }
 
         return map;
     }
 
     private void CleanupRemovedAttachments(string conversationId, IEnumerable<MessageEntry> remainingMessages)
-        => attachmentStore.DeleteUnusedFiles(conversationId, CollectAttachmentIds(remainingMessages));
+        => _ctx.AttachmentStore.DeleteUnusedFiles(conversationId, CollectAttachmentIds(remainingMessages));
 
     private static IEnumerable<string> CollectAttachmentIds(IEnumerable<MessageEntry> messages)
         => messages

@@ -80,7 +80,7 @@ internal sealed class TestHarness : IDisposable
     }
 
     public SessionEngine CreateEngine(Func<AgentBuildContext, AIAgent> builder)
-        => new(
+        => new(new SessionEngineDependencies(
             DataRoot,
             Conversations,
             Approvals,
@@ -92,12 +92,12 @@ internal sealed class TestHarness : IDisposable
             Todos,
             Attachments,
             Secrets,
-            Services.GetRequiredService<ClipboardAdapter>(),
+            Services.GetRequiredService<IClipboardService>(),
             Policies,
             Events,
             builder,
             Services.GetRequiredService<McpHost>(),
-            Templates);
+            Templates));
 
     public AgentBuildContext CreateBuildContext(
         string conversationId,
@@ -119,7 +119,7 @@ internal sealed class TestHarness : IDisposable
             Notes = Notes,
             Todos = Todos,
             Conversations = Conversations,
-            Clipboard = Services.GetRequiredService<ClipboardAdapter>(),
+            Clipboard = Services.GetRequiredService<IClipboardService>(),
             Secrets = Secrets,
             SearchConfig = Settings.GetSearchConfig(),
             Templates = Templates.List(),

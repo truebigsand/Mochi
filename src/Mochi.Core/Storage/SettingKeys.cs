@@ -21,10 +21,7 @@ public static class SettingKeys
     public const string WorkRightPanel = "workRightPanel";
     public const string WorkRightPanelOpen = "workRightPanelOpen";
     public const string WorkRightPanelWidth = "workRightPanelWidth";
-    public const string WorkIncludeDaily = "workIncludeDaily";
     public const string SettingsSection = "settingsSection";
-    public const string CapturesRange = "capturesRange";
-    public const string TodosFilter = "todosFilter";
 
     public const string OverlayVisible = "overlayVisible";
     public const string OverlayTopmost = "overlayTopmost";

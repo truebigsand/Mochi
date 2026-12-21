@@ -136,26 +136,15 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="AskInputBox"
+                                     Style="{StaticResource BorderlessTextBoxStyle}"
                                      PlaceholderText="问点什么…"
                                      AcceptsReturn="False"
-                                     BorderThickness="0"
-                                     Background="Transparent"
                                      MinHeight="32"
                                      Padding="8,5"
                                      VerticalAlignment="Center"
                                      VerticalContentAlignment="Center"
                                      FontSize="13"
-                                     KeyDown="OnAskInputKeyDown">
-                                <TextBox.Resources>
-                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                                </TextBox.Resources>
-                            </TextBox>
+                                     KeyDown="OnAskInputKeyDown" />
                             <Button x:Name="AskSendButton"
                                     Grid.Column="1"
                                     Style="{StaticResource PrimaryButtonStyle}"
@@ -195,27 +184,16 @@
                             </Grid.RowDefinitions>
                             <TextBox x:Name="CaptureInputBox"
                                      Grid.Row="0"
+                                     Style="{StaticResource BorderlessTextBoxStyle}"
                                      PlaceholderText="记下想法、链接或待办（Ctrl+Enter）"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"
                                      MinHeight="68"
                                      MaxHeight="128"
-                                     BorderThickness="0"
-                                     Background="Transparent"
                                      Padding="2,2"
                                      FontSize="13"
                                      TextChanged="OnCaptureInputTextChanged"
-                                     KeyDown="OnCaptureInputKeyDown">
-                                <TextBox.Resources>
-                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                                </TextBox.Resources>
-                            </TextBox>
+                                     KeyDown="OnCaptureInputKeyDown" />
                             <Grid Grid.Row="1" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

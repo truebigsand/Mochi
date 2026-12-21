@@ -27,9 +27,6 @@ public sealed class ToolPolicyEngine(ToolRuleRepository rules)
         return ToolCatalog.Find(toolName)?.DefaultPolicy ?? ToolPolicy.Ask;
     }
 
-    public ToolPolicy GetDefault(string toolName)
-        => ToolCatalog.Find(toolName)?.DefaultPolicy ?? ToolPolicy.Ask;
-
     public ToolPolicy? GetOverride(string toolName) => rules.GetOverride(toolName);
 
     public Dictionary<string, ToolPolicy> ListOverrides() => rules.List();
@@ -39,10 +36,7 @@ public sealed class ToolPolicyEngine(ToolRuleRepository rules)
     public void ClearAllOverrides() => rules.ClearAll();
 
     public static ToolRisk GetRisk(string toolName)
-        => ToolCatalog.Find(toolName)?.Risk ?? (toolName.StartsWith("mcp__", StringComparison.Ordinal) ? ToolRisk.Medium : ToolRisk.Medium);
-
-    public static ToolCategory GetCategory(string toolName)
-        => ToolCatalog.Find(toolName)?.Category ?? (toolName.StartsWith("mcp__", StringComparison.Ordinal) ? ToolCategory.Mcp : ToolCategory.Data);
+        => ToolCatalog.Find(toolName)?.Risk ?? ToolRisk.Medium;
 
     public bool ShouldAutoApprove(
         FunctionCallContent call,

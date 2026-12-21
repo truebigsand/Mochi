@@ -41,10 +41,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<McpRepository>();
 
         services.AddSingleton<ToolPolicyEngine>();
-        services.AddSingleton<ClipboardAdapter>();
+        services.AddSingleton<IClipboardService, ClipboardAdapter>();
         services.AddSingleton(sp => new McpHost(sp.GetService<ILogger<McpHost>>()));
         services.AddSingleton(sp => new TelemetryHost(sp.GetRequiredService<SettingsRepository>(), sp.GetService<ILogger<TelemetryHost>>()));
-        services.AddSingleton(sp => new SessionEngine(
+        services.AddSingleton(sp => new SessionEngine(new SessionEngineDependencies(
             dataRoot,
             sp.GetRequiredService<ConversationRepository>(),
             sp.GetRequiredService<ApprovalRepository>(),
@@ -56,13 +56,13 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TodoRepository>(),
             sp.GetRequiredService<AttachmentStore>(),
             sp.GetRequiredService<SecretBox>(),
-            sp.GetRequiredService<ClipboardAdapter>(),
+            sp.GetRequiredService<IClipboardService>(),
             sp.GetRequiredService<ToolPolicyEngine>(),
             sp.GetRequiredService<AppEventBus>(),
             AgentBuilder.Create,
             sp.GetRequiredService<McpHost>(),
             sp.GetRequiredService<AgentTemplateRepository>(),
-            sp.GetService<ILogger<SessionEngine>>()));
+            sp.GetService<ILogger<SessionEngine>>())));
 
         return services;
     }

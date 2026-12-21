@@ -7,12 +7,12 @@ public sealed partial class SessionEngine
 {
     private async Task<string> RequestCardAsync(string conversationId, string title, string questionsJson, CancellationToken cancellationToken)
     {
-        if (!_currentAssistants.TryGetValue(conversationId, out var assistant))
+        if (!_ctx.CurrentAssistants.TryGetValue(conversationId, out var assistant))
         {
             throw new InvalidOperationException("当前没有进行中的回合，无法展示卡片。");
         }
 
-        var requestId = NewId();
+        var requestId = SessionRuntimeContext.NewId();
         var block = new MessageBlock
         {
             Kind = BlockKind.Card,
@@ -22,14 +22,14 @@ public sealed partial class SessionEngine
             Decision = "pending",
             Status = "pending",
         };
-        var pending = new PendingCard(conversationId, assistant, block);
-        _pendingCards[requestId] = pending;
+        var pending = new SessionRuntimeContext.PendingCard(conversationId, assistant, block);
+        _ctx.PendingCards[requestId] = pending;
 
-        lock (GetMessageLock(assistant.Id))
+        lock (_ctx.GetMessageLock(assistant.Id))
         {
             assistant.Blocks.Add(block);
-            conversations.UpdateMessage(assistant);
-            PublishMessage(assistant);
+            _ctx.Conversations.UpdateMessage(assistant);
+            _ctx.PublishMessage(assistant);
         }
 
         using var registration = cancellationToken.Register(() => pending.Completion.TrySetCanceled(cancellationToken));
@@ -39,7 +39,7 @@ public sealed partial class SessionEngine
         }
         finally
         {
-            _pendingCards.TryRemove(requestId, out _);
+            _ctx.PendingCards.TryRemove(requestId, out _);
         }
     }
 
@@ -57,7 +57,7 @@ public sealed partial class SessionEngine
 
     public Task CancelCardAsync(string conversationId, string requestId)
     {
-        if (string.IsNullOrWhiteSpace(requestId) || !_pendingCards.TryGetValue(requestId, out var pending))
+        if (string.IsNullOrWhiteSpace(requestId) || !_ctx.PendingCards.TryGetValue(requestId, out var pending))
         {
             return Task.CompletedTask;
         }
@@ -71,9 +71,9 @@ public sealed partial class SessionEngine
         return Task.CompletedTask;
     }
 
-    private PendingCard ValidatePendingCard(string conversationId, string requestId)
+    private SessionRuntimeContext.PendingCard ValidatePendingCard(string conversationId, string requestId)
     {
-        if (string.IsNullOrWhiteSpace(requestId) || !_pendingCards.TryGetValue(requestId, out var pending))
+        if (string.IsNullOrWhiteSpace(requestId) || !_ctx.PendingCards.TryGetValue(requestId, out var pending))
         {
             throw new InvalidOperationException("卡片不存在或已处理。");
         }
@@ -86,11 +86,11 @@ public sealed partial class SessionEngine
         return pending;
     }
 
-    private void CompleteCard(PendingCard pending, string decision, string answerJson, bool throwIfAlreadyHandled)
+    private void CompleteCard(SessionRuntimeContext.PendingCard pending, string decision, string answerJson, bool throwIfAlreadyHandled)
     {
         // 先持消息锁写入最新状态并落库，再释放等待者，防止回合续体先完成后被旧 Streaming 对象覆写。
         bool transitioned;
-        lock (GetMessageLock(pending.Assistant.Id))
+        lock (_ctx.GetMessageLock(pending.Assistant.Id))
         {
             if (pending.Completion.Task.IsCompleted || pending.Block.Decision != "pending")
             {
@@ -102,17 +102,17 @@ public sealed partial class SessionEngine
                 pending.Block.Result = answerJson;
                 pending.Block.Status = "done";
 
-                var current = _currentAssistants.TryGetValue(pending.ConversationId, out var live) && live.Id == pending.Assistant.Id
+                var current = _ctx.CurrentAssistants.TryGetValue(pending.ConversationId, out var live) && live.Id == pending.Assistant.Id
                     ? live
                     : pending.Assistant;
-                var latestInDb = conversations.GetMessages(pending.ConversationId).FirstOrDefault(m => m.Id == pending.Assistant.Id);
+                var latestInDb = _ctx.Conversations.GetMessages(pending.ConversationId).FirstOrDefault(m => m.Id == pending.Assistant.Id);
                 var statusToKeep = latestInDb is not null && latestInDb.Status != MessageStatus.Streaming
                     ? latestInDb.Status
                     : current.Status;
 
                 var updated = current with { Status = statusToKeep };
-                conversations.UpdateMessage(updated);
-                PublishMessage(updated);
+                _ctx.Conversations.UpdateMessage(updated);
+                _ctx.PublishMessage(updated);
                 transitioned = pending.Completion.TrySetResult(answerJson);
             }
         }
@@ -199,7 +199,7 @@ public sealed partial class SessionEngine
 
     private void ExpirePendingCards(MessageEntry assistant)
     {
-        lock (GetMessageLock(assistant.Id))
+        lock (_ctx.GetMessageLock(assistant.Id))
         {
             foreach (var block in assistant.Blocks.Where(item => item.Kind == BlockKind.Card && item.Decision == "pending"))
             {
@@ -207,13 +207,5 @@ public sealed partial class SessionEngine
                 block.Status = "done";
             }
         }
-    }
-
-    private sealed class PendingCard(string conversationId, MessageEntry assistant, MessageBlock block)
-    {
-        public string ConversationId { get; } = conversationId;
-        public MessageEntry Assistant { get; } = assistant;
-        public MessageBlock Block { get; } = block;
-        public TaskCompletionSource<string> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

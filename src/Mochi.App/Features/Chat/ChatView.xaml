@@ -158,11 +158,10 @@
                                     Visibility="Collapsed" />
 
                         <TextBox x:Name="ComposerBox"
+                                 Style="{StaticResource BorderlessTextBoxStyle}"
                                  PlaceholderText="输入消息…（输入 / 调用指令，@ 引用内容，Ctrl+V 粘贴截图）"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
-                                 BorderThickness="0"
-                                 Background="Transparent"
                                  FontSize="13"
                                  MinHeight="46"
                                  MaxHeight="180"
@@ -170,17 +169,7 @@
                                  TextChanged="OnComposerTextChanged"
                                  KeyDown="OnComposerKeyDown"
                                  Paste="OnComposerPaste"
-                                 AutomationProperties.Name="对话输入框">
-                            <TextBox.Resources>
-                                <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                            </TextBox.Resources>
-                        </TextBox>
+                                 AutomationProperties.Name="对话输入框" />
 
                         <Grid>
                             <Grid.ColumnDefinitions>

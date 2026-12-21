@@ -99,43 +99,21 @@
                         <ColumnDefinition Width="180" />
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="TitleBox"
+                             Style="{StaticResource BorderlessTextBoxStyle}"
                              PlaceholderText="笔记标题"
                              FontSize="18"
                              FontWeight="SemiBold"
-                             BorderThickness="0"
-                             Background="Transparent"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
-                             TextChanged="OnEditorChanged">
-                        <TextBox.Resources>
-                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                        </TextBox.Resources>
-                    </TextBox>
+                             TextChanged="OnEditorChanged" />
                     <TextBox x:Name="TagsBox"
                              Grid.Column="1"
+                             Style="{StaticResource BorderlessTextBoxStyle}"
                              PlaceholderText="标签（可选）"
                              FontSize="12"
                              VerticalAlignment="Center"
                              VerticalContentAlignment="Center"
-                             BorderThickness="0"
-                             Background="Transparent"
-                             TextChanged="OnEditorChanged">
-                        <TextBox.Resources>
-                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                        </TextBox.Resources>
-                    </TextBox>
+                             TextChanged="OnEditorChanged" />
                 </Grid>
             </Border>
 
@@ -146,24 +124,13 @@
                     CornerRadius="10"
                     Padding="18,16">
                 <TextBox x:Name="BodyBox"
+                         Style="{StaticResource BorderlessTextBoxStyle}"
                          PlaceholderText="在这里书写正文（支持纯文本或 Markdown 语法）…"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
-                         BorderThickness="0"
-                         Background="Transparent"
                          FontSize="14"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         TextChanged="OnEditorChanged">
-                    <TextBox.Resources>
-                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                    </TextBox.Resources>
-                </TextBox>
+                         TextChanged="OnEditorChanged" />
             </Border>
         </Grid>
     </Grid>

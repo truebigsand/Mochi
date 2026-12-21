@@ -74,10 +74,6 @@ public partial class App : Application
             _overlayWindow = new OverlayWindow(_host, ShowMainWindow);
             _host.Theme.RegisterWindow(_overlayWindow);
 
-            _mainWindow.Closing += () =>
-            {
-            };
-
             _host.Navigation.OverlayToggleRequested += ToggleOverlay;
 
             InitializeTray();

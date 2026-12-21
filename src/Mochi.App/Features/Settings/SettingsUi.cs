@@ -102,4 +102,29 @@ internal static class SettingsUi
         TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center,
     };
+
+    public static void ShowStatus(TextBlock target, ThemeService theme, string text, bool isError = false)
+    {
+        target.Text = text;
+        target.Foreground = theme.Brush(isError ? "MochiDangerBrush" : "MochiSuccessBrush");
+    }
+
+    public static TextBlock SectionTitle(ThemeService theme, string text) => new()
+    {
+        Text = text,
+        FontSize = 14,
+        FontWeight = FontWeights.SemiBold,
+        Foreground = theme.Brush("MochiTextBrush"),
+    };
+
+    public static Border ListItemCard(ThemeService theme, UIElement content, double horizontalPadding = 12, double verticalPadding = 10) => new()
+    {
+        Background = theme.Brush("MochiSurfaceAltBrush"),
+        BorderBrush = theme.Brush("MochiBorderBrush"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Child = content,
+    };
 }

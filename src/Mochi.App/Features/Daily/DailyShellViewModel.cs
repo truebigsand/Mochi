@@ -107,6 +107,4 @@ public sealed class DailyShellViewModel(AppHost host) : ObservableObject
 
         return CreateConversation();
     }
-
-    public string GetModelStatusLabel() => host.GetDefaultProviderLabel() ?? "未配置模型";
 }

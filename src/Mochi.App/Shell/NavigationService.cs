@@ -1,8 +1,9 @@
+using Mochi.App.Abstractions;
 using Mochi.Core.Domain;
 
 namespace Mochi.App.Shell;
 
-public sealed class NavigationService
+public sealed class NavigationService : INavigationService
 {
     public event Action<AppMode>? ModeRequested;
     public event Action<string?>? SettingsRequested;
@@ -10,7 +11,6 @@ public sealed class NavigationService
     public event Action<string>? SummarizeRequested;
     public event Action<string>? OpenConversationRequested;
     public event Action? NewConversationRequested;
-    public event Action? CommandPaletteRequested;
     public event Action? OverlayToggleRequested;
 
     public AppMode CurrentMode { get; set; } = AppMode.Daily;
@@ -52,8 +52,6 @@ public sealed class NavigationService
     }
 
     public void RequestNewConversation() => NewConversationRequested?.Invoke();
-
-    public void RequestCommandPalette() => CommandPaletteRequested?.Invoke();
 
     public void RequestOverlayToggle() => OverlayToggleRequested?.Invoke();
 }

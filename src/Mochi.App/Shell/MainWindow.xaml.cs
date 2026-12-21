@@ -53,7 +53,6 @@ public sealed partial class MainWindow : Window
         _host.Navigation.SummarizeRequested += OnSummarizeRequested;
         _host.Navigation.OpenConversationRequested += OnOpenConversationRequested;
         _host.Navigation.NewConversationRequested += OnNewConversationRequested;
-        _host.Navigation.CommandPaletteRequested += ShowCommandPalette;
 
         RootGrid.Loaded += OnRootLoaded;
         AppWindow.Changed += OnAppWindowChanged;
@@ -480,7 +479,6 @@ public sealed partial class MainWindow : Window
         _host.Navigation.SummarizeRequested -= OnSummarizeRequested;
         _host.Navigation.OpenConversationRequested -= OnOpenConversationRequested;
         _host.Navigation.NewConversationRequested -= OnNewConversationRequested;
-        _host.Navigation.CommandPaletteRequested -= ShowCommandPalette;
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
