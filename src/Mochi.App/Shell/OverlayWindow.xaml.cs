@@ -41,6 +41,10 @@ public sealed partial class OverlayWindow : Window
     private int _collapsedY;
     private bool _expandedFromRight;
     private PointInt32 _expandedOrigin;
+    private double _lastDpiScale = 1.0;
+    private double _expandedScale = 1.0;
+    private bool _syncingDpi;
+    private XamlRoot? _trackedXamlRoot;
 
     public OverlayWindow(AppHost host, Action showMain)
     {
@@ -59,6 +63,8 @@ public sealed partial class OverlayWindow : Window
         UpdateTabStyles();
         RefreshRecentCaptures();
 
+        RootGrid.Loaded += OnRootGridLoaded;
+        AppWindow.Changed += OnAppWindowChanged;
         _host.Theme.ThemeChanged += OnThemeChanged;
         _host.Events.Published += OnAppEvent;
         AppWindow.Closing += OnAppWindowClosing;
@@ -108,6 +114,14 @@ public sealed partial class OverlayWindow : Window
     {
         _forceClose = true;
         _hintTimer.Stop();
+        RootGrid.Loaded -= OnRootGridLoaded;
+        if (_trackedXamlRoot is not null)
+        {
+            _trackedXamlRoot.Changed -= OnXamlRootChanged;
+            _trackedXamlRoot = null;
+        }
+
+        AppWindow.Changed -= OnAppWindowChanged;
         _host.Theme.ThemeChanged -= OnThemeChanged;
         _host.Events.Published -= OnAppEvent;
         Close();
@@ -139,11 +153,13 @@ public sealed partial class OverlayWindow : Window
             var newX = Math.Clamp(targetX, work.X, Math.Max(work.X, work.X + work.Width - expW));
             var newY = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - expH));
             _expandedOrigin = new PointInt32(newX, newY);
+            _expandedScale = scale;
 
             _expanded = true;
             CollapsedBadge.Visibility = Visibility.Collapsed;
             ExpandedPanel.Visibility = Visibility.Visible;
             AppWindow.MoveAndResize(new RectInt32(newX, newY, expW, expH));
+            SyncWindowForDpi(forceRegion: true);
 
             RefreshRecentCaptures();
             if (_askTab)
@@ -158,19 +174,30 @@ public sealed partial class OverlayWindow : Window
         }
         else
         {
-            // 若用户在展开态拖动过顶栏，将平移量同步到收起态锚点，并吸附至对应侧边缘。
+            // 若用户在展开态拖动过顶栏或跨屏改变过 DPI，同步更新收起态锚点并吸附至对应侧边缘。
             var cur = AppWindow.Position;
-            var dx = cur.X - _expandedOrigin.X;
-            var dy = cur.Y - _expandedOrigin.Y;
-            if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1)
+            if (Math.Abs(scale - _expandedScale) > 0.01)
             {
-                var movedWork = GetWorkArea(cur);
-                _collapsedX = Math.Clamp(_collapsedX + dx, movedWork.X, Math.Max(movedWork.X, movedWork.X + movedWork.Width - collapsedPx));
-                _collapsedY = Math.Clamp(_collapsedY + dy, movedWork.Y, Math.Max(movedWork.Y, movedWork.Y + movedWork.Height - collapsedPx));
-                _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, movedWork);
+                var curWork = GetWorkArea(new PointInt32(cur.X + (expW / 2), cur.Y + (expH / 2)));
+                var anchoredX = _expandedFromRight ? cur.X + expW - collapsedPx : cur.X;
+                _collapsedX = Math.Clamp(anchoredX, curWork.X, Math.Max(curWork.X, curWork.X + curWork.Width - collapsedPx));
+                _collapsedY = Math.Clamp(cur.Y, curWork.Y, Math.Max(curWork.Y, curWork.Y + curWork.Height - collapsedPx));
+                _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, curWork);
+            }
+            else
+            {
+                var dx = cur.X - _expandedOrigin.X;
+                var dy = cur.Y - _expandedOrigin.Y;
+                if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1)
+                {
+                    var movedWork = GetWorkArea(new PointInt32(cur.X + (expW / 2), cur.Y + (expH / 2)));
+                    _collapsedX = Math.Clamp(_collapsedX + dx, movedWork.X, Math.Max(movedWork.X, movedWork.X + movedWork.Width - collapsedPx));
+                    _collapsedY = Math.Clamp(_collapsedY + dy, movedWork.Y, Math.Max(movedWork.Y, movedWork.Y + movedWork.Height - collapsedPx));
+                    _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, movedWork);
+                }
             }
 
-            var work = GetWorkArea(new PointInt32(_collapsedX, _collapsedY));
+            var work = GetWorkArea(new PointInt32(_collapsedX + (collapsedPx / 2), _collapsedY + (collapsedPx / 2)));
             _collapsedX = Math.Clamp(_collapsedX, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx));
             _collapsedY = Math.Clamp(_collapsedY, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
 
@@ -178,11 +205,11 @@ public sealed partial class OverlayWindow : Window
             CollapsedBadge.Visibility = Visibility.Visible;
             ExpandedPanel.Visibility = Visibility.Collapsed;
             AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, collapsedPx, collapsedPx));
+            SyncWindowForDpi(forceRegion: true);
             SaveCollapsedPosition();
         }
 
         UpdateBackdropForState();
-        UpdateWindowRegion();
     }
 
     private void ConfigureWindow()
@@ -221,8 +248,8 @@ public sealed partial class OverlayWindow : Window
         }
 
         RemoveDwmBorder(roundCorners: false);
-        var scale = GetDpiScale();
-        AppWindow.Resize(new SizeInt32(Scale(CollapsedSizeDip, scale), Scale(CollapsedSizeDip, scale)));
+        _lastDpiScale = GetDpiScale();
+        AppWindow.Resize(new SizeInt32(Scale(CollapsedSizeDip, _lastDpiScale), Scale(CollapsedSizeDip, _lastDpiScale)));
     }
 
     private void RestorePosition()
@@ -234,11 +261,17 @@ public sealed partial class OverlayWindow : Window
         var defaultY = work.Y + work.Height - collapsedPx - Scale(72, scale);
         var x = _host.Settings.Get(SettingKeys.OverlayX, defaultX);
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
+        AppWindow.Move(new PointInt32(x, y));
+
+        // 移至目标显示器后按该屏 DPI 重算尺寸、夹紧边界与贴边吸附。
+        var destScale = GetDpiScale();
+        _lastDpiScale = destScale;
+        collapsedPx = Scale(CollapsedSizeDip, destScale);
         var targetWork = GetWorkArea(new PointInt32(x + (collapsedPx / 2), y + (collapsedPx / 2)));
         _collapsedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
         _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, targetWork);
         _collapsedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
-        AppWindow.Move(new PointInt32(_collapsedX, _collapsedY));
+        AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, collapsedPx, collapsedPx));
     }
 
     private void ApplyBadgeAppearance()
@@ -299,7 +332,7 @@ public sealed partial class OverlayWindow : Window
         }
     }
 
-    private void UpdateWindowRegion()
+    private void UpdateWindowRegion(double? scaleOverride = null)
     {
         try
         {
@@ -322,7 +355,7 @@ public sealed partial class OverlayWindow : Window
                 RemoveDwmBorder(roundCorners: false);
             }
 
-            var dpiScale = GetDpiScale();
+            var dpiScale = scaleOverride ?? GetRenderDpiScale();
             var winW = AppWindow.Size.Width;
             var winH = AppWindow.Size.Height;
             IntPtr rgn;
@@ -333,7 +366,7 @@ public sealed partial class OverlayWindow : Window
             }
             else
             {
-                var badgePx = Scale(64, dpiScale);
+                var badgePx = Scale(CollapsedSizeDip, dpiScale);
                 var left = Math.Max(0, (winW - badgePx) / 2);
                 var top = Math.Max(0, (winH - badgePx) / 2);
                 var ellipse = Scale(36, dpiScale); // 18px 圆角 × 2，与 28% Squircle 对齐
@@ -350,6 +383,98 @@ public sealed partial class OverlayWindow : Window
         }
         catch (Exception)
         {
+        }
+    }
+
+    private void OnRootGridLoaded(object sender, RoutedEventArgs e)
+    {
+        if (RootGrid.XamlRoot is not null && !ReferenceEquals(_trackedXamlRoot, RootGrid.XamlRoot))
+        {
+            if (_trackedXamlRoot is not null)
+            {
+                _trackedXamlRoot.Changed -= OnXamlRootChanged;
+            }
+
+            _trackedXamlRoot = RootGrid.XamlRoot;
+            _trackedXamlRoot.Changed += OnXamlRootChanged;
+        }
+
+        SyncWindowForDpi(forceRegion: true);
+    }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+        => SyncWindowForDpi(forceRegion: true);
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (_syncingDpi || (!args.DidPositionChange && !args.DidSizeChange))
+        {
+            return;
+        }
+
+        SyncWindowForDpi(forceRegion: false);
+    }
+
+    private void SyncWindowForDpi(bool forceRegion)
+    {
+        if (_syncingDpi || _forceClose)
+        {
+            return;
+        }
+
+        _syncingDpi = true;
+        try
+        {
+            var winScale = GetDpiScale();
+            var dpiChanged = Math.Abs(winScale - _lastDpiScale) > 0.01;
+            var expectedW = Scale(_expanded ? ExpandedWidthDip : CollapsedSizeDip, winScale);
+            var expectedH = Scale(_expanded ? ExpandedHeightDip : CollapsedSizeDip, winScale);
+            var curPos = AppWindow.Position;
+            var curSize = AppWindow.Size;
+            var sizeMismatch = curSize.Width != expectedW || curSize.Height != expectedH;
+
+            if (sizeMismatch)
+            {
+                if (_dragging)
+                {
+                    // 拖动跨屏引发 DPI 变更时按指针在窗口内的相对比例锚定新尺寸，避免悬浮球跳离鼠标。
+                    GetCursorPos(out var cursor);
+                    var ratioX = curSize.Width > 0 ? Math.Clamp((cursor.X - curPos.X) / (double)curSize.Width, 0, 1) : 0.5;
+                    var ratioY = curSize.Height > 0 ? Math.Clamp((cursor.Y - curPos.Y) / (double)curSize.Height, 0, 1) : 0.5;
+                    var newX = cursor.X - (int)Math.Round(ratioX * expectedW);
+                    var newY = cursor.Y - (int)Math.Round(ratioY * expectedH);
+                    AppWindow.MoveAndResize(new RectInt32(newX, newY, expectedW, expectedH));
+                    _dragStartCursor = cursor;
+                    _dragStartWindow = new PointInt32(newX, newY);
+                }
+                else
+                {
+                    var work = GetWorkArea(new PointInt32(curPos.X + (expectedW / 2), curPos.Y + (expectedH / 2)));
+                    var clampedX = Math.Clamp(curPos.X, work.X, Math.Max(work.X, work.X + work.Width - expectedW));
+                    var clampedY = Math.Clamp(curPos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - expectedH));
+                    AppWindow.MoveAndResize(new RectInt32(clampedX, clampedY, expectedW, expectedH));
+                    if (_expanded)
+                    {
+                        _expandedOrigin = new PointInt32(clampedX, clampedY);
+                        _expandedScale = winScale;
+                    }
+                    else
+                    {
+                        _collapsedX = clampedX;
+                        _collapsedY = clampedY;
+                    }
+                }
+            }
+
+            if (forceRegion || dpiChanged || sizeMismatch)
+            {
+                _lastDpiScale = winScale;
+                UpdateWindowRegion(winScale);
+            }
+        }
+        finally
+        {
+            _syncingDpi = false;
         }
     }
 
@@ -742,6 +867,7 @@ public sealed partial class OverlayWindow : Window
 
     private void ApplyEdgeSnapAndSave()
     {
+        SyncWindowForDpi(forceRegion: true);
         var pos = AppWindow.Position;
         var size = AppWindow.Size;
         var work = GetWorkArea(new PointInt32(pos.X + (size.Width / 2), pos.Y + (size.Height / 2)));
@@ -750,17 +876,34 @@ public sealed partial class OverlayWindow : Window
         var targetY = Math.Clamp(pos.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
 
         AppWindow.Move(new PointInt32(targetX, targetY));
+        SyncWindowForDpi(forceRegion: true);
+        size = AppWindow.Size;
         if (_expanded)
         {
-            var dx = targetX - _expandedOrigin.X;
-            var dy = targetY - _expandedOrigin.Y;
-            var collapsedPx = Scale(CollapsedSizeDip, GetDpiScale());
-            _collapsedX = SnapXIfClose(
-                Math.Clamp(_collapsedX + dx, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx)),
-                collapsedPx,
-                work);
-            _collapsedY = Math.Clamp(_collapsedY + dy, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
+            var curScale = GetDpiScale();
+            var collapsedPx = Scale(CollapsedSizeDip, curScale);
+            if (Math.Abs(curScale - _expandedScale) > 0.01)
+            {
+                var anchoredX = _expandedFromRight ? targetX + size.Width - collapsedPx : targetX;
+                _collapsedX = SnapXIfClose(
+                    Math.Clamp(anchoredX, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx)),
+                    collapsedPx,
+                    work);
+                _collapsedY = Math.Clamp(targetY, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
+            }
+            else
+            {
+                var dx = targetX - _expandedOrigin.X;
+                var dy = targetY - _expandedOrigin.Y;
+                _collapsedX = SnapXIfClose(
+                    Math.Clamp(_collapsedX + dx, work.X, Math.Max(work.X, work.X + work.Width - collapsedPx)),
+                    collapsedPx,
+                    work);
+                _collapsedY = Math.Clamp(_collapsedY + dy, work.Y, Math.Max(work.Y, work.Y + work.Height - collapsedPx));
+            }
+
             _expandedOrigin = new PointInt32(targetX, targetY);
+            _expandedScale = curScale;
         }
         else
         {
@@ -1061,6 +1204,16 @@ public sealed partial class OverlayWindow : Window
         {
             return new RectInt32(0, 0, 1920, 1040);
         }
+    }
+
+    private double GetRenderDpiScale()
+    {
+        if (RootGrid.XamlRoot is { RasterizationScale: > 0 } root)
+        {
+            return root.RasterizationScale;
+        }
+
+        return GetDpiScale();
     }
 
     private double GetDpiScale()
