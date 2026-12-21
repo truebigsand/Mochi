@@ -34,6 +34,42 @@ public sealed partial class ModelsPageViewModel(
 
     public ProviderProfile? GetProvider(string id) => providers.Get(id);
 
+    public string? GetStoredApiKeyWarning(string id)
+        => !providers.TryGetApiKey(id, out _, out var error) && !string.IsNullOrWhiteSpace(error)
+            ? $"已保存的 API Key 无法解密：{error}"
+            : null;
+
+    public bool WillReuseKeyOnChangedOrigin(string baseUrl, string enteredApiKey)
+    {
+        if (EditingId is null || !string.IsNullOrWhiteSpace(enteredApiKey))
+        {
+            return false;
+        }
+
+        var existing = providers.Get(EditingId);
+        if (existing is null || string.IsNullOrWhiteSpace(existing.BaseUrl) || string.IsNullOrWhiteSpace(baseUrl))
+        {
+            return false;
+        }
+
+        if (!providers.TryGetApiKey(existing.Id, out var savedKey, out _) || string.IsNullOrEmpty(savedKey))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(existing.BaseUrl, UriKind.Absolute, out var oldUri) || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var newUri))
+        {
+            return false;
+        }
+
+        return !string.Equals(oldUri.Scheme, newUri.Scheme, StringComparison.OrdinalIgnoreCase)
+               || !string.Equals(oldUri.Host, newUri.Host, StringComparison.OrdinalIgnoreCase)
+               || oldUri.Port != newUri.Port;
+    }
+
+    public Task<bool> ConfirmAsync(string title, string message, string primaryText = "继续")
+        => dialogs.ConfirmAsync(title, message, primaryText, "取消", danger: true);
+
     public string? CheckEndpointWarnings(ProviderKind kind, string baseUrl, string newApiKey)
     {
         var warnings = new List<string>();
@@ -169,7 +205,13 @@ public sealed partial class ModelsPageViewModel(
         }
         finally
         {
-            IsFetching = false;
+            if (ReferenceEquals(_fetchCts, cts))
+            {
+                _fetchCts = null;
+                IsFetching = false;
+            }
+
+            cts.Dispose();
         }
     }
 
@@ -217,6 +259,16 @@ public sealed partial class ModelsPageViewModel(
             }
             else if (providers.Get(EditingId) is { } current)
             {
+                if (requiresKey && string.IsNullOrWhiteSpace(enteredApiKey))
+                {
+                    var hasSavedKey = providers.TryGetApiKey(current.Id, out var savedKey, out _) && !string.IsNullOrWhiteSpace(savedKey);
+                    if (!hasSavedKey)
+                    {
+                        SetStatus("当前协议需要填写 API Key。", isError: true);
+                        return false;
+                    }
+                }
+
                 current.Name = name;
                 current.Kind = kind;
                 current.BaseUrl = baseUrl;
@@ -227,6 +279,7 @@ public sealed partial class ModelsPageViewModel(
             }
             else
             {
+                SetStatus("记录已不存在，请刷新后重试。", isError: true);
                 return false;
             }
 
@@ -249,7 +302,7 @@ public sealed partial class ModelsPageViewModel(
         if (previous is not null)
         {
             previous.Cancel();
-            previous.Dispose();
+            IsFetching = false;
         }
     }
 

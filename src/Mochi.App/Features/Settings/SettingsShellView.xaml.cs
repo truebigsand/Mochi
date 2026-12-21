@@ -46,10 +46,11 @@ public sealed partial class SettingsShellView : UserControl
 
     public void SelectSection(string key)
     {
+        var normalized = _navItems.ContainsKey(key) ? key : "appearance";
         DisposeCurrentPage();
-        _activeSection = key;
-        _host.Settings.Set(SettingKeys.SettingsSection, key);
-        PageHost.Content = CreatePage(key);
+        _activeSection = normalized;
+        _host.Settings.Set(SettingKeys.SettingsSection, normalized);
+        PageHost.Content = CreatePage(normalized);
         UpdateNavSelection();
     }
 
@@ -149,11 +150,15 @@ public sealed partial class SettingsShellView : UserControl
 
     private void OnThemeChanged() => _host.Dispatcher.TryEnqueue(() =>
     {
-        _host.Theme.ApplyNavigationChrome(NavView);
-        if (_activeSection == "appearance")
+        if (_disposed)
         {
-            DisposeCurrentPage();
-            PageHost.Content = CreatePage(_activeSection);
+            return;
+        }
+
+        _host.Theme.ApplyNavigationChrome(NavView);
+        if (PageHost.Content is AppearancePage appearancePage)
+        {
+            appearancePage.RefreshPaletteSelection();
         }
     });
 }

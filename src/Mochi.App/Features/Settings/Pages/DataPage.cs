@@ -11,6 +11,7 @@ public sealed class DataPage : UserControl, IDisposable
     private readonly TextBlock _statusText;
     private readonly Button _backupBtn;
     private readonly Button _cleanupBtn;
+    private bool _disposed;
 
     public DataPage(AppHost host, Window ownerWindow)
     {
@@ -31,8 +32,8 @@ public sealed class DataPage : UserControl, IDisposable
         _statsText = new TextBlock { Text = _vm.StatsText, FontSize = 13, Foreground = theme.Brush("MochiTextBrush"), LineHeight = 22, TextWrapping = TextWrapping.Wrap };
         _statusText = SettingsUi.MakeStatus(theme);
 
-        _backupBtn = SettingsUi.MakeButton("导出数据库备份", "PrimaryButtonStyle", async () => await _vm.BackupAsync());
-        _cleanupBtn = SettingsUi.MakeButton("清理孤儿附件", "OutlineButtonStyle", async () => await _vm.CleanupOrphansAsync());
+        _backupBtn = SettingsUi.MakeButton("导出数据库备份", "PrimaryButtonStyle", () => _vm.BackupAsync(), _statusText, theme);
+        _cleanupBtn = SettingsUi.MakeButton("清理孤儿附件", "OutlineButtonStyle", () => _vm.CleanupOrphansAsync(), _statusText, theme);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(_backupBtn);
         actions.Children.Add(_cleanupBtn);
@@ -59,6 +60,7 @@ public sealed class DataPage : UserControl, IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
         _vm.Dispose();
     }
@@ -67,6 +69,11 @@ public sealed class DataPage : UserControl, IDisposable
     {
         _host.Dispatcher.TryEnqueue(() =>
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             if (e.PropertyName == nameof(DataPageViewModel.StatsText))
             {
                 _statsText.Text = _vm.StatsText;

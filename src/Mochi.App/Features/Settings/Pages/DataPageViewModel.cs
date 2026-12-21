@@ -33,35 +33,43 @@ public sealed partial class DataPageViewModel(
 
     public async Task RefreshStatsAsync()
     {
-        var summary = await Task.Run(() =>
+        try
         {
-            var dbPath = AppPaths.DatabasePath(dataRoot);
-            var dbBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : 0;
-            var allConvs = conversations.List();
-            var convCount = allConvs.Count;
-            var msgCount = conversations.CountAllMessages();
-            var captureCount = captures.Count();
-            var noteCount = notes.Count();
-            var todoCount = todos.Count();
-            var (orphanCount, orphanBytes) = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
-            return $"数据库大小：{AppUtilities.FormatBytes(dbBytes)}\n"
-                 + $"对话：{convCount} · 消息：{msgCount}\n"
-                 + $"速记：{captureCount} · 笔记：{noteCount} · 待办：{todoCount}\n"
-                 + $"孤儿附件目录：{orphanCount}（{AppUtilities.FormatBytes(orphanBytes)}）";
-        });
-        StatsText = summary;
+            var summary = await Task.Run(() =>
+            {
+                var dbPath = AppPaths.DatabasePath(dataRoot);
+                var dbBytes = File.Exists(dbPath) ? new FileInfo(dbPath).Length : 0;
+                var allConvs = conversations.List();
+                var convCount = allConvs.Count;
+                var msgCount = conversations.CountAllMessages();
+                var captureCount = captures.Count();
+                var noteCount = notes.Count();
+                var todoCount = todos.Count();
+                var (orphanCount, orphanBytes) = attachments.CountOrphanDirectories(allConvs.Select(c => c.Id));
+                return $"数据库大小：{AppUtilities.FormatBytes(dbBytes)}\n"
+                     + $"对话：{convCount} · 消息：{msgCount}\n"
+                     + $"速记：{captureCount} · 笔记：{noteCount} · 待办：{todoCount}\n"
+                     + $"孤儿附件目录：{orphanCount}（{AppUtilities.FormatBytes(orphanBytes)}）";
+            });
+            StatsText = summary;
+        }
+        catch (Exception ex)
+        {
+            StatsText = "统计失败：" + ex.Message;
+            SetStatus("读取统计信息失败：" + ex.Message, isError: true);
+        }
     }
 
     public async Task BackupAsync()
     {
         if (IsBusy) return;
-        var target = await dialogs.PickSaveFileAsync($"mochi-backup-{DateTime.Now:yyyyMMdd-HHmm}.db", "SQLite 数据库", ".db");
-        if (target is null) return;
-
         IsBusy = true;
-        SetStatus("正在导出数据库备份…", isError: false);
         try
         {
+            var target = await dialogs.PickSaveFileAsync($"mochi-backup-{DateTime.Now:yyyyMMdd-HHmm}.db", "SQLite 数据库", ".db");
+            if (target is null) return;
+
+            SetStatus("正在导出数据库备份…", isError: false);
             await Task.Run(() => database.BackupTo(target));
             SetStatus("已备份到：" + target, isError: false);
         }
@@ -79,9 +87,15 @@ public sealed partial class DataPageViewModel(
     {
         if (IsBusy) return;
         IsBusy = true;
-        SetStatus("正在清理孤儿附件…", isError: false);
         try
         {
+            var confirmed = await dialogs.ConfirmAsync("清理孤儿附件", "将永久删除不属于任何现有对话的附件目录，确定继续吗？", "清理", "取消", danger: true);
+            if (!confirmed)
+            {
+                return;
+            }
+
+            SetStatus("正在清理孤儿附件…", isError: false);
             var (removedDirs, freedBytes) = await Task.Run(() =>
             {
                 var validIds = conversations.List().Select(c => c.Id).ToList();

@@ -10,6 +10,9 @@ namespace Mochi.App.Features.Settings.Pages;
 public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp) : ViewModelBase
 {
     [ObservableProperty]
+    private string? _editingId;
+
+    [ObservableProperty]
     private bool _isRefreshing;
 
     [ObservableProperty]
@@ -23,23 +26,51 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
     public int LoadedToolCount => mcp.Tools.Count;
     public IReadOnlyList<string> Errors => mcp.Errors;
 
-    public bool TryAdd(string name, string transport, string target, string rawArgs, string rawAutoAllow)
+    public bool TrySave(string name, string transport, string target, string rawArgs, string rawAutoAllow)
     {
-        var args = transport == "stdio" ? ParseQuotedArguments(rawArgs) : null;
-        var autoAllow = rawAutoAllow.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         try
         {
-            servers.Add(
-                name,
-                transport,
-                transport == "stdio" ? target.Trim() : null,
-                args,
-                transport == "http" ? target.Trim() : null,
-                null,
-                null,
-                enabled: true,
-                autoAllow);
-            SetStatus("已保存，点击「立即重连刷新」生效。", isError: false);
+            var args = transport == "stdio" ? ParseQuotedArguments(rawArgs) : null;
+            var autoAllow = rawAutoAllow.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (EditingId is null)
+            {
+                servers.Add(
+                    name,
+                    transport,
+                    transport == "stdio" ? target.Trim() : null,
+                    args,
+                    transport == "http" ? target.Trim() : null,
+                    null,
+                    null,
+                    enabled: true,
+                    autoAllow);
+                SetStatus("已添加，点击「立即重连刷新」生效。", isError: false);
+            }
+            else
+            {
+                var existing = servers.Get(EditingId);
+                if (existing is null)
+                {
+                    SetStatus("记录已不存在，请刷新后重试。", isError: true);
+                    return false;
+                }
+
+                var resolved = servers.Resolve(existing);
+                servers.Update(
+                    existing.Id,
+                    name,
+                    transport,
+                    transport == "stdio" ? target.Trim() : null,
+                    args,
+                    transport == "http" ? target.Trim() : null,
+                    transport == "http" ? resolved.Headers : null,
+                    transport == "stdio" ? resolved.Env : null,
+                    existing.Enabled,
+                    autoAllow);
+                EditingId = null;
+                SetStatus("已更新，点击「立即重连刷新」生效。", isError: false);
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -49,25 +80,18 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
         }
     }
 
-    public void SetEnabled(McpServerRecord record, McpConnectionConfig resolved, bool enabled)
+    public bool SetEnabled(string id, bool enabled)
     {
         try
         {
-            servers.Update(
-                record.Id,
-                record.Name,
-                record.Transport,
-                record.Command,
-                resolved.Args,
-                record.Url,
-                resolved.Headers,
-                resolved.Env,
-                enabled,
-                resolved.AutoAllowTools);
+            servers.SetEnabled(id, enabled);
+            SetStatus("已更新启用状态，点击「立即重连刷新」生效。", isError: false);
+            return true;
         }
         catch (Exception ex)
         {
             SetStatus(ex.Message, isError: true);
+            return false;
         }
     }
 
@@ -76,6 +100,12 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
         try
         {
             servers.Delete(id);
+            if (EditingId == id)
+            {
+                EditingId = null;
+            }
+
+            SetStatus("已删除，点击「立即重连刷新」生效。", isError: false);
         }
         catch (Exception ex)
         {
@@ -89,7 +119,7 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
         {
             var entries = McpJsonImporter.Parse(json);
             var added = servers.ImportMany(entries);
-            SetStatus($"已导入 {added.Count} 个 MCP 服务。", isError: false);
+            SetStatus($"已导入 {added.Count} 个 MCP 服务，点击「立即重连刷新」生效。", isError: false);
             return true;
         }
         catch (Exception ex)
@@ -178,6 +208,11 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
             }
         }
 
+        if (quote != '\0')
+        {
+            throw new ArgumentException("参数中存在未闭合的引号。");
+        }
+
         if (inToken)
         {
             result.Add(current.ToString());
@@ -186,7 +221,7 @@ public sealed partial class McpPageViewModel(McpRepository servers, McpHost mcp)
         return [.. result];
     }
 
-    private void SetStatus(string text, bool isError)
+    public void SetStatus(string text, bool isError)
     {
         StatusMessage = text;
         StatusIsError = isError;

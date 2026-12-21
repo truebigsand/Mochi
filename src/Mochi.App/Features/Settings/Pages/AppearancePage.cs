@@ -10,19 +10,23 @@ namespace Mochi.App.Features.Settings.Pages;
 
 public sealed class AppearancePage : UserControl
 {
+    private readonly AppHost _host;
+    private readonly List<(ThemePalette Palette, string Title, Button Button, TextBlock TitleBlock)> _paletteCards = [];
+
     public AppearancePage(AppHost host)
     {
+        _host = host;
         var theme = host.Theme;
 
         var paletteRow = new Grid { ColumnSpacing = 12 };
         paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         paletteRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        paletteRow.Children.Add(MakePaletteCard(host, ThemePalette.Neutral, "中性石墨", "冷炭黑 / 温润米白，克制生产力界面"));
-        var mochiCard = MakePaletteCard(host, ThemePalette.Mochi, "麻薯粉", "柔和粉白 / 暖炭底色，可选温润风格");
+        paletteRow.Children.Add(MakePaletteCard(ThemePalette.Neutral, "中性石墨", "冷炭黑 / 温润米白，克制生产力界面"));
+        var mochiCard = MakePaletteCard(ThemePalette.Mochi, "麻薯粉", "柔和粉白 / 暖炭底色，可选温润风格");
         Grid.SetColumn(mochiCard, 1);
         paletteRow.Children.Add(mochiCard);
-        var fluentCard = MakePaletteCard(host, ThemePalette.Fluent, "原生 WinUI 3", "跟随系统强调色与 Win11 Fluent 材质");
+        var fluentCard = MakePaletteCard(ThemePalette.Fluent, "原生 WinUI 3", "跟随系统强调色与 Win11 Fluent 材质");
         Grid.SetColumn(fluentCard, 2);
         paletteRow.Children.Add(fluentCard);
 
@@ -81,9 +85,20 @@ public sealed class AppearancePage : UserControl
             }));
     }
 
-    private static Button MakePaletteCard(AppHost host, ThemePalette palette, string title, string desc)
+    public void RefreshPaletteSelection()
     {
-        var theme = host.Theme;
+        var active = _host.Theme.Palette;
+        foreach (var (palette, title, button, titleBlock) in _paletteCards)
+        {
+            var selected = palette == active;
+            button.Style = Application.Current.Resources[selected ? "PaletteCardActiveStyle" : "PaletteCardStyle"] as Style;
+            titleBlock.Text = selected ? $"{title}（当前）" : title;
+        }
+    }
+
+    private Button MakePaletteCard(ThemePalette palette, string title, string desc)
+    {
+        var theme = _host.Theme;
         var selected = theme.Palette == palette;
         var sampleLight = theme.PreviewPalette(palette, isDark: false);
         var sampleDark = theme.PreviewPalette(palette, isDark: true);
@@ -102,6 +117,7 @@ public sealed class AppearancePage : UserControl
             });
         }
 
+        var titleBlock = new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 14, FontWeight = FontWeights.SemiBold };
         var btn = new Button
         {
             Style = Application.Current.Resources[selected ? "PaletteCardActiveStyle" : "PaletteCardStyle"] as Style,
@@ -111,13 +127,14 @@ public sealed class AppearancePage : UserControl
                 Children =
                 {
                     swatches,
-                    new TextBlock { Text = selected ? $"{title}（当前）" : title, FontSize = 14, FontWeight = FontWeights.SemiBold },
+                    titleBlock,
                     new TextBlock { Text = desc, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
                 },
             },
         };
         btn.Click += (_, _) => theme.SetPalette(palette);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, title);
+        _paletteCards.Add((palette, title, btn, titleBlock));
         return btn;
     }
 }

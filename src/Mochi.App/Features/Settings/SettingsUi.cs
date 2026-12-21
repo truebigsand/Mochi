@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -92,6 +93,49 @@ internal static class SettingsUi
         };
         btn.Click += (_, _) => onClick();
         return btn;
+    }
+
+    public static Button MakeButton(string label, string styleKey, Func<Task> onClick, TextBlock? statusTarget = null, ThemeService? theme = null)
+    {
+        var btn = new Button
+        {
+            Content = label,
+            Style = Application.Current.Resources[styleKey] as Style,
+        };
+        btn.Click += async (_, _) =>
+        {
+            try
+            {
+                await onClick();
+            }
+            catch (Exception ex)
+            {
+                if (statusTarget is not null && theme is not null)
+                {
+                    ShowStatus(statusTarget, theme, ex.Message, isError: true);
+                }
+                else
+                {
+                    Debug.WriteLine($"Settings button action failed: {ex}");
+                }
+            }
+        };
+        return btn;
+    }
+
+    public static StackPanel ActionBarWithStatus(TextBlock statusText, params UIElement[] buttons)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var button in buttons)
+        {
+            row.Children.Add(button);
+        }
+
+        return new StackPanel
+        {
+            Spacing = 6,
+            Children = { row, statusText },
+        };
     }
 
     public static TextBlock MakeStatus(ThemeService theme, string text = "", bool isError = false) => new()

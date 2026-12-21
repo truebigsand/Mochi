@@ -30,17 +30,10 @@ public sealed class TemplatesPage : UserControl, IDisposable
         form.Children.Add(SettingsUi.Field("描述", _descBox, theme));
         form.Children.Add(SettingsUi.Field("专属模型（可选）", _providerCombo, theme, "未指定时跟随主对话当前模型。"));
         form.Children.Add(SettingsUi.Field("系统指令", _instBox, theme));
-        form.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                SettingsUi.MakeButton("保存模板", "PrimaryButtonStyle", Save),
-                SettingsUi.MakeButton("清空表单", "OutlineButtonStyle", ClearForm),
-                _statusText,
-            },
-        });
+        form.Children.Add(SettingsUi.ActionBarWithStatus(
+            _statusText,
+            SettingsUi.MakeButton("保存模板", "PrimaryButtonStyle", Save),
+            SettingsUi.MakeButton("清空表单", "OutlineButtonStyle", ClearForm)));
 
         Content = SettingsUi.BuildPage(
             "子代理模板",
@@ -121,13 +114,20 @@ public sealed class TemplatesPage : UserControl, IDisposable
                 _descBox.Text = captured.Description;
                 _instBox.Text = captured.Instructions;
                 PopulateProviderCombo(captured.ProviderId);
+                _vm.SetStatus($"正在编辑：{captured.Name}", isError: false);
             }));
-            actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", () =>
+            actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", async () =>
             {
+                if (XamlRoot is null || !await _host.Dialogs.ConfirmAsync(XamlRoot, "删除子代理模板", $"确定删除「{captured.Name}」吗？", "删除", "取消", danger: true))
+                {
+                    return;
+                }
+
+                var wasEditingThis = _vm.EditingId == captured.Id;
                 _vm.Delete(captured.Id);
-                if (_vm.EditingId is null) ClearForm();
+                if (wasEditingThis) ClearForm();
                 RefreshList();
-            }));
+            }, _statusText, theme));
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
 
@@ -142,6 +142,7 @@ public sealed class TemplatesPage : UserControl, IDisposable
         _descBox.Text = "";
         _instBox.Text = "";
         PopulateProviderCombo();
+        _vm.SetStatus("", isError: false);
     }
 
     private void Save()

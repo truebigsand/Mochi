@@ -11,9 +11,10 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
     private readonly AppHost _host;
     private readonly ToolPoliciesPageViewModel _vm;
     private readonly Debouncer _searchDebouncer;
-    private readonly TextBox _searchBox = new() { PlaceholderText = "搜索工具名或描述…", Width = 240 };
+    private readonly TextBox _searchBox = new() { PlaceholderText = "搜索工具名或描述…", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _riskCombo = new() { Width = 128 };
     private readonly ComboBox _catCombo = new() { Width = 136 };
+    private readonly TextBlock _statusText;
     private readonly StackPanel _listPanel = new() { Spacing = 6 };
 
     public ToolPoliciesPage(AppHost host)
@@ -22,6 +23,7 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
         _vm = new ToolPoliciesPageViewModel(host.ToolPolicies);
         _searchDebouncer = new Debouncer(150, host.Dispatcher);
         var theme = host.Theme;
+        _statusText = SettingsUi.MakeStatus(theme);
 
         _riskCombo.Items.Add(new ComboBoxItem { Content = "全部风险", Tag = "" });
         _riskCombo.Items.Add(new ComboBoxItem { Content = "低风险", Tag = "Low" });
@@ -57,17 +59,44 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
             Refresh();
         };
 
-        var resetBtn = SettingsUi.MakeButton("重置全部为默认", "DangerButtonStyle", () =>
+        var resetBtn = SettingsUi.MakeButton("重置全部为默认", "DangerButtonStyle", async () =>
         {
-            _vm.ClearAllOverrides();
-            Refresh();
-        });
+            if (XamlRoot is null || !await _host.Dialogs.ConfirmAsync(XamlRoot, "重置工具策略", "确定将全部工具策略覆盖恢复为默认设置吗？", "重置", "取消", danger: true))
+            {
+                return;
+            }
 
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        toolbar.Children.Add(_searchBox);
-        toolbar.Children.Add(_riskCombo);
-        toolbar.Children.Add(_catCombo);
-        toolbar.Children.Add(resetBtn);
+            try
+            {
+                _vm.ClearAllOverrides();
+                Refresh();
+                SettingsUi.ShowStatus(_statusText, theme, "已重置全部工具策略为默认。", isError: false);
+            }
+            catch (Exception ex)
+            {
+                SettingsUi.ShowStatus(_statusText, theme, "重置失败：" + ex.Message, isError: true);
+            }
+        }, _statusText, theme);
+
+        var filterRow = new Grid { ColumnSpacing = 8 };
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        filterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        filterRow.Children.Add(_searchBox);
+        Grid.SetColumn(_riskCombo, 1);
+        filterRow.Children.Add(_riskCombo);
+        Grid.SetColumn(_catCombo, 2);
+        filterRow.Children.Add(_catCombo);
+
+        var toolbar = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                filterRow,
+                SettingsUi.ActionBarWithStatus(_statusText, resetBtn),
+            },
+        };
 
         Content = SettingsUi.BuildPage(
             "工具策略",
@@ -89,7 +118,19 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
     {
         var theme = _host.Theme;
         _listPanel.Children.Clear();
-        foreach (var (tool, currentOverride) in _vm.Query())
+        var entries = _vm.Query().ToList();
+        if (entries.Count == 0)
+        {
+            _listPanel.Children.Add(new TextBlock
+            {
+                Text = "没有匹配的工具。",
+                FontSize = 13,
+                Foreground = theme.Brush("MochiTextMutedBrush"),
+            });
+            return;
+        }
+
+        foreach (var (tool, currentOverride) in entries)
         {
             var captured = tool;
             var row = new Grid { ColumnSpacing = 10 };
@@ -102,7 +143,7 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
                 Children =
                 {
                     new TextBlock { Text = $"{captured.Name}  ·  {AppUtilities.CategoryLabel(captured.Category)}  ·  {AppUtilities.RiskLabel(captured.Risk)}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = theme.Brush("MochiTextBrush") },
-                    new TextBlock { Text = captured.Description, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush") },
+                    new TextBlock { Text = captured.Description, FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap },
                 },
             });
 
@@ -111,15 +152,17 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
             combo.Items.Add(new ComboBoxItem { Content = "自动允许", Tag = "Allow" });
             combo.Items.Add(new ComboBoxItem { Content = "每次询问", Tag = "Ask" });
             combo.Items.Add(new ComboBoxItem { Content = "禁止调用", Tag = "Deny" });
-            combo.SelectedIndex = currentOverride switch
+            var lastIndex = currentOverride switch
             {
                 ToolPolicy.Allow => 1,
                 ToolPolicy.Ask => 2,
                 ToolPolicy.Deny => 3,
                 _ => 0,
             };
+            combo.SelectedIndex = lastIndex;
             combo.SelectionChanged += (_, _) =>
             {
+                var nextIndex = combo.SelectedIndex;
                 var tag = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
                 ToolPolicy? policy = tag switch
                 {
@@ -128,7 +171,17 @@ public sealed class ToolPoliciesPage : UserControl, IDisposable
                     "Deny" => ToolPolicy.Deny,
                     _ => null,
                 };
-                _vm.SetOverride(captured.Name, policy);
+                try
+                {
+                    _vm.SetOverride(captured.Name, policy);
+                    lastIndex = nextIndex;
+                    SettingsUi.ShowStatus(_statusText, theme, $"已更新 {captured.Name} 的策略。", isError: false);
+                }
+                catch (Exception ex)
+                {
+                    combo.SelectedIndex = lastIndex;
+                    SettingsUi.ShowStatus(_statusText, theme, $"更新策略失败：{ex.Message}", isError: true);
+                }
             };
             Grid.SetColumn(combo, 1);
             row.Children.Add(combo);

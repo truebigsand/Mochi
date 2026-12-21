@@ -91,7 +91,7 @@ public sealed class ModelsPage : UserControl, IDisposable
 
         _keyHint = new TextBlock { FontSize = 12, Foreground = theme.Brush("MochiTextMutedBrush"), TextWrapping = TextWrapping.Wrap };
 
-        _fetchModelsBtn = SettingsUi.MakeButton("获取模型列表", "OutlineButtonStyle", () => _ = FetchModelsAsync());
+        _fetchModelsBtn = SettingsUi.MakeButton("获取模型列表", "OutlineButtonStyle", FetchModelsAsync, _statusText, theme);
         _fetchModelsBtn.Height = 32;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_fetchModelsBtn, "获取模型列表");
 
@@ -130,11 +130,10 @@ public sealed class ModelsPage : UserControl, IDisposable
         form.Children.Add(new StackPanel { Spacing = 4, Children = { _nameLabel, _nameBox } });
         form.Children.Add(_hostedSearchCheck);
 
-        var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        btns.Children.Add(SettingsUi.MakeButton("保存配置", "PrimaryButtonStyle", Save));
-        btns.Children.Add(SettingsUi.MakeButton("重置表单", "OutlineButtonStyle", ClearForm));
-        btns.Children.Add(_statusText);
-        form.Children.Add(btns);
+        form.Children.Add(SettingsUi.ActionBarWithStatus(
+            _statusText,
+            SettingsUi.MakeButton("保存配置", "PrimaryButtonStyle", SaveAsync, _statusText, theme),
+            SettingsUi.MakeButton("重置表单", "OutlineButtonStyle", ClearForm)));
 
         Content = SettingsUi.BuildPage(
             "模型提供方",
@@ -176,6 +175,7 @@ public sealed class ModelsPage : UserControl, IDisposable
 
     private void SetMode(bool builtin, bool applyPresetDefaults)
     {
+        _vm.CancelFetch();
         _isBuiltinMode = builtin;
         var target = builtin ? _builtinItem : _customItem;
         if (!ReferenceEquals(_modeSelectorBar.SelectedItem, target))
@@ -206,6 +206,7 @@ public sealed class ModelsPage : UserControl, IDisposable
     private void OnPresetSelectionChanged()
     {
         if (_suppressPresetFill || _presetCombo.SelectedItem is not ProviderPreset preset) return;
+        _vm.CancelFetch();
         ApplyPresetDefaults(preset);
         UpdateHintsForCurrentMode();
         ResetFetchedModels();
@@ -298,13 +299,14 @@ public sealed class ModelsPage : UserControl, IDisposable
             actions.Children.Add(SettingsUi.MakeButton("编辑", "OutlineButtonStyle", () => LoadForEdit(captured)));
             actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", async () =>
             {
+                var wasEditingThis = _vm.EditingId == captured.Id;
                 var deleted = await _vm.DeleteAsync(captured);
                 if (deleted)
                 {
-                    if (_vm.EditingId is null) ResetInputsOnly();
+                    if (wasEditingThis) ResetInputsOnly();
                     RefreshList();
                 }
-            }));
+            }, _statusText, theme));
 
             Grid.SetColumn(actions, 1);
             row.Children.Add(actions);
@@ -321,6 +323,7 @@ public sealed class ModelsPage : UserControl, IDisposable
 
     private void LoadForEdit(ProviderProfile p)
     {
+        _vm.CancelFetch();
         _vm.EditingId = p.Id;
         var matched = ProviderPresets.Match(p.Kind, p.BaseUrl);
         if (matched is not null)
@@ -342,7 +345,15 @@ public sealed class ModelsPage : UserControl, IDisposable
         _keyBox.Password = "";
         _hostedSearchCheck.IsChecked = p.HostedSearch;
         UpdateHintsForCurrentMode();
-        _vm.SetStatus("正在编辑：" + p.Name, isError: false, isMuted: true);
+        var keyWarning = _vm.GetStoredApiKeyWarning(p.Id);
+        if (keyWarning is not null)
+        {
+            _vm.SetStatus($"正在编辑：{p.Name}。{keyWarning}", isError: true);
+        }
+        else
+        {
+            _vm.SetStatus("正在编辑：" + p.Name, isError: false, isMuted: true);
+        }
     }
 
     private void ClearForm()
@@ -413,7 +424,7 @@ public sealed class ModelsPage : UserControl, IDisposable
         }
     }
 
-    private void Save()
+    private async Task SaveAsync()
     {
         var (kind, baseUrl, requiresKey) = ResolveEndpoint();
         var preset = _isBuiltinMode ? _presetCombo.SelectedItem as ProviderPreset : null;
@@ -421,6 +432,18 @@ public sealed class ModelsPage : UserControl, IDisposable
         if (name.Length == 0 && preset is not null) name = preset.DisplayName;
         var model = _modelBox.Text.Trim();
         if (model.Length == 0 && preset is not null) model = preset.DefaultModel;
+
+        if (_vm.WillReuseKeyOnChangedOrigin(baseUrl, _keyBox.Password))
+        {
+            var proceed = await _vm.ConfirmAsync(
+                "确认沿用原 API Key？",
+                "Base URL 的协议、主机或端口已变更，继续保存会把已保存的 API Key 发送到新端点。",
+                "确认保存");
+            if (!proceed)
+            {
+                return;
+            }
+        }
 
         if (_vm.TrySave(kind, baseUrl, requiresKey, name, model, _keyBox.Password, _hostedSearchCheck.IsChecked == true))
         {

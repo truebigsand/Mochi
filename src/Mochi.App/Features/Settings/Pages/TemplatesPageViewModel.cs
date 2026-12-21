@@ -43,6 +43,11 @@ public sealed partial class TemplatesPageViewModel(
                 });
                 SetStatus("已更新模板。", isError: false);
             }
+            else
+            {
+                SetStatus("记录已不存在，请刷新后重试。", isError: true);
+                return false;
+            }
 
             EditingId = null;
             return true;
@@ -56,14 +61,23 @@ public sealed partial class TemplatesPageViewModel(
 
     public void Delete(string id)
     {
-        templates.Delete(id);
-        if (EditingId == id)
+        try
         {
-            EditingId = null;
+            templates.Delete(id);
+            if (EditingId == id)
+            {
+                EditingId = null;
+            }
+
+            SetStatus("已删除模板。", isError: false);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message, isError: true);
         }
     }
 
-    private void SetStatus(string text, bool isError)
+    public void SetStatus(string text, bool isError)
     {
         StatusMessage = text;
         StatusIsError = isError;

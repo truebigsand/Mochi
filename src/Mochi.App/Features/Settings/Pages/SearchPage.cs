@@ -33,20 +33,68 @@ public sealed class SearchPage : UserControl
 
         var saveBtn = SettingsUi.MakeButton("保存设置", "PrimaryButtonStyle", () =>
         {
-            var next = new SearchConfig
+            var enabled = enabledCheck.IsChecked == true;
+            var enteredKey = keyBox.Password.Trim();
+            var hasEffectiveKey = enteredKey.Length > 0 || !string.IsNullOrEmpty(config.ApiKeyProtected);
+            if (enabled && !hasEffectiveKey)
             {
-                Enabled = enabledCheck.IsChecked == true,
-                Provider = (providerCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "tavily",
-                ApiKeyProtected = string.IsNullOrEmpty(keyBox.Password)
-                    ? config.ApiKeyProtected
-                    : host.Secrets.Protect(keyBox.Password),
-            };
-            host.Settings.SetSearchConfig(next);
-            config = next;
-            keyBox.Password = "";
-            status.Text = "已保存联网搜索配置。";
-            status.Foreground = theme.Brush("MochiSuccessBrush");
+                SettingsUi.ShowStatus(status, theme, "启用联网搜索前请先填写 API Key。", isError: true);
+                return;
+            }
+
+            try
+            {
+                var next = new SearchConfig
+                {
+                    Enabled = enabled,
+                    Provider = (providerCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "tavily",
+                    ApiKeyProtected = enteredKey.Length == 0
+                        ? config.ApiKeyProtected
+                        : host.Secrets.Protect(enteredKey),
+                };
+                host.Settings.SetSearchConfig(next);
+                config = next;
+                keyBox.Password = "";
+                SettingsUi.ShowStatus(status, theme, "已保存联网搜索配置。", isError: false);
+            }
+            catch (Exception ex)
+            {
+                SettingsUi.ShowStatus(status, theme, "保存失败：" + ex.Message, isError: true);
+            }
         });
+
+        var clearKeyBtn = SettingsUi.MakeButton("清除密钥", "DangerButtonStyle", async () =>
+        {
+            if (string.IsNullOrEmpty(config.ApiKeyProtected))
+            {
+                SettingsUi.ShowStatus(status, theme, "当前没有已保存的密钥。", isError: false);
+                return;
+            }
+
+            if (XamlRoot is null || !await host.Dialogs.ConfirmAsync(XamlRoot, "清除搜索密钥", "确定清除已保存的联网搜索 API Key 吗？", "清除", "取消", danger: true))
+            {
+                return;
+            }
+
+            try
+            {
+                var next = new SearchConfig
+                {
+                    Enabled = false,
+                    Provider = config.Provider,
+                    ApiKeyProtected = "",
+                };
+                host.Settings.SetSearchConfig(next);
+                config = next;
+                enabledCheck.IsChecked = false;
+                keyBox.Password = "";
+                SettingsUi.ShowStatus(status, theme, "已清除密钥并关闭联网搜索。", isError: false);
+            }
+            catch (Exception ex)
+            {
+                SettingsUi.ShowStatus(status, theme, "清除失败：" + ex.Message, isError: true);
+            }
+        }, status, theme);
 
         Content = SettingsUi.BuildPage(
             "联网搜索",
@@ -60,7 +108,7 @@ public sealed class SearchPage : UserControl
                     enabledCheck,
                     SettingsUi.Field("搜索服务商", providerCombo, theme),
                     SettingsUi.Field("API Key", keyBox, theme),
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { saveBtn, status } },
+                    SettingsUi.ActionBarWithStatus(status, saveBtn, clearKeyBtn),
                 },
             }));
     }

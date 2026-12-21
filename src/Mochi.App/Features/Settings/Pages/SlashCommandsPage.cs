@@ -26,17 +26,10 @@ public sealed class SlashCommandsPage : UserControl, IDisposable
         form.Children.Add(SettingsUi.Field("指令名（不含 /）", _nameBox, theme));
         form.Children.Add(SettingsUi.Field("简介", _descBox, theme));
         form.Children.Add(SettingsUi.Field("展开提示词", _promptBox, theme));
-        form.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                SettingsUi.MakeButton("保存指令", "PrimaryButtonStyle", Save),
-                SettingsUi.MakeButton("清空", "OutlineButtonStyle", ClearForm),
-                _statusText,
-            },
-        });
+        form.Children.Add(SettingsUi.ActionBarWithStatus(
+            _statusText,
+            SettingsUi.MakeButton("保存指令", "PrimaryButtonStyle", Save),
+            SettingsUi.MakeButton("清空", "OutlineButtonStyle", ClearForm)));
 
         Content = SettingsUi.BuildPage(
             "斜杠指令",
@@ -91,15 +84,22 @@ public sealed class SlashCommandsPage : UserControl, IDisposable
                 _nameBox.IsEnabled = !captured.Builtin;
                 _descBox.Text = captured.Description;
                 _promptBox.Text = captured.Prompt;
+                _vm.SetStatus($"正在编辑：/{captured.Name}", isError: false);
             }));
             if (!captured.Builtin)
             {
-                actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", () =>
+                actions.Children.Add(SettingsUi.MakeButton("删除", "DangerButtonStyle", async () =>
                 {
+                    if (XamlRoot is null || !await _host.Dialogs.ConfirmAsync(XamlRoot, "删除斜杠指令", $"确定删除「/{captured.Name}」吗？", "删除", "取消", danger: true))
+                    {
+                        return;
+                    }
+
+                    var wasEditingThis = _vm.EditingId == captured.Id;
                     _vm.Delete(captured.Id);
-                    if (_vm.EditingId is null) ClearForm();
+                    if (wasEditingThis) ClearForm();
                     RefreshList();
-                }));
+                }, _statusText, theme));
             }
 
             Grid.SetColumn(actions, 1);
@@ -116,6 +116,7 @@ public sealed class SlashCommandsPage : UserControl, IDisposable
         _nameBox.Text = "";
         _descBox.Text = "";
         _promptBox.Text = "";
+        _vm.SetStatus("", isError: false);
     }
 
     private void Save()

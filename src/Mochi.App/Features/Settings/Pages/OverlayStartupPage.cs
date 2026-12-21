@@ -55,7 +55,11 @@ public sealed class OverlayStartupPage : UserControl
             Content = "拖动悬浮窗靠近屏幕左右边缘时自动贴边吸附",
             IsChecked = host.Settings.Get(SettingKeys.OverlaySnapEdge, true),
         };
-        snapCheck.Click += (_, _) => host.Settings.Set(SettingKeys.OverlaySnapEdge, snapCheck.IsChecked == true);
+        snapCheck.Click += (_, _) =>
+        {
+            host.Settings.Set(SettingKeys.OverlaySnapEdge, snapCheck.IsChecked == true);
+            SettingsUi.ShowStatus(overlayStatus, theme, snapCheck.IsChecked == true ? "已启用自动贴边吸附。" : "已关闭自动贴边吸附。", isError: false);
+        };
 
         var closeToTrayCheck = new CheckBox
         {
@@ -87,44 +91,69 @@ public sealed class OverlayStartupPage : UserControl
             TextWrapping = TextWrapping.Wrap,
         };
 
-        var modsCombo = new ComboBox { Width = 170 };
-        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Alt" });
-        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Shift" });
-        modsCombo.Items.Add(new ComboBoxItem { Content = "Alt + Shift" });
-        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Alt + Shift" });
+        var modsList = ModifierValues.ToList();
+        var modsCombo = new ComboBox { Width = 190 };
+        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Alt", Tag = ModifierValues[0] });
+        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Shift", Tag = ModifierValues[1] });
+        modsCombo.Items.Add(new ComboBoxItem { Content = "Alt + Shift", Tag = ModifierValues[2] });
+        modsCombo.Items.Add(new ComboBoxItem { Content = "Ctrl + Alt + Shift", Tag = ModifierValues[3] });
 
-        var keyCombo = new ComboBox { Width = 84 };
+        var keyCombo = new ComboBox { Width = 96 };
         for (var i = 0; i < 26; i++)
         {
-            keyCombo.Items.Add(((char)('A' + i)).ToString());
+            keyCombo.Items.Add(new ComboBoxItem { Content = ((char)('A' + i)).ToString(), Tag = (uint)(0x41 + i) });
         }
 
         var savedMods = host.Settings.Get<uint>(SettingKeys.HotkeyModifiers, 0x0003);
         var savedVk = host.Settings.Get<uint>(SettingKeys.HotkeyVirtualKey, 0x4D);
-        var modIndex = Array.IndexOf(ModifierValues, savedMods);
-        modsCombo.SelectedIndex = modIndex >= 0 ? modIndex : 0;
-        var keyIndex = (int)savedVk - 0x41;
-        keyCombo.SelectedIndex = keyIndex is >= 0 and < 26 ? keyIndex : 12;
+        var modIndex = modsList.IndexOf(savedMods);
+        if (modIndex < 0)
+        {
+            modsCombo.Items.Add(new ComboBoxItem { Content = AppUtilities.FormatHotkey(savedMods, 0).Replace(" + VK_00", ""), Tag = savedMods });
+            modIndex = modsCombo.Items.Count - 1;
+        }
 
-        hotkeyStatus.Text = $"当前：{AppUtilities.FormatHotkey(savedMods, savedVk)}" + (app?.HotkeyRegistered == true ? "（已注册）" : "（未注册或被占用）");
-        hotkeyStatus.Foreground = theme.Brush(app?.HotkeyRegistered == true ? "MochiSuccessBrush" : "MochiWarningBrush");
+        modsCombo.SelectedIndex = modIndex;
+        var keyIndex = (int)savedVk - 0x41;
+        if (keyIndex is < 0 or >= 26)
+        {
+            keyCombo.Items.Add(new ComboBoxItem { Content = AppUtilities.FormatVirtualKey(savedVk), Tag = savedVk });
+            keyIndex = keyCombo.Items.Count - 1;
+        }
+
+        keyCombo.SelectedIndex = keyIndex;
+
+        if (app?.HasTray != true)
+        {
+            hotkeyStatus.Text = $"当前：{AppUtilities.FormatHotkey(savedMods, savedVk)}（未初始化系统托盘，全局快捷键不可用）";
+            hotkeyStatus.Foreground = theme.Brush("MochiWarningBrush");
+        }
+        else
+        {
+            hotkeyStatus.Text = $"当前：{AppUtilities.FormatHotkey(savedMods, savedVk)}" + (app.HotkeyRegistered ? "（已注册）" : "（未注册或被占用）");
+            hotkeyStatus.Foreground = theme.Brush(app.HotkeyRegistered ? "MochiSuccessBrush" : "MochiWarningBrush");
+        }
 
         var applyHotkeyBtn = SettingsUi.MakeButton("应用快捷键", "OutlineButtonStyle", () =>
         {
-            var mods = ModifierValues[Math.Clamp(modsCombo.SelectedIndex, 0, ModifierValues.Length - 1)];
-            var vk = (uint)(0x41 + Math.Clamp(keyCombo.SelectedIndex, 0, 25));
-            var ok = app?.UpdateHotkey(mods, vk) == true;
+            if (app?.HasTray != true)
+            {
+                SettingsUi.ShowStatus(hotkeyStatus, theme, "当前环境未初始化系统托盘，无法注册全局快捷键。", isError: true);
+                return;
+            }
+
+            var mods = (modsCombo.SelectedItem as ComboBoxItem)?.Tag as uint? ?? ModifierValues[0];
+            var vk = (keyCombo.SelectedItem as ComboBoxItem)?.Tag as uint? ?? 0x4Du;
+            var ok = app.UpdateHotkey(mods, vk);
             if (ok)
             {
                 host.Settings.Set(SettingKeys.HotkeyModifiers, mods);
                 host.Settings.Set(SettingKeys.HotkeyVirtualKey, vk);
-                hotkeyStatus.Text = $"已应用：{AppUtilities.FormatHotkey(mods, vk)}（已注册）";
-                hotkeyStatus.Foreground = theme.Brush("MochiSuccessBrush");
+                SettingsUi.ShowStatus(hotkeyStatus, theme, $"已应用：{AppUtilities.FormatHotkey(mods, vk)}（已注册）", isError: false);
             }
             else
             {
-                hotkeyStatus.Text = $"{AppUtilities.FormatHotkey(mods, vk)} 注册失败，可能被其他程序占用，已保留原快捷键。";
-                hotkeyStatus.Foreground = theme.Brush("MochiDangerBrush");
+                SettingsUi.ShowStatus(hotkeyStatus, theme, $"{AppUtilities.FormatHotkey(mods, vk)} 注册失败，可能被其他程序占用，已保留原快捷键。", isError: true);
             }
         });
 
@@ -148,16 +177,16 @@ public sealed class OverlayStartupPage : UserControl
             };
             autostartCheck.Click += (_, _) =>
             {
+                var desired = autostartCheck.IsChecked == true;
                 try
                 {
-                    AutostartService.SetEnabled(autostartCheck.IsChecked == true);
-                    startupStatus.Text = "已更新启动项设置。";
-                    startupStatus.Foreground = theme.Brush("MochiSuccessBrush");
+                    AutostartService.SetEnabled(desired);
+                    SettingsUi.ShowStatus(startupStatus, theme, "已更新启动项设置。", isError: false);
                 }
                 catch (Exception ex)
                 {
-                    startupStatus.Text = ex.Message;
-                    startupStatus.Foreground = theme.Brush("MochiDangerBrush");
+                    autostartCheck.IsChecked = !desired;
+                    SettingsUi.ShowStatus(startupStatus, theme, ex.Message, isError: true);
                 }
             };
             startupPanel.Children.Add(autostartCheck);
@@ -189,7 +218,7 @@ public sealed class OverlayStartupPage : UserControl
                     topmostCheck,
                     snapCheck,
                     closeToTrayCheck,
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { toggleOverlayBtn, overlayStatus } },
+                    SettingsUi.ActionBarWithStatus(overlayStatus, toggleOverlayBtn),
                     trayHint,
                 },
             }),
