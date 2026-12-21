@@ -13,8 +13,7 @@
         <Border x:Name="CollapsedBadge"
                 Width="64"
                 Height="64"
-                CornerRadius="18"
-                Background="{StaticResource MochiBrandMarkBrush}"
+                Background="Transparent"
                 BorderThickness="0"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
@@ -26,14 +25,10 @@
                 RightTapped="OnBadgeRightTapped"
                 ToolTipService.ToolTip="左键展开 · 拖动移动 · 拖入保存速记"
                 AutomationProperties.Name="Mochi 悬浮图标">
-            <TextBlock x:Name="BadgeText"
-                       Text="麻"
-                       FontSize="28"
-                       FontWeight="SemiBold"
-                       Margin="0,-2,0,0"
-                       Foreground="{StaticResource MochiBrandMarkTextBrush}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
+            <Image Width="64"
+                   Height="64"
+                   Source="ms-appx:///Assets/Mochi-256.png"
+                   Stretch="Uniform" />
         </Border>
 
         <!-- 展开态 328×452 双标签面板 -->

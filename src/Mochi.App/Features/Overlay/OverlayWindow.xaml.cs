@@ -295,12 +295,7 @@ public sealed partial class OverlayWindow : Window
         AppWindow.MoveAndResize(new RectInt32(_collapsedX, _collapsedY, collapsedPx, collapsedPx));
     }
 
-    private void ApplyBadgeAppearance()
-    {
-        CollapsedBadge.CornerRadius = new CornerRadius(18);
-        BadgeText.Text = "麻";
-        UpdateWindowRegion();
-    }
+    private void ApplyBadgeAppearance() => UpdateWindowRegion();
 
     private bool CheckAcrylicSupported()
     {
@@ -388,7 +383,7 @@ public sealed partial class OverlayWindow : Window
                 var badgePx = Scale(CollapsedSizeDip, dpiScale);
                 var left = Math.Max(0, (winW - badgePx) / 2);
                 var top = Math.Max(0, (winH - badgePx) / 2);
-                var ellipse = Scale(36, dpiScale);
+                var ellipse = Scale(29, dpiScale);
                 rgn = CreateRoundRectRgn(left, top, left + badgePx + 1, top + badgePx + 1, ellipse, ellipse);
             }
 

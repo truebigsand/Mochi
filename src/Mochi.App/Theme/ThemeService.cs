@@ -292,9 +292,7 @@ public sealed class ThemeService(SettingsRepository settings, ILogger<ThemeServi
         SetBrush(resources, "MochiInfoSoftBrush", c.InfoSoft);
         SetBrush(resources, "MochiAcrylicPanelBrush", c.AcrylicPanelBg);
 
-        // 品牌徽标与麻薯主题渐变层（Neutral / Fluent 下渐变层全透明以完全露出 Mica）
-        SetBrush(resources, "MochiBrandMarkTextBrush", c.BrandMarkText);
-        SetGradientStops(resources, "MochiBrandMarkBrush", c.BrandMarkStart, c.BrandMarkEnd);
+        // 麻薯主题渐变层（Neutral / Fluent 下渐变层全透明以完全露出 Mica）
         SetGradientStops(resources, "MochiWindowGradientBrush", c.GradientStart, c.GradientMid, c.GradientEnd);
         SetGradientStops(resources, "MochiWindowGlowPrimaryBrush", c.GlowPrimaryStart, c.GlowPrimaryMid, c.GlowPrimaryEnd);
         SetGradientStops(resources, "MochiWindowGlowSecondaryBrush", c.GlowSecondaryStart, c.GlowSecondaryEnd);

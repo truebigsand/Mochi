@@ -29,13 +29,7 @@
     <SolidColorBrush x:Key="MochiInfoSoftBrush" Color="#E8F0FE" />
     <SolidColorBrush x:Key="MochiAcrylicPanelBrush" Color="#ADF7F7F5" />
 
-    <!-- 品牌徽标与麻薯主题渐变层 -->
-    <LinearGradientBrush x:Key="MochiBrandMarkBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#1D1F24" Offset="0" />
-        <GradientStop Color="#333742" Offset="1" />
-    </LinearGradientBrush>
-    <SolidColorBrush x:Key="MochiBrandMarkTextBrush" Color="#FFFFFF" />
-
+    <!-- 麻薯主题渐变层 -->
     <LinearGradientBrush x:Key="MochiWindowGradientBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#00000000" Offset="0" />
         <GradientStop Color="#00000000" Offset="0.5" />

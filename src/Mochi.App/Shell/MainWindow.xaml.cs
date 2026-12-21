@@ -67,7 +67,6 @@ public sealed partial class MainWindow : Window
         Closed += OnWindowClosed;
         AppWindow.Closing += OnAppWindowClosing;
 
-        UpdateBrandBadge();
         ShowMode(AppMode.Daily);
         _initialized = true;
     }
@@ -303,12 +302,6 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(RightPanelToggleButton, rightOpen ? "隐藏右侧面板" : "显示右侧面板");
     }
 
-    private void UpdateBrandBadge()
-    {
-        BrandBadge.CornerRadius = new CornerRadius(7);
-        BrandGlyph.Text = "麻";
-    }
-
     private void OnRootLoaded(object sender, RoutedEventArgs e) => UpdateRightInset();
 
     private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
@@ -344,7 +337,6 @@ public sealed partial class MainWindow : Window
 
     private void OnThemeChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        UpdateBrandBadge();
         UpdateThemeChrome();
         UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
     });

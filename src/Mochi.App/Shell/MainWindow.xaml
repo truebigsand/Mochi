@@ -48,20 +48,11 @@
                         Spacing="9"
                         VerticalAlignment="Center"
                         Margin="0,0,16,0">
-                <Border x:Name="BrandBadge"
-                        Width="24"
-                        Height="24"
-                        CornerRadius="7"
-                        Background="{StaticResource MochiBrandMarkBrush}">
-                    <TextBlock x:Name="BrandGlyph"
-                               Text="麻"
-                               FontSize="13"
-                               FontWeight="SemiBold"
-                               Margin="0,-1,0,0"
-                               Foreground="{StaticResource MochiBrandMarkTextBrush}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                </Border>
+                <Image x:Name="BrandBadge"
+                       Width="24"
+                       Height="24"
+                       Source="ms-appx:///Assets/Mochi-256.png"
+                       Stretch="Uniform" />
                 <TextBlock Text="Mochi"
                            FontSize="14"
                            FontWeight="SemiBold"
