@@ -6,7 +6,7 @@ public interface INavigationService
 {
     event Action<AppMode>? ModeRequested;
     event Action<string?>? SettingsRequested;
-    event Action<string>? DailySectionRequested;
+    event Action<string, string?>? DailySectionRequested;
     event Action<string>? SummarizeRequested;
     event Action<string>? OpenConversationRequested;
     event Action? NewConversationRequested;
@@ -18,7 +18,7 @@ public interface INavigationService
     void SwitchMode(AppMode mode);
     void OpenSettings(string? section = null);
     void CloseSettings();
-    void OpenDailySection(string section);
+    void OpenDailySection(string section, string? itemId = null);
     void OpenDailyChatWithDraft(string text);
     void OpenConversation(string conversationId);
     void RequestNewConversation();

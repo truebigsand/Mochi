@@ -165,10 +165,14 @@
                         Padding="12,10,12,8">
                     <StackPanel Spacing="6">
                         <!-- 引用与附件标签 -->
-                        <StackPanel x:Name="ChipRow"
-                                    Orientation="Horizontal"
-                                    Spacing="6"
-                                    Visibility="Collapsed" />
+                        <ScrollViewer x:Name="ChipScroll"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      Visibility="Collapsed">
+                            <StackPanel x:Name="ChipRow"
+                                        Orientation="Horizontal"
+                                        Spacing="6" />
+                        </ScrollViewer>
 
                         <TextBox x:Name="ComposerBox"
                                  Style="{StaticResource BorderlessTextBoxStyle}"

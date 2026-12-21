@@ -24,10 +24,10 @@ public sealed partial class ChatView : UserControl
     private readonly Debouncer _popupDebouncer;
     private readonly List<MessageReference> _pendingRefs = [];
     private readonly List<AttachmentInput> _pendingAttachments = [];
+    private Action? _firstPopupAction;
     private bool _stickyBottom = true;
     private bool _suppressProviderChange;
     private bool _suppressComposerChange;
-    private string? _popupMode;
     private bool _disposed;
 
     public ChatView(AppHost host, Window ownerWindow, AppMode mode)
@@ -77,6 +77,7 @@ public sealed partial class ChatView : UserControl
     public void LoadConversation(Conversation? conversation)
     {
         SaveCurrentDraft();
+        _renderer.ResetTransientState();
         _vm.AttachConversation(conversation);
         _pendingRefs.Clear();
         _pendingAttachments.Clear();
@@ -339,7 +340,7 @@ public sealed partial class ChatView : UserControl
             }));
         }
 
-        ChipRow.Visibility = ChipRow.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChipScroll.Visibility = ChipRow.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private Border MakeRemovableChip(string text, Action onRemove)
@@ -415,7 +416,7 @@ public sealed partial class ChatView : UserControl
         _suppressComposerChange = false;
         _popupDebouncer.Cancel();
         PopupHost.Visibility = Visibility.Collapsed;
-        _popupMode = null;
+        _firstPopupAction = null;
         _vm.Drafts.Clear(_vm.Conversation.Id);
         RefreshChips();
 
@@ -437,31 +438,55 @@ public sealed partial class ChatView : UserControl
             var q = text[1..].Trim();
             _popupDebouncer.Schedule(() => ShowSlashPopup(q));
         }
-        else if (text.EndsWith('@'))
+        else if (TryFindActiveAtToken(text, ComposerBox.SelectionStart, out _, out _, out var query))
         {
-            _popupDebouncer.Schedule(() => ShowReferencePopup(""));
+            _popupDebouncer.Schedule(() => ShowReferencePopup(query));
         }
         else
         {
-            var atIndex = text.LastIndexOf('@');
-            if (atIndex >= 0 && _popupMode == "ref" && !text[atIndex..].Contains(' '))
-            {
-                var q = text[(atIndex + 1)..];
-                _popupDebouncer.Schedule(() => ShowReferencePopup(q));
-            }
-            else
-            {
-                _popupDebouncer.Cancel();
-                PopupHost.Visibility = Visibility.Collapsed;
-                _popupMode = null;
-            }
+            _popupDebouncer.Cancel();
+            PopupHost.Visibility = Visibility.Collapsed;
+            _firstPopupAction = null;
         }
+    }
+
+    private static bool TryFindActiveAtToken(string text, int caret, out int start, out int end, out string query)
+    {
+        start = -1;
+        end = caret;
+        query = "";
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        var pos = Math.Clamp(caret, 0, text.Length);
+        var scan = pos - 1;
+        while (scan >= 0 && !char.IsWhiteSpace(text[scan]))
+        {
+            if (text[scan] == '@')
+            {
+                if (scan == 0 || char.IsWhiteSpace(text[scan - 1]))
+                {
+                    start = scan;
+                    end = pos;
+                    query = text[(scan + 1)..pos];
+                    return true;
+                }
+
+                return false;
+            }
+
+            scan--;
+        }
+
+        return false;
     }
 
     private void ShowSlashPopup(string query)
     {
-        _popupMode = "slash";
         PopupListPanel.Children.Clear();
+        _firstPopupAction = null;
         var commands = _host.SlashCommands.List()
             .Where(c => query.Length == 0 || c.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || c.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -475,6 +500,18 @@ public sealed partial class ChatView : UserControl
         foreach (var cmd in commands)
         {
             var captured = cmd;
+            void ApplySlash()
+            {
+                _suppressComposerChange = true;
+                ComposerBox.Text = captured.Prompt;
+                ComposerBox.SelectionStart = ComposerBox.Text.Length;
+                _suppressComposerChange = false;
+                PopupHost.Visibility = Visibility.Collapsed;
+                _firstPopupAction = null;
+                ComposerBox.Focus(FocusState.Programmatic);
+            }
+
+            _firstPopupAction ??= ApplySlash;
             var btn = new Button
             {
                 Style = Application.Current.Resources["NavButtonStyle"] as Style,
@@ -489,16 +526,7 @@ public sealed partial class ChatView : UserControl
                     },
                 },
             };
-            btn.Click += (_, _) =>
-            {
-                _suppressComposerChange = true;
-                ComposerBox.Text = captured.Prompt;
-                ComposerBox.SelectionStart = ComposerBox.Text.Length;
-                _suppressComposerChange = false;
-                PopupHost.Visibility = Visibility.Collapsed;
-                _popupMode = null;
-                ComposerBox.Focus(FocusState.Programmatic);
-            };
+            btn.Click += (_, _) => ApplySlash();
             PopupListPanel.Children.Add(btn);
         }
 
@@ -507,8 +535,8 @@ public sealed partial class ChatView : UserControl
 
     private void ShowReferencePopup(string query)
     {
-        _popupMode = "ref";
         PopupListPanel.Children.Clear();
+        _firstPopupAction = null;
         var refs = new List<(string Label, MessageReference Ref)>();
 
         foreach (var c in _host.Captures.Search(query, 4))
@@ -542,21 +570,14 @@ public sealed partial class ChatView : UserControl
         foreach (var (label, item) in refs)
         {
             var captured = item;
-            var btn = new Button
+            void ApplyRef()
             {
-                Content = label,
-                Style = Application.Current.Resources["NavButtonStyle"] as Style,
-                Padding = new Thickness(8, 6, 8, 6),
-                FontSize = 13,
-            };
-            btn.Click += (_, _) =>
-            {
-                var idx = ComposerBox.Text.LastIndexOf('@');
-                if (idx >= 0)
+                var currentText = ComposerBox.Text;
+                if (TryFindActiveAtToken(currentText, ComposerBox.SelectionStart, out var start, out var end, out _))
                 {
                     _suppressComposerChange = true;
-                    ComposerBox.Text = ComposerBox.Text[..idx];
-                    ComposerBox.SelectionStart = ComposerBox.Text.Length;
+                    ComposerBox.Text = currentText[..start] + currentText[end..];
+                    ComposerBox.SelectionStart = Math.Clamp(start, 0, ComposerBox.Text.Length);
                     _suppressComposerChange = false;
                 }
 
@@ -566,10 +587,21 @@ public sealed partial class ChatView : UserControl
                     RefreshChips();
                 }
 
+                SaveCurrentDraft();
                 PopupHost.Visibility = Visibility.Collapsed;
-                _popupMode = null;
+                _firstPopupAction = null;
                 ComposerBox.Focus(FocusState.Programmatic);
+            }
+
+            _firstPopupAction ??= ApplyRef;
+            var btn = new Button
+            {
+                Content = label,
+                Style = Application.Current.Resources["NavButtonStyle"] as Style,
+                Padding = new Thickness(8, 6, 8, 6),
+                FontSize = 13,
             };
+            btn.Click += (_, _) => ApplyRef();
             PopupListPanel.Children.Add(btn);
         }
 
@@ -582,17 +614,25 @@ public sealed partial class ChatView : UserControl
         {
             _popupDebouncer.Cancel();
             PopupHost.Visibility = Visibility.Collapsed;
-            _popupMode = null;
+            _firstPopupAction = null;
             e.Handled = true;
             return;
         }
 
         if (e.Key == VirtualKey.Enter)
         {
+            if (PopupHost.Visibility == Visibility.Visible && _firstPopupAction is { } accept)
+            {
+                e.Handled = true;
+                _popupDebouncer.Cancel();
+                accept();
+                return;
+            }
+
             var shift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             var sendMode = _host.Settings.Get(SettingKeys.SendKeyMode, "enter");
-            var shouldSend = sendMode == "ctrlEnter" ? ctrl : !shift;
+            var shouldSend = sendMode == "ctrlEnter" ? ctrl : !shift && !ctrl;
             if (shouldSend)
             {
                 e.Handled = true;
@@ -603,7 +643,7 @@ public sealed partial class ChatView : UserControl
 
     private async void OnComposerPaste(object sender, TextControlPasteEventArgs e)
     {
-        if (_vm.Conversation is null)
+        if (_vm.Conversation?.Id is not { } targetConvId)
         {
             return;
         }
@@ -639,12 +679,11 @@ public sealed partial class ChatView : UserControl
             reader.ReadBytes(bytes);
 
             var saved = await _host.Attachments.SaveBytesAsync(
-                _vm.Conversation.Id,
+                targetConvId,
                 $"paste-{DateTime.Now:HHmmss}.png",
                 bytes,
                 "image/png");
-            _pendingAttachments.Add(saved);
-            RefreshChips();
+            AddSavedAttachment(targetConvId, saved);
         }
         catch (Exception ex)
         {
@@ -654,7 +693,7 @@ public sealed partial class ChatView : UserControl
 
     private async void OnAttachClicked(object sender, RoutedEventArgs e)
     {
-        if (_vm.Conversation is null)
+        if (_vm.Conversation?.Id is not { } targetConvId)
         {
             return;
         }
@@ -664,16 +703,30 @@ public sealed partial class ChatView : UserControl
         {
             try
             {
-                var saved = await _host.Attachments.SaveFileAsync(_vm.Conversation.Id, path);
-                _pendingAttachments.Add(saved);
+                var saved = await _host.Attachments.SaveFileAsync(targetConvId, path);
+                AddSavedAttachment(targetConvId, saved);
             }
             catch (Exception ex)
             {
-                _vm.StatusError = ex.Message;
+                if (_vm.Conversation?.Id == targetConvId)
+                {
+                    _vm.StatusError = ex.Message;
+                }
             }
         }
+    }
 
-        RefreshChips();
+    private void AddSavedAttachment(string targetConvId, AttachmentInput saved)
+    {
+        if (_vm.Conversation?.Id == targetConvId)
+        {
+            _pendingAttachments.Add(saved);
+            RefreshChips();
+        }
+        else
+        {
+            _vm.Drafts.Get(targetConvId).Attachments.Add(saved);
+        }
     }
 
     private void OnReferenceClicked(object sender, RoutedEventArgs e)
@@ -785,7 +838,7 @@ public sealed partial class ChatView : UserControl
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
-        if (_vm.Conversation is null || !e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (_vm.Conversation?.Id is not { } targetConvId || !e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             return;
         }
@@ -797,16 +850,17 @@ public sealed partial class ChatView : UserControl
             {
                 if (File.Exists(item.Path))
                 {
-                    var saved = await _host.Attachments.SaveFileAsync(_vm.Conversation.Id, item.Path);
-                    _pendingAttachments.Add(saved);
+                    var saved = await _host.Attachments.SaveFileAsync(targetConvId, item.Path);
+                    AddSavedAttachment(targetConvId, saved);
                 }
             }
-
-            RefreshChips();
         }
         catch (Exception ex)
         {
-            _vm.StatusError = ex.Message;
+            if (_vm.Conversation?.Id == targetConvId)
+            {
+                _vm.StatusError = ex.Message;
+            }
         }
     }
 

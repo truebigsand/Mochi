@@ -9,7 +9,10 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="AskScroller" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="AskScroller"
+                      Grid.Row="0"
+                      VerticalScrollBarVisibility="Auto"
+                      ViewChanged="OnAskScrollViewChanged">
             <Grid>
                 <TextBlock Text="输入一句话即可快速提问；点击右上角可打开主窗口。"
                            FontSize="12"
@@ -30,13 +33,7 @@
                                     BorderThickness="1"
                                     CornerRadius="10"
                                     Padding="10,7,10,7"
-                                    MaxWidth="260">
-                                <TextBlock Text="{x:Bind Text}"
-                                           FontSize="13"
-                                           TextWrapping="Wrap"
-                                           IsTextSelectionEnabled="True"
-                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                            </Border>
+                                    MaxWidth="272" />
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>

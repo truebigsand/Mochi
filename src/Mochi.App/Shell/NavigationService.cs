@@ -7,7 +7,7 @@ public sealed class NavigationService : INavigationService
 {
     public event Action<AppMode>? ModeRequested;
     public event Action<string?>? SettingsRequested;
-    public event Action<string>? DailySectionRequested;
+    public event Action<string, string?>? DailySectionRequested;
     public event Action<string>? SummarizeRequested;
     public event Action<string>? OpenConversationRequested;
     public event Action? NewConversationRequested;
@@ -31,11 +31,11 @@ public sealed class NavigationService : INavigationService
 
     public void CloseSettings() => SwitchMode(CurrentMode);
 
-    public void OpenDailySection(string section)
+    public void OpenDailySection(string section, string? itemId = null)
     {
         InSettings = false;
         CurrentMode = AppMode.Daily;
-        DailySectionRequested?.Invoke(section);
+        DailySectionRequested?.Invoke(section, itemId);
     }
 
     public void OpenDailyChatWithDraft(string text)

@@ -151,10 +151,15 @@ public sealed class CommandPalette
         };
         searchBox.KeyDown += (_, e) =>
         {
-            if (e.Key == VirtualKey.Enter && items.Count > 0)
+            if (e.Key == VirtualKey.Enter)
             {
-                e.Handled = true;
-                ExecuteAndClose(items[0]);
+                debouncer.Cancel();
+                Refresh(searchBox.Text);
+                if (items.Count > 0)
+                {
+                    e.Handled = true;
+                    ExecuteAndClose(items[0]);
+                }
             }
         };
 

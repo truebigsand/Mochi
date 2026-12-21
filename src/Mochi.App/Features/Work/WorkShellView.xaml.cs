@@ -61,6 +61,7 @@ public sealed partial class WorkShellView : UserControl
         OpenConversation(conv.Id);
         ApplyRightPanelVisibility();
         SelectRightTab(_vm.RightTab);
+        SizeChanged += OnShellSizeChanged;
     }
 
     public WorkShellViewModel ViewModel => _vm;
@@ -89,6 +90,13 @@ public sealed partial class WorkShellView : UserControl
     {
         var conv = _host.Conversations.Get(conversationId);
         if (conv is null) return;
+        if (_vm.ActiveWorkspaceId is not null && conv.WorkspaceId != _vm.ActiveWorkspaceId)
+        {
+            _vm.ActiveWorkspaceId = conv.WorkspaceId;
+            RefreshWorkspaces();
+            _vm.ReloadConversations();
+        }
+
         _vm.ActiveConversationId = conv.Id;
         _chatView.LoadConversation(conv);
         _auditPanel.SetConversation(conv.Id);
@@ -138,18 +146,13 @@ public sealed partial class WorkShellView : UserControl
         }
 
         _disposed = true;
+        SizeChanged -= OnShellSizeChanged;
         _searchDebouncer.Dispose();
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
         _vm.ConversationsReloaded -= SyncNavItems;
         _vm.ModelStatusChanged -= ApplyModelStatus;
         _host.Theme.ThemeChanged -= OnThemeChanged;
-        foreach (var obj in NavView.MenuItems)
-        {
-            if (obj is NavigationViewItem navItem)
-            {
-                navItem.RightTapped -= OnNavItemRightTapped;
-            }
-        }
+        ClearNavItems();
         _chatView.DisposeSubscriptions();
         _filesPanel.DisposeSubscriptions();
         _auditPanel.DisposeSubscriptions();
@@ -199,6 +202,29 @@ public sealed partial class WorkShellView : UserControl
         ToolTipService.SetToolTip(NewChatButton, _vm.CanCreateNewChat ? "新建工作对话" : "当前已是新对话");
     }
 
+    private void ClearNavItems()
+    {
+        foreach (var obj in NavView.MenuItems)
+        {
+            if (obj is NavigationViewItem navItem)
+            {
+                navItem.RightTapped -= OnNavItemRightTapped;
+            }
+        }
+
+        NavView.MenuItems.Clear();
+    }
+
+    private void RemoveNavItemAt(int index)
+    {
+        if (NavView.MenuItems[index] is NavigationViewItem navItem)
+        {
+            navItem.RightTapped -= OnNavItemRightTapped;
+        }
+
+        NavView.MenuItems.RemoveAt(index);
+    }
+
     private void SyncNavItems()
     {
         _suppressNavSelection = true;
@@ -207,13 +233,13 @@ public sealed partial class WorkShellView : UserControl
             var items = _vm.ConversationsList;
             if (items.Count == 0)
             {
-                NavView.MenuItems.Clear();
+                ClearNavItems();
                 return;
             }
 
             while (NavView.MenuItems.Count > items.Count)
             {
-                NavView.MenuItems.RemoveAt(NavView.MenuItems.Count - 1);
+                RemoveNavItemAt(NavView.MenuItems.Count - 1);
             }
 
             for (var i = 0; i < items.Count; i++)
@@ -316,7 +342,7 @@ public sealed partial class WorkShellView : UserControl
         {
             try
             {
-                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
+                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, AppUtilities.SanitizeFileName(conv.Title, "conversation") + ".md", "Markdown 文件", ".md");
                 if (path is null) return;
                 await File.WriteAllTextAsync(path, _vm.ExportMarkdown(conv));
             }
@@ -429,9 +455,21 @@ public sealed partial class WorkShellView : UserControl
         }
     }
 
+    private double MaxRightPanelWidth()
+        => ActualWidth > 0 ? Math.Max(280, Math.Min(620, ActualWidth - 240 - 400)) : 620;
+
+    private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_vm.RightPanelOpen && RightPanelCol.ActualWidth > MaxRightPanelWidth())
+        {
+            var clamped = MaxRightPanelWidth();
+            RightPanelCol.Width = new GridLength(clamped);
+        }
+    }
+
     private void OnSplitterDragDelta(double horizontalChange)
     {
-        var next = Math.Clamp(RightPanelCol.ActualWidth - horizontalChange, 280, 620);
+        var next = Math.Clamp(RightPanelCol.ActualWidth - horizontalChange, 280, MaxRightPanelWidth());
         RightPanelCol.Width = new GridLength(next);
     }
 

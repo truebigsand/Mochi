@@ -63,6 +63,7 @@ public sealed partial class OverlayAskViewModel : ViewModelBase
         _dispatcher = dispatcher;
         Messages.CollectionChanged += (_, _) => IsEmpty = Messages.Count == 0;
         Track(events.Subscribe<MessageUpsertedEvent>(OnMessageUpserted));
+        Track(events.Subscribe<ConversationDeletedEvent>(OnConversationDeleted));
     }
 
     public event Action? MessagesUpdated;
@@ -112,12 +113,12 @@ public sealed partial class OverlayAskViewModel : ViewModelBase
         MessagesUpdated?.Invoke();
     }
 
-    public async Task SendAsync(string rawText)
+    public async Task<bool> SendAsync(string rawText)
     {
         var text = rawText.Trim();
         if (text.Length == 0 || IsSending)
         {
-            return;
+            return false;
         }
 
         ErrorText = "";
@@ -126,16 +127,37 @@ public sealed partial class OverlayAskViewModel : ViewModelBase
         {
             var convId = EnsureConversation();
             await _sessions.RunTurnAsync(convId, text);
+            return string.IsNullOrWhiteSpace(ErrorText);
         }
         catch (Exception ex)
         {
             ErrorText = "发送失败：" + ex.Message;
+            return false;
         }
         finally
         {
             IsSending = false;
             MessagesUpdated?.Invoke();
         }
+    }
+
+    private void OnConversationDeleted(ConversationDeletedEvent ev)
+    {
+        if (_conversationId != ev.ConversationId)
+        {
+            return;
+        }
+
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_conversationId == ev.ConversationId)
+            {
+                _conversationId = null;
+                Messages.Clear();
+                IsEmpty = true;
+                ErrorText = "";
+            }
+        });
     }
 
     private void OnMessageUpserted(MessageUpsertedEvent ev)

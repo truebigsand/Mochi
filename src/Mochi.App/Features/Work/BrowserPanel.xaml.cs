@@ -10,6 +10,7 @@ namespace Mochi.App.Features.Work;
 public sealed partial class BrowserPanel : UserControl
 {
     private readonly string _userDataFolder;
+    private CoreWebView2? _core;
     private Task<bool>? _initTask;
     private bool _initialized;
     private bool _disposed;
@@ -18,7 +19,7 @@ public sealed partial class BrowserPanel : UserControl
     {
         _userDataFolder = userDataFolder;
         InitializeComponent();
-        Loaded += async (_, _) => await EnsureInitializedAsync();
+        Loaded += OnLoaded;
     }
 
     public void DisposeSubscriptions()
@@ -29,6 +30,15 @@ public sealed partial class BrowserPanel : UserControl
         }
 
         _disposed = true;
+        Loaded -= OnLoaded;
+        if (_core is not null)
+        {
+            _core.NavigationStarting -= OnNavigationStarting;
+            _core.NewWindowRequested -= OnNewWindowRequested;
+            _core.NavigationCompleted -= OnNavigationCompleted;
+            _core = null;
+        }
+
         try
         {
             WebView.Close();
@@ -38,8 +48,21 @@ public sealed partial class BrowserPanel : UserControl
         }
     }
 
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_disposed)
+        {
+            await EnsureInitializedAsync();
+        }
+    }
+
     private Task<bool> EnsureInitializedAsync()
     {
+        if (_disposed)
+        {
+            return Task.FromResult(false);
+        }
+
         if (_initialized)
         {
             return Task.FromResult(true);
@@ -55,6 +78,11 @@ public sealed partial class BrowserPanel : UserControl
         {
             Directory.CreateDirectory(_userDataFolder);
             var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, _userDataFolder, null);
+            if (_disposed)
+            {
+                return false;
+            }
+
             await WebView.EnsureCoreWebView2Async(env);
             if (_disposed)
             {
@@ -67,55 +95,66 @@ public sealed partial class BrowserPanel : UserControl
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
 
-            core.NavigationStarting += (_, e) =>
-            {
-                var isBlank = string.Equals(e.Uri, "about:blank", StringComparison.OrdinalIgnoreCase);
-                if (!isBlank && !NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
-                {
-                    e.Cancel = true;
-                    StatusText.Text = "仅允许访问 http/https 地址。";
-                    StatusText.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    StatusText.Visibility = Visibility.Collapsed;
-                    if (!isBlank)
-                    {
-                        AddressBox.Text = e.Uri;
-                    }
-                }
-            };
-            core.NewWindowRequested += (_, e) =>
-            {
-                if (NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
-                {
-                    e.Handled = true;
-                    core.Navigate(e.Uri);
-                }
-                else
-                {
-                    e.Handled = true;
-                    StatusText.Text = "已阻止非 http/https 弹出链接。";
-                    StatusText.Visibility = Visibility.Visible;
-                }
-            };
-            core.NavigationCompleted += (_, e) =>
-            {
-                if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
-                {
-                    StatusText.Text = $"页面加载失败：{e.WebErrorStatus}";
-                    StatusText.Visibility = Visibility.Visible;
-                }
-            };
+            _core = core;
+            core.NavigationStarting += OnNavigationStarting;
+            core.NewWindowRequested += OnNewWindowRequested;
+            core.NavigationCompleted += OnNavigationCompleted;
             _initialized = true;
             return true;
         }
         catch (Exception ex)
         {
             _initTask = null;
-            StatusText.Text = "WebView2 不可用：" + ex.Message;
-            StatusText.Visibility = Visibility.Visible;
+            if (!_disposed)
+            {
+                StatusText.Text = "WebView2 不可用：" + ex.Message;
+                StatusText.Visibility = Visibility.Visible;
+            }
+
             return false;
+        }
+    }
+
+    private void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        var isBlank = string.Equals(e.Uri, "about:blank", StringComparison.OrdinalIgnoreCase);
+        if (!isBlank && !NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
+        {
+            e.Cancel = true;
+            StatusText.Text = "仅允许访问 http/https 地址。";
+            StatusText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StatusText.Visibility = Visibility.Collapsed;
+            if (!isBlank)
+            {
+                AddressBox.Text = e.Uri;
+            }
+        }
+    }
+
+    private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        if (NetworkGuard.IsHttpOrHttps(e.Uri, out Uri? _))
+        {
+            e.Handled = true;
+            sender.Navigate(e.Uri);
+        }
+        else
+        {
+            e.Handled = true;
+            StatusText.Text = "已阻止非 http/https 弹出链接。";
+            StatusText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+        {
+            StatusText.Text = $"页面加载失败：{e.WebErrorStatus}";
+            StatusText.Visibility = Visibility.Visible;
         }
     }
 

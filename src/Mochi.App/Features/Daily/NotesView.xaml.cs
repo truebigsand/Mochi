@@ -10,11 +10,12 @@ public sealed partial class NotesView : UserControl
 {
     private readonly Debouncer _searchDebouncer;
     private bool _suppressChange;
+    private bool _suppressSelection;
 
     public NotesView(AppHost host, Window _)
     {
         _searchDebouncer = new Debouncer(150, host.Dispatcher);
-        ViewModel = new NotesViewModel(host.Notes, host.Events, host.Dialogs);
+        ViewModel = new NotesViewModel(host.Notes, host.Events, host.Dialogs, host.Dispatcher);
         InitializeComponent();
         Refresh();
     }
@@ -49,6 +50,18 @@ public sealed partial class NotesView : UserControl
         _suppressChange = false;
     }
 
+    public void SelectItem(string noteId)
+    {
+        var note = ViewModel.Notes.FirstOrDefault(n => n.Id == noteId)?.Note;
+        if (note is null)
+        {
+            return;
+        }
+
+        LoadIntoEditor(note);
+        SyncSelectedListItem();
+    }
+
     private void SyncSelectedListItem()
     {
         var target = ViewModel.Current is { } current
@@ -56,7 +69,15 @@ public sealed partial class NotesView : UserControl
             : null;
         if (!ReferenceEquals(NotesListView.SelectedItem, target))
         {
-            NotesListView.SelectedItem = target;
+            _suppressSelection = true;
+            try
+            {
+                NotesListView.SelectedItem = target;
+            }
+            finally
+            {
+                _suppressSelection = false;
+            }
         }
     }
 
@@ -67,13 +88,28 @@ public sealed partial class NotesView : UserControl
             return;
         }
 
+        await SwitchToNoteAsync(row.Note);
+    }
+
+    private async void OnNoteSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressSelection || NotesListView.SelectedItem is not NoteRowViewModel row || row.Id == ViewModel.Current?.Id)
+        {
+            return;
+        }
+
+        await SwitchToNoteAsync(row.Note);
+    }
+
+    private async Task SwitchToNoteAsync(NoteItem target)
+    {
         if (!await ViewModel.ConfirmDiscardIfDirtyAsync())
         {
             SyncSelectedListItem();
             return;
         }
 
-        LoadIntoEditor(row.Note);
+        LoadIntoEditor(target);
         SyncSelectedListItem();
     }
 

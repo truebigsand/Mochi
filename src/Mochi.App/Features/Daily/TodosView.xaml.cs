@@ -17,7 +17,7 @@ public sealed partial class TodosView : UserControl
     {
         _host = host;
         _searchDebouncer = new Debouncer(150, host.Dispatcher);
-        ViewModel = new TodosViewModel(host.Todos, host.Events, host.Dialogs);
+        ViewModel = new TodosViewModel(host.Todos, host.Events, host.Dialogs, host.Dispatcher);
         InitializeComponent();
         _ready = true;
         Refresh();
@@ -35,6 +35,15 @@ public sealed partial class TodosView : UserControl
     {
         _searchDebouncer.Dispose();
         ViewModel.Dispose();
+    }
+
+    public void SelectItem(string todoId)
+    {
+        var item = ViewModel.Items.FirstOrDefault(r => r.Id == todoId);
+        if (item is not null)
+        {
+            TodoListView.ScrollIntoView(item);
+        }
     }
 
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

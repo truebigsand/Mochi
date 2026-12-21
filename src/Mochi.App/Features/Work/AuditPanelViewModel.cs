@@ -23,8 +23,29 @@ public sealed class AuditRowViewModel(AuditEntry entry)
         get
         {
             var kindLabel = Entry.Kind == "approval" ? "审批" : "调用";
-            var decisionPart = string.IsNullOrWhiteSpace(Entry.Decision) ? "" : $" · {Entry.Decision}";
-            var scopePart = string.IsNullOrWhiteSpace(Entry.Scope) ? "" : $" ({Entry.Scope})";
+            var decisionLabel = (Entry.Decision ?? "").ToLowerInvariant() switch
+            {
+                "" => "",
+                "approved" => "已允许",
+                "denied" => "已拒绝",
+                "expired" => "已过期",
+                "pending" => "等待处理",
+                "running" => "执行中",
+                "done" => "已完成",
+                "error" => "失败",
+                "interrupted" => "已中断",
+                var other => other,
+            };
+            var scopeLabel = (Entry.Scope ?? "").ToLowerInvariant() switch
+            {
+                "once" => "一次",
+                "session" => "本会话",
+                "always" => "始终",
+                "" => "",
+                var other => other,
+            };
+            var decisionPart = decisionLabel.Length == 0 ? "" : $" · {decisionLabel}";
+            var scopePart = scopeLabel.Length == 0 ? "" : $"（{scopeLabel}）";
             return kindLabel + decisionPart + scopePart;
         }
     }

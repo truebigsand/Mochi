@@ -131,7 +131,7 @@ public sealed class ThemeService(SettingsRepository settings, ILogger<ThemeServi
         var contentGrid = FindNamedDescendant<Microsoft.UI.Xaml.Controls.Grid>(nav, "ContentGrid");
         if (contentGrid is not null)
         {
-            contentGrid.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+            contentGrid.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
             contentGrid.CornerRadius = isFluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
         }
     }
@@ -216,6 +216,11 @@ public sealed class ThemeService(SettingsRepository settings, ILogger<ThemeServi
                     {
                         if (popup.Child is FrameworkElement child)
                         {
+                            if (forceThemeRefresh)
+                            {
+                                child.RequestedTheme = IsDark ? ElementTheme.Light : ElementTheme.Dark;
+                            }
+
                             child.RequestedTheme = CurrentElementTheme;
                         }
                     }

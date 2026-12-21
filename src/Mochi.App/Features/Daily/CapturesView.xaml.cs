@@ -21,6 +21,7 @@ public sealed partial class CapturesView : UserControl
             host.Clipboard,
             host.Dialogs,
             host.Navigation,
+            host.Dispatcher,
             host.Services.GetService<ILogger<CapturesViewModel>>());
         InitializeComponent();
         _ready = true;
@@ -39,6 +40,15 @@ public sealed partial class CapturesView : UserControl
     {
         _searchDebouncer.Dispose();
         ViewModel.Dispose();
+    }
+
+    public void SelectItem(string captureId)
+    {
+        var item = ViewModel.Items.FirstOrDefault(r => r.Id == captureId);
+        if (item is not null)
+        {
+            CaptureListView.ScrollIntoView(item);
+        }
     }
 
     private void OnAddCaptureClicked(object sender, RoutedEventArgs e)

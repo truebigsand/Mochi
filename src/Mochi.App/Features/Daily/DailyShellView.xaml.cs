@@ -59,7 +59,7 @@ public sealed partial class DailyShellView : UserControl
 
     public DailyShellViewModel ViewModel => _vm;
 
-    public void SelectSection(string section)
+    public void SelectSection(string section, string? itemId = null)
     {
         var previous = _vm.ActiveSection;
         _vm.ActiveSection = section;
@@ -69,18 +69,33 @@ public sealed partial class DailyShellView : UserControl
                 _capturesView ??= new CapturesView(_host);
                 _capturesView.Refresh();
                 SectionHost.Content = _capturesView;
+                if (!string.IsNullOrEmpty(itemId))
+                {
+                    _capturesView.SelectItem(itemId);
+                }
+
                 break;
 
             case "notes":
                 _notesView ??= new NotesView(_host, _ownerWindow);
                 _notesView.Refresh();
                 SectionHost.Content = _notesView;
+                if (!string.IsNullOrEmpty(itemId))
+                {
+                    _notesView.SelectItem(itemId);
+                }
+
                 break;
 
             case "todos":
                 _todosView ??= new TodosView(_host);
                 _todosView.Refresh();
                 SectionHost.Content = _todosView;
+                if (!string.IsNullOrEmpty(itemId))
+                {
+                    _todosView.SelectItem(itemId);
+                }
+
                 break;
 
             default:
@@ -273,7 +288,7 @@ public sealed partial class DailyShellView : UserControl
         {
             try
             {
-                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, conv.Title + ".md", "Markdown 文件", ".md");
+                var path = await _host.Dialogs.PickSaveFileAsync(_ownerWindow, AppUtilities.SanitizeFileName(conv.Title, "conversation") + ".md", "Markdown 文件", ".md");
                 if (path is null) return;
                 await File.WriteAllTextAsync(path, _vm.ExportMarkdown(conv));
             }
@@ -361,7 +376,7 @@ public sealed partial class DailyShellView : UserControl
     private void ApplyChrome()
     {
         var isFluent = _host.Theme.Palette == ThemePalette.Fluent;
-        ContentFrame.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(1, 0, 0, 0);
+        ContentFrame.BorderThickness = isFluent ? new Thickness(1, 1, 0, 0) : new Thickness(0);
         ContentFrame.CornerRadius = isFluent ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(0);
     }
 

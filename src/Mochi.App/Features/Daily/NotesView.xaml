@@ -49,7 +49,8 @@
                           SelectionMode="Single"
                           IsItemClickEnabled="True"
                           ItemsSource="{x:Bind ViewModel.Notes, Mode=OneWay}"
-                          ItemClick="OnNoteItemClicked">
+                          ItemClick="OnNoteItemClicked"
+                          SelectionChanged="OnNoteSelectionChanged">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />

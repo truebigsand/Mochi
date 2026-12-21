@@ -99,7 +99,7 @@ public static class MarkdownRenderer
 
             case ListBlock list:
                 var listStack = new StackPanel { Spacing = 4 };
-                var index = 1;
+                var index = list.IsOrdered && int.TryParse(list.OrderedStart, out var startIndex) ? startIndex : 1;
                 foreach (var item in list)
                 {
                     if (item is not ListItemBlock listItem)
@@ -187,6 +187,7 @@ public static class MarkdownRenderer
             Padding = new Thickness(12, 5, 8, 5),
             BorderBrush = theme.Brush("MochiBorderBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1),
+            CornerRadius = new CornerRadius(7, 7, 0, 0),
         };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -245,10 +246,20 @@ public static class MarkdownRenderer
         _lastCopiedButton = null;
     }
 
-    private static readonly Regex HighlightRegex = new(
-        @"(?<comment>//[^\n]*|#[^\n]*)|(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*')|(?<keyword>\b(?:var|const|let|public|private|internal|protected|static|readonly|sealed|class|struct|record|enum|interface|namespace|using|return|if|else|switch|case|default|for|foreach|while|try|catch|finally|throw|new|async|await|void|bool|int|string|def|import|from|function|true|false|null|None)\b)",
+    private static readonly Regex HighlightRegexSlash = new(
+        @"(?<comment>//[^\n]*)|(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*')|(?<keyword>\b(?:var|const|let|public|private|internal|protected|static|readonly|sealed|class|struct|record|enum|interface|namespace|using|return|if|else|switch|case|default|for|foreach|while|try|catch|finally|throw|new|async|await|void|bool|int|string|function|true|false|null|import|export|from)\b)",
         RegexOptions.Compiled,
         TimeSpan.FromMilliseconds(500));
+
+    private static readonly Regex HighlightRegexHash = new(
+        @"(?<comment>#[^\n]*)|(?<string>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*')|(?<keyword>\b(?:def|class|return|if|elif|else|for|while|try|except|finally|raise|import|from|as|with|async|await|True|False|None|function|param|foreach|in|switch|echo|export|local|fi|done|then)\b)",
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(500));
+
+    private static bool UsesHashComments(string? language)
+        => (language ?? "").Trim().ToLowerInvariant() is
+            "py" or "python" or "sh" or "bash" or "zsh" or "shell" or "ps1" or "pwsh" or "powershell"
+            or "yaml" or "yml" or "toml" or "ini" or "rb" or "ruby" or "r" or "perl" or "makefile" or "dockerfile";
 
     private static UIElement BuildHighlightedCode(string code, string? language, ThemeService theme)
     {
@@ -272,8 +283,9 @@ public static class MarkdownRenderer
 
         try
         {
+            var regex = UsesHashComments(language) ? HighlightRegexHash : HighlightRegexSlash;
             var lastIndex = 0;
-            foreach (Match match in HighlightRegex.Matches(code))
+            foreach (Match match in regex.Matches(code))
             {
                 if (match.Index > lastIndex)
                 {
@@ -312,7 +324,8 @@ public static class MarkdownRenderer
     private static UIElement RenderTable(Table table, ThemeService theme, double fontSize)
     {
         var grid = new Grid();
-        var colCount = table.OfType<TableRow>().Select(r => r.Count).DefaultIfEmpty(0).Max();
+        var rows = table.OfType<TableRow>().ToList();
+        var colCount = rows.Select(r => r.Count).DefaultIfEmpty(0).Max();
         if (colCount == 0)
         {
             return new Grid();
@@ -320,17 +333,12 @@ public static class MarkdownRenderer
 
         for (var c = 0; c < colCount; c++)
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         }
 
         var rowIdx = 0;
-        foreach (var obj in table)
+        foreach (var row in rows)
         {
-            if (obj is not TableRow row)
-            {
-                continue;
-            }
-
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var colIdx = 0;
             foreach (var cellObj in row)
@@ -341,6 +349,7 @@ public static class MarkdownRenderer
                 }
 
                 var cellText = CreateRichText(fontSize, theme);
+                cellText.MaxWidth = 320;
                 if (row.IsHeader)
                 {
                     cellText.FontWeight = FontWeights.SemiBold;
@@ -360,7 +369,7 @@ public static class MarkdownRenderer
                 {
                     Background = row.IsHeader ? theme.Brush("MochiSurfaceAltBrush") : theme.Brush("MochiSurfaceBrush"),
                     BorderBrush = theme.Brush("MochiBorderBrush"),
-                    BorderThickness = new Thickness(0, 0, colIdx < colCount - 1 ? 1 : 0, 1),
+                    BorderThickness = new Thickness(0, 0, colIdx < colCount - 1 ? 1 : 0, rowIdx < rows.Count - 1 ? 1 : 0),
                     Padding = new Thickness(10, 6, 10, 6),
                     Child = cellText,
                 };
@@ -378,7 +387,12 @@ public static class MarkdownRenderer
             BorderBrush = theme.Brush("MochiBorderBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Child = grid,
+            Child = new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = grid,
+            },
         };
     }
 
@@ -425,7 +439,16 @@ public static class MarkdownRenderer
                     break;
 
                 case LinkInline link:
-                    if (NetworkGuard.IsHttpOrHttps(link.Url, out var safeUri) && safeUri is not null)
+                    if (link.IsImage)
+                    {
+                        var alt = string.Concat(link.Descendants().OfType<LiteralInline>().Select(l => l.Content.ToString())).Trim();
+                        target.Add(new Run
+                        {
+                            Text = alt.Length > 0 ? $"[图片：{alt}]" : "[图片]",
+                            Foreground = theme.Brush("MochiTextMutedBrush"),
+                        });
+                    }
+                    else if (NetworkGuard.IsHttpOrHttps(link.Url, out var safeUri) && safeUri is not null)
                     {
                         var hyperlink = new Hyperlink
                         {

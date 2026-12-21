@@ -74,13 +74,18 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0">
+                <Grid Grid.Row="0" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="{x:Bind ViewModel.PreviewTitle, Mode=OneWay}"
                                FontSize="12"
                                FontWeight="SemiBold"
                                Foreground="{StaticResource MochiTextSecondaryBrush}"
-                               TextTrimming="CharacterEllipsis" />
-                    <Button HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="1"
                             Content="关闭"
                             Style="{StaticResource GhostButtonStyle}"
                             FontSize="11"

@@ -81,7 +81,7 @@
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
     </Style>
 
-    <Style x:Key="BorderlessTextBoxStyle" TargetType="TextBox">
+    <Style x:Key="BorderlessTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="theme:TextBoxHelper.Borderless" Value="True" />

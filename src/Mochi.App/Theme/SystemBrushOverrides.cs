@@ -158,9 +158,12 @@ internal sealed class SystemBrushOverrides
         Set("ComboBoxDropDownGlyphForeground", c.TextSecondary);
         Set("ComboBoxDropDownGlyphForegroundPointerOver", c.TextPrimary);
         Set("ComboBoxDropDownGlyphForegroundPressed", c.TextPrimary);
+        Set("ComboBoxDropDownGlyphForegroundDisabled", c.TextMuted);
+        Set("ComboBoxPlaceHolderForegroundDisabled", c.TextMuted);
         Set("ComboBoxBorderBrush", c.Border);
         Set("ComboBoxBorderBrushPointerOver", c.BorderStrong);
         Set("ComboBoxBorderBrushPressed", c.BorderStrong);
+        Set("ComboBoxBorderBrushDisabled", c.Border);
         Set("ComboBoxDropDownBackground", c.Surface);
         Set("ComboBoxDropDownBorderBrush", c.BorderStrong);
         Set("ComboBoxItemForeground", c.TextPrimary);
@@ -192,18 +195,23 @@ internal sealed class SystemBrushOverrides
         Set("CheckBoxCheckBackgroundFillUnchecked", Colors.Transparent);
         Set("CheckBoxCheckBackgroundFillUncheckedPointerOver", c.SurfaceHover);
         Set("CheckBoxCheckBackgroundFillUncheckedPressed", c.SurfacePressed);
+        Set("CheckBoxCheckBackgroundFillUncheckedDisabled", c.SurfaceAlt);
         Set("CheckBoxCheckBackgroundStrokeUnchecked", c.BorderStrong);
         Set("CheckBoxCheckBackgroundStrokeUncheckedPointerOver", c.TextSecondary);
         Set("CheckBoxCheckBackgroundStrokeUncheckedPressed", c.Accent);
+        Set("CheckBoxCheckBackgroundStrokeUncheckedDisabled", c.Border);
         Set("CheckBoxCheckBackgroundFillChecked", c.Accent);
         Set("CheckBoxCheckBackgroundFillCheckedPointerOver", c.AccentHover);
         Set("CheckBoxCheckBackgroundFillCheckedPressed", c.AccentPressed);
+        Set("CheckBoxCheckBackgroundFillCheckedDisabled", c.BorderStrong);
         Set("CheckBoxCheckBackgroundStrokeChecked", c.Accent);
         Set("CheckBoxCheckBackgroundStrokeCheckedPointerOver", c.AccentHover);
         Set("CheckBoxCheckBackgroundStrokeCheckedPressed", c.AccentPressed);
+        Set("CheckBoxCheckBackgroundStrokeCheckedDisabled", c.BorderStrong);
         Set("CheckBoxCheckGlyphForegroundChecked", c.AccentText);
         Set("CheckBoxCheckGlyphForegroundCheckedPointerOver", c.AccentText);
         Set("CheckBoxCheckGlyphForegroundCheckedPressed", c.AccentText);
+        Set("CheckBoxCheckGlyphForegroundCheckedDisabled", c.TextMuted);
 
         Set("RadioButtonForeground", c.TextPrimary);
         Set("RadioButtonForegroundPointerOver", c.TextPrimary);
@@ -212,20 +220,25 @@ internal sealed class SystemBrushOverrides
         Set("RadioButtonOuterEllipseStroke", c.BorderStrong);
         Set("RadioButtonOuterEllipseStrokePointerOver", c.TextSecondary);
         Set("RadioButtonOuterEllipseStrokePressed", c.Accent);
+        Set("RadioButtonOuterEllipseStrokeDisabled", c.Border);
         Set("RadioButtonOuterEllipseCheckedStroke", c.Accent);
         Set("RadioButtonOuterEllipseCheckedStrokePointerOver", c.AccentHover);
         Set("RadioButtonOuterEllipseCheckedStrokePressed", c.AccentPressed);
+        Set("RadioButtonOuterEllipseCheckedStrokeDisabled", c.BorderStrong);
         Set("RadioButtonOuterEllipseCheckedFill", c.Accent);
         Set("RadioButtonOuterEllipseCheckedFillPointerOver", c.AccentHover);
         Set("RadioButtonOuterEllipseCheckedFillPressed", c.AccentPressed);
+        Set("RadioButtonOuterEllipseCheckedFillDisabled", c.BorderStrong);
         Set("RadioButtonCheckGlyphFill", c.AccentText);
         Set("RadioButtonCheckGlyphFillPointerOver", c.AccentText);
         Set("RadioButtonCheckGlyphFillPressed", c.AccentText);
+        Set("RadioButtonCheckGlyphFillDisabled", c.TextMuted);
 
         Set("ContentDialogBackground", c.Surface);
         Set("ContentDialogForeground", c.TextPrimary);
         Set("ContentDialogBorderBrush", c.BorderStrong);
         Set("ContentDialogTopOverlay", c.Surface);
+        Set("ContentDialogSeparatorFill", c.Border);
 
         Set("MenuFlyoutPresenterBackground", c.Surface);
         Set("MenuFlyoutPresenterBorderBrush", c.BorderStrong);
@@ -235,6 +248,7 @@ internal sealed class SystemBrushOverrides
         Set("MenuFlyoutItemForegroundDisabled", c.TextMuted);
         Set("MenuFlyoutItemBackgroundPointerOver", c.SurfaceHover);
         Set("MenuFlyoutItemBackgroundPressed", c.SurfacePressed);
+        Set("MenuFlyoutItemBackgroundDisabled", Colors.Transparent);
         Set("MenuFlyoutItemKeyboardAcceleratorTextForeground", c.TextMuted);
         Set("MenuFlyoutSubItemForeground", c.TextPrimary);
         Set("MenuFlyoutSubItemChevronForeground", c.TextSecondary);

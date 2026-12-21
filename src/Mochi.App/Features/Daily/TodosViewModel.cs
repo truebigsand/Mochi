@@ -42,11 +42,13 @@ public sealed class TodoRowViewModel(TodoItemRecord item)
     }
 }
 
-public sealed partial class TodosViewModel(
-    TodoRepository todos,
-    AppEventBus events,
-    IDialogService dialogs) : ViewModelBase
+public sealed partial class TodosViewModel : ViewModelBase
 {
+    private readonly TodoRepository _todos;
+    private readonly AppEventBus _events;
+    private readonly IDialogService _dialogs;
+    private readonly IUiDispatcher _dispatcher;
+
     [ObservableProperty]
     private string _filterTag = "open";
 
@@ -59,12 +61,31 @@ public sealed partial class TodosViewModel(
     [ObservableProperty]
     private bool _isEmpty = true;
 
+    public TodosViewModel(
+        TodoRepository todos,
+        AppEventBus events,
+        IDialogService dialogs,
+        IUiDispatcher dispatcher)
+    {
+        _todos = todos;
+        _events = events;
+        _dialogs = dialogs;
+        _dispatcher = dispatcher;
+        Track(_events.Subscribe<DataChangedEvent>(ev =>
+        {
+            if (ev.Kind == "todos")
+            {
+                _dispatcher.TryEnqueue(Refresh);
+            }
+        }));
+    }
+
     public ObservableCollection<TodoRowViewModel> Items { get; } = [];
 
     public void Refresh()
     {
         var query = SearchQuery.Trim();
-        var items = query.Length > 0 ? todos.Search(query) : todos.List(FilterTag == "all" ? null : FilterTag);
+        var items = query.Length > 0 ? _todos.Search(query) : _todos.List(FilterTag == "all" ? null : FilterTag);
         if (query.Length > 0 && FilterTag != "all")
         {
             items = items.Where(i => i.Status == FilterTag).ToList();
@@ -102,28 +123,28 @@ public sealed partial class TodosViewModel(
             dueAt = SqliteUtil.EndOfLocalDayMs(parsed);
         }
 
-        todos.Add(title, null, dueAt);
-        events.Publish(new DataChangedEvent("todos"));
+        _todos.Add(title, null, dueAt);
+        _events.Publish(new DataChangedEvent("todos"));
         Refresh();
         return true;
     }
 
     public void SetStatus(TodoRowViewModel row, bool done)
     {
-        todos.SetStatus(row.Id, done ? TodoStatuses.Done : TodoStatuses.Open);
-        events.Publish(new DataChangedEvent("todos"));
+        _todos.SetStatus(row.Id, done ? TodoStatuses.Done : TodoStatuses.Open);
+        _events.Publish(new DataChangedEvent("todos"));
         Refresh();
     }
 
     public async Task DeleteAsync(TodoRowViewModel row)
     {
-        if (!await dialogs.ConfirmAsync("删除待办", $"确定删除「{row.Title}」吗？", "删除", "取消", danger: true))
+        if (!await _dialogs.ConfirmAsync("删除待办", $"确定删除「{row.Title}」吗？", "删除", "取消", danger: true))
         {
             return;
         }
 
-        todos.Delete(row.Id);
-        events.Publish(new DataChangedEvent("todos"));
+        _todos.Delete(row.Id);
+        _events.Publish(new DataChangedEvent("todos"));
         Refresh();
     }
 }

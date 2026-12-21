@@ -57,20 +57,23 @@ public sealed class CommandPaletteViewModel(
 
         foreach (var note in notes.Search(query, 5))
         {
-            list.Add(new("笔记", "\uE70B", note.Title, AppUtilities.FormatRelativeTime(note.UpdatedAt), () => navigation.OpenDailySection("notes")));
+            var captured = note;
+            list.Add(new("笔记", "\uE70B", captured.Title, AppUtilities.FormatRelativeTime(captured.UpdatedAt), () => navigation.OpenDailySection("notes", captured.Id)));
         }
 
         foreach (var capture in captures.Search(query, 5))
         {
-            var preview = capture.Text.ReplaceLineEndings(" ").Trim();
+            var captured = capture;
+            var preview = captured.Text.ReplaceLineEndings(" ").Trim();
             if (preview.Length > 48) preview = preview[..48] + "…";
-            list.Add(new("速记", "\uE8A5", preview, AppUtilities.FormatRelativeTime(capture.CreatedAt), () => navigation.OpenDailySection("captures")));
+            list.Add(new("速记", "\uE8A5", preview, AppUtilities.FormatRelativeTime(captured.CreatedAt), () => navigation.OpenDailySection("captures", captured.Id)));
         }
 
         foreach (var todo in todos.Search(query, 5))
         {
-            var statusLabel = todo.Status == TodoStatuses.Done ? "已完成" : "待办";
-            list.Add(new("待办", "\uE73E", todo.Title, statusLabel, () => navigation.OpenDailySection("todos")));
+            var captured = todo;
+            var statusLabel = captured.Status == TodoStatuses.Done ? "已完成" : "待办";
+            list.Add(new("待办", "\uE73E", captured.Title, statusLabel, () => navigation.OpenDailySection("todos", captured.Id)));
         }
 
         return list;

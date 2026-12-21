@@ -67,7 +67,8 @@ public sealed partial class MainWindow : Window
         Closed += OnWindowClosed;
         AppWindow.Closing += OnAppWindowClosing;
 
-        ShowMode(AppMode.Daily);
+        var savedMode = SqliteUtil.ParseEnum(_host.Settings.Get<string?>(SettingKeys.ActiveMode, null), AppMode.Daily);
+        ShowMode(savedMode);
         _initialized = true;
     }
 
@@ -242,14 +243,17 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            var maximized = AppWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Maximized;
-            _host.Settings.Set(SettingKeys.MainMaximized, maximized);
-            if (!maximized)
+            if (AppWindow.Presenter is OverlappedPresenter p)
             {
-                _host.Settings.Set(SettingKeys.MainX, AppWindow.Position.X);
-                _host.Settings.Set(SettingKeys.MainY, AppWindow.Position.Y);
-                _host.Settings.Set(SettingKeys.MainW, AppWindow.Size.Width);
-                _host.Settings.Set(SettingKeys.MainH, AppWindow.Size.Height);
+                var maximized = p.State == OverlappedPresenterState.Maximized;
+                _host.Settings.Set(SettingKeys.MainMaximized, maximized);
+                if (p.State == OverlappedPresenterState.Restored)
+                {
+                    _host.Settings.Set(SettingKeys.MainX, AppWindow.Position.X);
+                    _host.Settings.Set(SettingKeys.MainY, AppWindow.Position.Y);
+                    _host.Settings.Set(SettingKeys.MainW, AppWindow.Size.Width);
+                    _host.Settings.Set(SettingKeys.MainH, AppWindow.Size.Height);
+                }
             }
         }
         catch (Exception ex)
@@ -341,10 +345,10 @@ public sealed partial class MainWindow : Window
         UpdateSegmentStyles(_host.Navigation.CurrentMode, _host.Navigation.InSettings);
     });
 
-    private void OnDailySectionRequested(string section)
+    private void OnDailySectionRequested(string section, string? itemId)
     {
         ShowMode(AppMode.Daily);
-        _dailyView?.SelectSection(section);
+        _dailyView?.SelectSection(section, itemId);
     }
 
     private void OnSummarizeRequested(string text)
@@ -381,11 +385,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool _paletteOpen;
+
     private async void ShowCommandPalette()
     {
-        if (RootGrid.XamlRoot is null) return;
-        var palette = new CommandPalette(_host, RootGrid.XamlRoot);
-        await palette.ShowAsync();
+        if (_paletteOpen || RootGrid.XamlRoot is null) return;
+        _paletteOpen = true;
+        try
+        {
+            var palette = new CommandPalette(_host, RootGrid.XamlRoot);
+            await palette.ShowAsync();
+        }
+        finally
+        {
+            _paletteOpen = false;
+        }
     }
 
     private void OnModeItemTapped(object sender, TappedRoutedEventArgs e)

@@ -18,6 +18,10 @@ public sealed class MessageRenderer(
     Func<int, Task> onFork,
     Func<int, Task> onRegenerate)
 {
+    private readonly HashSet<string> _expandedCallIds = new(StringComparer.Ordinal);
+
+    public void ResetTransientState() => _expandedCallIds.Clear();
+
     public UIElement Render(MessageEntry message, double maxWidth)
         => message.Role == MessageRole.User
             ? RenderUserMessage(message, maxWidth)
@@ -58,7 +62,12 @@ public sealed class MessageRenderer(
                 chips.Children.Add(MakePill(a.FileName ?? "附件", theme));
             }
 
-            body.Children.Add(chips);
+            body.Children.Add(new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = chips,
+            });
         }
 
         (string Label, string Glyph, Action Handler)[] userActions =
@@ -240,7 +249,7 @@ public sealed class MessageRenderer(
             details.Children.Add(MakeMonoBox(isError ? "错误输出" : "返回结果", result.Result, theme));
         }
 
-        return new Expander
+        var expander = new Expander
         {
             Header = header,
             Content = details,
@@ -251,8 +260,16 @@ public sealed class MessageRenderer(
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 4, 10, 4),
-            IsExpanded = false,
+            IsExpanded = !string.IsNullOrEmpty(call.CallId) && _expandedCallIds.Contains(call.CallId),
         };
+        if (!string.IsNullOrEmpty(call.CallId))
+        {
+            var callId = call.CallId;
+            expander.Expanding += (_, _) => _expandedCallIds.Add(callId);
+            expander.Collapsed += (_, _) => _expandedCallIds.Remove(callId);
+        }
+
+        return expander;
     }
 
     private UIElement RenderApproval(MessageBlock block, ThemeService theme)
@@ -293,7 +310,12 @@ public sealed class MessageRenderer(
             buttons.Children.Add(MakeApprovalButton("始终允许", false, () => _ = onApproval(reqId, ApprovalDecision.Approved, ApprovalScope.Always), theme));
             buttons.Children.Add(MakeApprovalButton("拒绝", false, () => _ = onApproval(reqId, ApprovalDecision.Denied, ApprovalScope.Once), theme, danger: true));
             buttons.Children.Add(MakeApprovalButton("始终拒绝", false, () => _ = onApproval(reqId, ApprovalDecision.Denied, ApprovalScope.Always), theme, danger: true));
-            stack.Children.Add(buttons);
+            stack.Children.Add(new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = buttons,
+            });
         }
         else
         {

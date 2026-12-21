@@ -153,42 +153,52 @@ public sealed partial class ChatViewModel : ViewModelBase
 
     public async Task SendAsync(string text, IReadOnlyList<MessageReference> references, IReadOnlyList<AttachmentInput> attachments)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
 
+        var providerId = Conversation.ProviderId;
         StatusError = null;
         IsBusy = true;
         try
         {
-            await _sessions.RunTurnAsync(Conversation.Id, text, Conversation.ProviderId, references, attachments);
+            await _sessions.RunTurnAsync(targetId, text, providerId, references, attachments);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
         }
         finally
         {
-            RefreshConversationFromDb();
-            IsBusy = false;
+            if (Conversation?.Id == targetId)
+            {
+                RefreshConversationFromDb();
+                IsBusy = false;
+            }
         }
     }
 
     public async Task StopAsync()
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
 
-        await _sessions.CancelTurnAsync(Conversation.Id);
-        IsBusy = false;
+        await _sessions.CancelTurnAsync(targetId);
+        if (Conversation?.Id == targetId)
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task ResolveApprovalAsync(string requestId, ApprovalDecision decision, ApprovalScope scope)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
@@ -197,108 +207,135 @@ public sealed partial class ChatViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            await _sessions.ResolveApprovalAsync(Conversation.Id, requestId, decision, scope);
+            await _sessions.ResolveApprovalAsync(targetId, requestId, decision, scope);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
         }
         finally
         {
-            IsBusy = false;
+            if (Conversation?.Id == targetId)
+            {
+                IsBusy = false;
+            }
         }
     }
 
     public async Task AnswerCardAsync(string requestId, string answerJson)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
 
         try
         {
-            await _sessions.AnswerCardAsync(Conversation.Id, requestId, answerJson);
+            await _sessions.AnswerCardAsync(targetId, requestId, answerJson);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
         }
     }
 
     public async Task CancelCardAsync(string requestId)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
 
         try
         {
-            await _sessions.CancelCardAsync(Conversation.Id, requestId);
+            await _sessions.CancelCardAsync(targetId, requestId);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
         }
     }
 
     public async Task<string?> UndoAsync(int userSeq)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return null;
         }
 
         try
         {
-            return await _sessions.UndoToBeforeUserMessageAsync(Conversation.Id, userSeq);
+            return await _sessions.UndoToBeforeUserMessageAsync(targetId, userSeq);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
+
             return null;
         }
     }
 
     public async Task<Conversation?> ForkAsync(int userSeq)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return null;
         }
 
         try
         {
-            return await _sessions.ForkFromUserMessageAsync(Conversation.Id, userSeq);
+            return await _sessions.ForkFromUserMessageAsync(targetId, userSeq);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
+
             return null;
         }
     }
 
     public async Task RegenerateAsync(int userSeq)
     {
-        if (Conversation is null)
+        if (Conversation?.Id is not { } targetId)
         {
             return;
         }
 
+        var providerId = Conversation.ProviderId;
         StatusError = null;
         IsBusy = true;
         try
         {
-            await _sessions.RegenerateFromUserMessageAsync(Conversation.Id, userSeq, Conversation.ProviderId);
+            await _sessions.RegenerateFromUserMessageAsync(targetId, userSeq, providerId);
         }
         catch (Exception ex)
         {
-            StatusError = ex.Message;
+            if (Conversation?.Id == targetId)
+            {
+                StatusError = ex.Message;
+            }
         }
         finally
         {
-            IsBusy = false;
+            if (Conversation?.Id == targetId)
+            {
+                IsBusy = false;
+            }
         }
     }
 

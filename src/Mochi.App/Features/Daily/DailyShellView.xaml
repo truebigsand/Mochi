@@ -216,8 +216,8 @@
                 Grid.Column="1"
                 Background="{ThemeResource NavigationViewContentBackground}"
                 BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
-                BorderThickness="1,1,0,0"
-                CornerRadius="8,0,0,0">
+                BorderThickness="0"
+                CornerRadius="0">
             <ContentControl x:Name="SectionHost"
                             HorizontalContentAlignment="Stretch"
                             VerticalContentAlignment="Stretch">

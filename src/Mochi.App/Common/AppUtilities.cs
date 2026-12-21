@@ -137,6 +137,13 @@ public static class AppUtilities
         _ => "手动",
     };
 
+    public static string SanitizeFileName(string rawName, string fallback = "export")
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string((rawName ?? "").Trim().Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim(' ', '.');
+        return cleaned.Length == 0 ? fallback : cleaned;
+    }
+
     public static string ProviderKindLabel(ProviderKind kind) => kind switch
     {
         ProviderKind.OpenAICompatible => "OpenAI 兼容",

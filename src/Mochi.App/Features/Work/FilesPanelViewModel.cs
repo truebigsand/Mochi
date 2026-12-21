@@ -20,6 +20,8 @@ public sealed partial class FilesPanelViewModel(
 
     private string _root = "";
     private List<string> _allFiles = [];
+    private bool? _lastRootExists;
+    private string? _lastScanError;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _previewCts;
 
@@ -45,6 +47,13 @@ public sealed partial class FilesPanelViewModel(
 
     public void SetRoot(string rootPath)
     {
+        if (!string.Equals(_root, rootPath, StringComparison.OrdinalIgnoreCase))
+        {
+            ClosePreview();
+            PreviewTitle = "";
+            PreviewText = "";
+        }
+
         _root = rootPath;
         StartScan();
     }
@@ -99,7 +108,7 @@ public sealed partial class FilesPanelViewModel(
                     {
                         if (token.IsCancellationRequested) return;
                         found.Add(rel);
-                        if (found.Count >= 400) break;
+                        if (found.Count >= 5000) break;
                     }
 
                     found.Sort(StringComparer.OrdinalIgnoreCase);
@@ -116,6 +125,8 @@ public sealed partial class FilesPanelViewModel(
             {
                 if (token.IsCancellationRequested) return;
                 _allFiles = found;
+                _lastRootExists = exists;
+                _lastScanError = error;
                 ApplyFilter(exists, error);
             });
         }, token);
@@ -123,6 +134,8 @@ public sealed partial class FilesPanelViewModel(
 
     public void ApplyFilter(bool? rootExists = null, string? scanError = null)
     {
+        var effectiveExists = rootExists ?? _lastRootExists;
+        var effectiveError = scanError ?? _lastScanError;
         var query = FilterQuery.Trim();
         var filtered = query.Length == 0
             ? _allFiles
@@ -134,12 +147,12 @@ public sealed partial class FilesPanelViewModel(
             FilteredFiles.Add(rel);
         }
 
-        if (!string.IsNullOrEmpty(scanError))
+        if (!string.IsNullOrEmpty(effectiveError))
         {
-            StatusMessage = scanError;
+            StatusMessage = effectiveError;
             HasStatus = true;
         }
-        else if (rootExists == false)
+        else if (effectiveExists == false)
         {
             StatusMessage = "工作区目录尚不存在：" + _root;
             HasStatus = true;

@@ -58,6 +58,14 @@
                          PlaceholderText="搜索速记正文或标签…"
                          HorizontalAlignment="Left"
                          TextChanged="OnSearchChanged" />
+                <TextBlock Grid.Column="1"
+                           Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                           FontSize="12"
+                           Foreground="{StaticResource MochiSuccessBrush}"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="320" />
             </Grid>
         </Grid>
 

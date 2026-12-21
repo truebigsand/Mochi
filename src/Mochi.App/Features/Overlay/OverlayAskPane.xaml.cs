@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Mochi.App.Features.Chat;
 using Windows.System;
 
 namespace Mochi.App.Features.Overlay;
@@ -8,6 +9,7 @@ namespace Mochi.App.Features.Overlay;
 public sealed partial class OverlayAskPane : UserControl
 {
     private readonly AppHost _host;
+    private bool _stickyBottom = true;
 
     public OverlayAskPane(AppHost host)
     {
@@ -19,18 +21,22 @@ public sealed partial class OverlayAskPane : UserControl
             host.Events,
             host.Dispatcher);
         InitializeComponent();
-        ViewModel.MessagesUpdated += ScrollToBottom;
+        ViewModel.MessagesUpdated += OnMessagesUpdated;
     }
 
     public OverlayAskViewModel ViewModel { get; }
 
-    public void Refresh() => ViewModel.LoadMessages();
+    public void Refresh()
+    {
+        _stickyBottom = true;
+        ViewModel.LoadMessages();
+    }
 
     public void FocusInput() => DispatcherQueue.TryEnqueue(() => AskInputBox.Focus(FocusState.Programmatic));
 
     public void DisposeSubscriptions()
     {
-        ViewModel.MessagesUpdated -= ScrollToBottom;
+        ViewModel.MessagesUpdated -= OnMessagesUpdated;
         ViewModel.Dispose();
     }
 
@@ -44,6 +50,30 @@ public sealed partial class OverlayAskPane : UserControl
         var vm = ViewModel.Messages[args.Index];
         bubble.Background = _host.Theme.Brush(vm.IsUser ? "MochiUserBubbleBrush" : "MochiSurfaceAltBrush");
         bubble.HorizontalAlignment = vm.IsUser ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        bubble.Child = vm.IsUser
+            ? new TextBlock
+            {
+                Text = vm.Text,
+                FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Foreground = _host.Theme.Brush("MochiTextBrush"),
+            }
+            : MarkdownRenderer.Render(vm.Text, _host.Theme, 13);
+    }
+
+    private void OnAskScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+    {
+        var remaining = AskScroller.ScrollableHeight - AskScroller.VerticalOffset;
+        _stickyBottom = remaining <= 60;
+    }
+
+    private void OnMessagesUpdated()
+    {
+        if (_stickyBottom)
+        {
+            ScrollToBottom();
+        }
     }
 
     private void ScrollToBottom()
@@ -58,8 +88,14 @@ public sealed partial class OverlayAskPane : UserControl
             return;
         }
 
+        _stickyBottom = true;
         AskInputBox.Text = "";
-        await ViewModel.SendAsync(text);
+        var ok = await ViewModel.SendAsync(text);
+        if (!ok && string.IsNullOrEmpty(AskInputBox.Text))
+        {
+            AskInputBox.Text = text;
+            AskInputBox.SelectionStart = text.Length;
+        }
     }
 
     private void OnSendClicked(object sender, RoutedEventArgs e) => SendCurrent();

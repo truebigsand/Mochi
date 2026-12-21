@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using Mochi.App.Abstractions;
 
 namespace Mochi.App.Common;
 
 public sealed class Debouncer(TimeSpan delay, IUiDispatcher? dispatcher = null) : IDisposable
 {
+    private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private bool _disposed;
 
@@ -14,38 +16,62 @@ public sealed class Debouncer(TimeSpan delay, IUiDispatcher? dispatcher = null) 
 
     public void Schedule(Action action)
     {
-        if (_disposed)
+        CancellationTokenSource cts;
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            var previous = _cts;
+            cts = new CancellationTokenSource();
+            _cts = cts;
+            if (previous is not null)
+            {
+                previous.Cancel();
+                previous.Dispose();
+            }
         }
 
-        Cancel();
-        var cts = new CancellationTokenSource();
-        _cts = cts;
         var token = cts.Token;
-
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(delay, token).ConfigureAwait(false);
-                if (token.IsCancellationRequested || _disposed)
+                lock (_gate)
                 {
-                    return;
+                    if (token.IsCancellationRequested || _disposed)
+                    {
+                        return;
+                    }
                 }
 
                 if (dispatcher is null || dispatcher.HasThreadAccess)
                 {
-                    action();
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"Debouncer action failed: {ex.Message}");
+                    }
                 }
                 else
                 {
                     dispatcher.TryEnqueue(() =>
                     {
-                        if (!token.IsCancellationRequested && !_disposed)
+                        lock (_gate)
                         {
-                            action();
+                            if (token.IsCancellationRequested || _disposed)
+                            {
+                                return;
+                            }
                         }
+
+                        action();
                     });
                 }
             }
@@ -57,7 +83,13 @@ public sealed class Debouncer(TimeSpan delay, IUiDispatcher? dispatcher = null) 
 
     public void Cancel()
     {
-        var previous = Interlocked.Exchange(ref _cts, null);
+        CancellationTokenSource? previous;
+        lock (_gate)
+        {
+            previous = _cts;
+            _cts = null;
+        }
+
         if (previous is not null)
         {
             previous.Cancel();
@@ -67,7 +99,23 @@ public sealed class Debouncer(TimeSpan delay, IUiDispatcher? dispatcher = null) 
 
     public void Dispose()
     {
-        _disposed = true;
-        Cancel();
+        CancellationTokenSource? previous;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            previous = _cts;
+            _cts = null;
+        }
+
+        if (previous is not null)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
     }
 }

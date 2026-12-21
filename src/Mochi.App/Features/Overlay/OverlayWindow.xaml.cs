@@ -190,10 +190,12 @@ public sealed partial class OverlayWindow : Window
         else
         {
             var cur = AppWindow.Position;
+            var actualExpW = AppWindow.Size.Width > 0 ? AppWindow.Size.Width : expW;
+            var actualExpH = AppWindow.Size.Height > 0 ? AppWindow.Size.Height : expH;
             if (Math.Abs(scale - _expandedScale) > 0.01)
             {
-                var curWork = GetWorkArea(new PointInt32(cur.X + (expW / 2), cur.Y + (expH / 2)));
-                var anchoredX = _expandedFromRight ? cur.X + expW - collapsedPx : cur.X;
+                var curWork = GetWorkArea(new PointInt32(cur.X + (actualExpW / 2), cur.Y + (actualExpH / 2)));
+                var anchoredX = _expandedFromRight ? cur.X + actualExpW - collapsedPx : cur.X;
                 _collapsedX = Math.Clamp(anchoredX, curWork.X, Math.Max(curWork.X, curWork.X + curWork.Width - collapsedPx));
                 _collapsedY = Math.Clamp(cur.Y, curWork.Y, Math.Max(curWork.Y, curWork.Y + curWork.Height - collapsedPx));
                 _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, curWork);
@@ -204,7 +206,7 @@ public sealed partial class OverlayWindow : Window
                 var dy = cur.Y - _expandedOrigin.Y;
                 if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1)
                 {
-                    var movedWork = GetWorkArea(new PointInt32(cur.X + (expW / 2), cur.Y + (expH / 2)));
+                    var movedWork = GetWorkArea(new PointInt32(cur.X + (actualExpW / 2), cur.Y + (actualExpH / 2)));
                     _collapsedX = Math.Clamp(_collapsedX + dx, movedWork.X, Math.Max(movedWork.X, movedWork.X + movedWork.Width - collapsedPx));
                     _collapsedY = Math.Clamp(_collapsedY + dy, movedWork.Y, Math.Max(movedWork.Y, movedWork.Y + movedWork.Height - collapsedPx));
                     _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, movedWork);
@@ -283,12 +285,12 @@ public sealed partial class OverlayWindow : Window
         var defaultY = work.Y + work.Height - collapsedPx - Scale(72, scale);
         var x = _host.Settings.Get(SettingKeys.OverlayX, defaultX);
         var y = _host.Settings.Get(SettingKeys.OverlayY, defaultY);
-        AppWindow.Move(new PointInt32(x, y));
 
-        var destScale = GetDpiScale();
+        var targetPoint = new PointInt32(x + (collapsedPx / 2), y + (collapsedPx / 2));
+        var targetWork = GetWorkArea(targetPoint);
+        var destScale = GetDpiScaleForPoint(new PointInt32(targetWork.X + (targetWork.Width / 2), targetWork.Y + (targetWork.Height / 2)));
         _lastDpiScale = destScale;
         collapsedPx = Scale(CollapsedSizeDip, destScale);
-        var targetWork = GetWorkArea(new PointInt32(x + (collapsedPx / 2), y + (collapsedPx / 2)));
         _collapsedX = Math.Clamp(x, targetWork.X, Math.Max(targetWork.X, targetWork.X + targetWork.Width - collapsedPx));
         _collapsedX = SnapXIfClose(_collapsedX, collapsedPx, targetWork);
         _collapsedY = Math.Clamp(y, targetWork.Y, Math.Max(targetWork.Y, targetWork.Y + targetWork.Height - collapsedPx));
@@ -450,9 +452,8 @@ public sealed partial class OverlayWindow : Window
 
             if (sizeMismatch)
             {
-                if (_dragging)
+                if (_dragging && NativeMethods.GetCursorPos(out var cursor))
                 {
-                    NativeMethods.GetCursorPos(out var cursor);
                     var ratioX = curSize.Width > 0 ? Math.Clamp((cursor.X - curPos.X) / (double)curSize.Width, 0, 1) : 0.5;
                     var ratioY = curSize.Height > 0 ? Math.Clamp((cursor.Y - curPos.Y) / (double)curSize.Height, 0, 1) : 0.5;
                     var newX = cursor.X - (int)Math.Round(ratioX * expectedW);
@@ -555,9 +556,13 @@ public sealed partial class OverlayWindow : Window
 
     private void BeginDrag(UIElement? element, PointerRoutedEventArgs e)
     {
+        if (!NativeMethods.GetCursorPos(out _dragStartCursor))
+        {
+            return;
+        }
+
         _dragging = true;
         _movedDuringDrag = false;
-        NativeMethods.GetCursorPos(out _dragStartCursor);
         _dragStartWindow = AppWindow.Position;
         element?.CapturePointer(e.Pointer);
     }
@@ -567,12 +572,10 @@ public sealed partial class OverlayWindow : Window
 
     private void ContinueDrag()
     {
-        if (!_dragging)
+        if (!_dragging || !NativeMethods.GetCursorPos(out var current))
         {
             return;
         }
-
-        NativeMethods.GetCursorPos(out var current);
         var dx = current.X - _dragStartCursor.X;
         var dy = current.Y - _dragStartCursor.Y;
         if (Math.Abs(dx) > 4 || Math.Abs(dy) > 4)
@@ -698,7 +701,8 @@ public sealed partial class OverlayWindow : Window
             return x;
         }
 
-        var snapThreshold = Scale(SnapThresholdDip, GetDpiScale());
+        var targetScale = GetDpiScaleForPoint(new PointInt32(work.X + (work.Width / 2), work.Y + (work.Height / 2)));
+        var snapThreshold = Scale(SnapThresholdDip, targetScale);
         if (Math.Abs(x - work.X) <= snapThreshold)
         {
             return work.X;
@@ -749,9 +753,10 @@ public sealed partial class OverlayWindow : Window
             item.RequestedTheme = _host.Theme.CurrentElementTheme;
         }
 
-        // 考虑副屏 work.Y 可能不为 0，使用 work.Y + work.Height / 2 判定上下半屏。
-        var work = GetWorkArea(AppWindow.Position);
-        var placement = AppWindow.Position.Y < work.Y + (work.Height / 2)
+        // 考虑副屏 work.Y 可能不为 0，使用窗口中心点和 work.Y + work.Height / 2 判定上下半屏。
+        var center = new PointInt32(AppWindow.Position.X + (AppWindow.Size.Width / 2), AppWindow.Position.Y + (AppWindow.Size.Height / 2));
+        var work = GetWorkArea(center);
+        var placement = center.Y < work.Y + (work.Height / 2)
             ? FlyoutPlacementMode.Bottom
             : FlyoutPlacementMode.Top;
         menu.ShowAt(sender as FrameworkElement ?? RootGrid, new FlyoutShowOptions { Placement = placement });
@@ -900,6 +905,33 @@ public sealed partial class OverlayWindow : Window
     }
 
     private static int Scale(int dip, double scale) => Math.Max(1, (int)Math.Round(dip * scale));
+
+    private double GetDpiScaleForPoint(PointInt32 point)
+    {
+        try
+        {
+            var hmon = MonitorFromPoint(new NativeMethods.Point { X = point.X, Y = point.Y }, MonitorDefaultToNearest);
+            if (hmon != IntPtr.Zero && GetDpiForMonitor(hmon, MdtEffectiveDpi, out var dpiX, out _) == 0 && dpiX > 0)
+            {
+                return dpiX / 96.0;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "读取目标显示器 DPI 失败，回退窗口 DPI。");
+        }
+
+        return GetDpiScale();
+    }
+
+    private const uint MonitorDefaultToNearest = 2;
+    private const int MdtEffectiveDpi = 0;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(NativeMethods.Point pt, uint dwFlags);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
 
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);

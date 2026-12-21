@@ -20,20 +20,45 @@ public static class TextBoxHelper
 
     public static void SetBorderless(DependencyObject obj, bool value) => obj.SetValue(BorderlessProperty, value);
 
+    private static readonly string[] OverriddenKeys =
+    [
+        "TextControlBackground",
+        "TextControlBackgroundPointerOver",
+        "TextControlBackgroundFocused",
+        "TextControlBackgroundDisabled",
+        "TextControlBorderBrush",
+        "TextControlBorderBrushPointerOver",
+        "TextControlBorderBrushFocused",
+        "TextControlBorderBrushDisabled",
+        "TextControlBorderThemeThicknessFocused",
+    ];
+
     private static void OnBorderlessChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not TextBox box || e.NewValue is not true)
+        if (d is not TextBox box)
         {
             return;
         }
 
         var res = box.Resources;
+        if (e.NewValue is not true)
+        {
+            foreach (var key in OverriddenKeys)
+            {
+                res.Remove(key);
+            }
+
+            return;
+        }
+
         res["TextControlBackground"] = TransparentBrush;
         res["TextControlBackgroundPointerOver"] = TransparentBrush;
         res["TextControlBackgroundFocused"] = TransparentBrush;
+        res["TextControlBackgroundDisabled"] = TransparentBrush;
         res["TextControlBorderBrush"] = TransparentBrush;
         res["TextControlBorderBrushPointerOver"] = TransparentBrush;
         res["TextControlBorderBrushFocused"] = TransparentBrush;
+        res["TextControlBorderBrushDisabled"] = TransparentBrush;
         res["TextControlBorderThemeThicknessFocused"] = ZeroThickness;
     }
 }
