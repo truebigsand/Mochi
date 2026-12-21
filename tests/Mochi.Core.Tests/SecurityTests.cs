@@ -62,6 +62,11 @@ public sealed class SecurityTests
     [InlineData("::1", true)]
     [InlineData("fe80::1", true)]
     [InlineData("fc00::1", true)]
+    [InlineData("64:ff9b::1.2.3.4", true)]
+    [InlineData("64:ff9b:1::1", true)]
+    [InlineData("2002:c0a8:0101::", true)]
+    [InlineData("2001:db8::1", true)]
+    [InlineData("100::1", true)]
     [InlineData("8.8.8.8", false)]
     [InlineData("1.1.1.1", false)]
     public void NetworkGuardFiltersDisallowedAddresses(string ip, bool expectedBlocked)
